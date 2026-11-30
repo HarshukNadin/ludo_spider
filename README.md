@@ -27,20 +27,41 @@ Main menu, game setup with per-field messages, the board for all three difficult
 
 Documents for this iteration are in `docs/iteration1/`: system report, acceptance test, class diagram and the architecture questions.
 
+## Iteration 2 (due 06/12/2026)
+
+All the rules on all three levels (US-05 to US-09):
+
+- Medium adds a 64-square outer route and Hard adds a second one of 72 squares. A piece starts on the outer corner next to its castle and moves one route inward at its Arrow square (CR-20).
+- Boost die (1–3) on Medium and UltraBoost die (1–6) on Hard. On a shared route a piece moves Normal × extra die; on the home path, the Normal die only.
+- Every Question square has its own level, shown in green, yellow or red. A right answer moves 1, 2 or 3 squares forward, a wrong one the same back, and the right answer is shown.
+- An end screen with the ranking, the level and the game time; the game is saved to `game_history.csv` in the course format.
+- JUnit tests for the Model, with 96% line coverage (EclEmma).
+
+Four design patterns, one per team member (approved by the TA):
+
+| Pattern | Classes in `Model/` | Owner |
+|---|---|---|
+| Factory | `BoardFactory` | David Koliev |
+| Strategy | `DiceStrategy`, `NormalDice`, `BoostDice`, `UltraBoostDice` | Mahmoud Mokary |
+| Observer | `GameListener`, `GameEvent`, `HistoryRecorder` | Nadin Harshuk |
+| State | `GameState` and one class for each phase of a turn | Bothyna Hakroush |
+
+Documents for this iteration are in `docs/iteration2/`: plan, acceptance test, coverage, design patterns, system report and scrum report. The SRS is now version 1.2 (`docs/SRS_Spider.docx`).
+
 ## Structure
 
 ```
 src/
   Main.java
   Model/       game rules and CSV files, no Swing
-  View/        Swing screens: menu, how to play, setup, game, board, question dialog, history
+  View/        Swing screens: menu, how to play, setup, game, board, question dialog, end screen, history
   Controller/  AppController, SetupController, GameController, HistoryController
-test/          JUnit 5 tests (57)
+test/          JUnit 5 tests
 data/          questions.csv (42 questions), game_history.csv (course format)
 docs/          iteration documents
 ```
 
-The packages follow MVC as the course requires. The Model tells the controller about every change through `GameListener` (Observer).
+The packages follow MVC as the course requires. The Model has no Swing code; it tells the screen and the history saver about every change through typed `GameEvent`s (Observer).
 
 ## Team
 
