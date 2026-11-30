@@ -29,6 +29,10 @@ public class Game {
     private final List<Player> finishOrder = new ArrayList<>();
     private final LocalDateTime startedAt = LocalDateTime.now();
     private LocalDateTime endedAt;
+    /** When the current pause started, or null while the game runs. */
+    private LocalDateTime pausedAt;
+    /** Time spent in earlier pauses; it is not part of the game time (FR-5.11). */
+    private Duration pausedTime = Duration.ZERO;
 
     private int current;
     /** What the game is waiting for (State pattern); each state decides which actions it accepts. */
@@ -120,8 +124,47 @@ public class Game {
     public LocalDateTime getStartedAt() { return startedAt; }
     /** @return when the game ended, or null while it is running */
     public LocalDateTime getEndedAt() { return endedAt; }
-    /** @return the game time so far, or the full time once the game is over */
-    public Duration getDuration() { return Duration.between(startedAt, endedAt != null ? endedAt : LocalDateTime.now()); }
+    /** @return the game time so far without the paused time, or the full time once the game is over */
+    public Duration getDuration() {
+        LocalDateTime end = endedAt != null ? endedAt : pausedAt != null ? pausedAt : LocalDateTime.now();
+        return Duration.between(startedAt, end).minus(pausedTime);
+    }
+    /** @return true while the game is paused */
+    public boolean isPaused() { return state instanceof PausedState; }
+
+    // ---------- Pause ----------
+    /**
+     * Pauses the game: the timer stops and no action is accepted until {@link #resume()} (FR-5.11).
+     *
+     * @throws IllegalStateException if the game is already paused or over
+     */
+    public void pause() { state.pause(this); }
+
+    /** Pausing itself; only the states call it. */
+    void applyPause() {
+        pausedAt = LocalDateTime.now();
+        state = new PausedState(state);
+        fire(GameEvent.Type.PAUSED, "Game paused.");
+    }
+
+    /**
+     * Resumes a paused game in the state it was paused in.
+     *
+     * @throws IllegalStateException if the game is not paused
+     */
+    public void resume() { state.resume(this); }
+
+    /**
+     * Resuming itself; only {@link PausedState} calls it.
+     *
+     * @param previous the state the game was in when it was paused
+     */
+    void applyResume(GameState previous) {
+        pausedTime = pausedTime.plus(Duration.between(pausedAt, LocalDateTime.now()));
+        pausedAt = null;
+        state = previous;
+        fire(GameEvent.Type.RESUMED, "Game resumed.");
+    }
 
     // ---------- Turn flow ----------
     /**
