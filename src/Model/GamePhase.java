@@ -11,5 +11,7 @@ public enum GamePhase {
     /** A question square was reached and the question has to be answered. */
     ANSWERING_QUESTION,
     /** All players but one have finished. */
-    GAME_OVER
+    GAME_OVER,
+    /** The players paused the game; the timer stops and only resuming is allowed (FR-5.11). */
+    PAUSED
 }

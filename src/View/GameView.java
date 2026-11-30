@@ -244,6 +244,7 @@ public class GameView extends JPanel {
             case NO_MOVE -> game.getNoMoveReason() + " The turn passes.";
             case ANSWERING_QUESTION -> "Answer the question.";
             case GAME_OVER -> "Back to the menu to play again.";
+            case PAUSED -> "The game is paused.";
         } + "</body></html>");
         shortcut.setText(switch (phase) {
             case WAITING_FOR_ROLL -> "Shortcut: press R or Space.";

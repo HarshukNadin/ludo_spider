@@ -2,6 +2,8 @@ package Model;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 import org.junit.jupiter.api.BeforeEach;
@@ -81,5 +83,66 @@ class GameStateTest {
         assertEquals(GamePhase.NO_MOVE, new NoMoveState().getPhase());
         assertEquals(GamePhase.ANSWERING_QUESTION, new AnsweringQuestionState().getPhase());
         assertEquals(GamePhase.GAME_OVER, new GameOverState().getPhase());
+        assertEquals(GamePhase.PAUSED, new PausedState(new WaitingForRollState()).getPhase());
+    }
+
+    @Test
+    void aPausedGameAcceptsNothingButResume() {
+        game.roll(new DiceResult(6, 1));
+        game.pause();
+        assertInstanceOf(PausedState.class, game.getState());
+        assertEquals(GamePhase.PAUSED, game.getPhase());
+        assertTrue(game.isPaused());
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> game.move(red.getPiece(1)));
+        assertEquals("The game is paused. Resume it to go on.", e.getMessage());
+        assertThrows(IllegalStateException.class, () -> game.roll(new DiceResult(2, 1)));
+        assertThrows(IllegalStateException.class, () -> game.passTurn());
+        assertThrows(IllegalStateException.class, () -> game.answerQuestion(1));
+        assertThrows(IllegalStateException.class, () -> game.pause());
+    }
+
+    @Test
+    void resumeGoesBackToTheSameState() {
+        game.roll(new DiceResult(6, 1));
+        game.pause();
+        game.resume();
+        assertInstanceOf(ChoosingPieceState.class, game.getState());
+        assertFalse(game.isPaused());
+        game.move(red.getPiece(1));
+        assertEquals(0, red.getPiece(1).getProgress(), "the piece left the castle to its start square");
+    }
+
+    @Test
+    void onlyAPausedGameCanBeResumed() {
+        IllegalStateException e = assertThrows(IllegalStateException.class, () -> game.resume());
+        assertEquals("The game is not paused.", e.getMessage());
+    }
+
+    @Test
+    void aFinishedGameCannotBePaused() {
+        for (int i = 1; i <= 3; i++) red.getPiece(i).setProgress(red.getFinalIndex());
+        red.getPiece(4).setProgress(red.getFinalIndex() - 1);
+        game.roll(new DiceResult(1, 1));
+        game.move(red.getPiece(4));
+        assertThrows(IllegalStateException.class, () -> game.pause());
+    }
+
+    @Test
+    void pausedTimeIsNotGameTime() throws InterruptedException {
+        game.pause();
+        Duration atPause = game.getDuration();
+        Thread.sleep(250);
+        assertEquals(atPause, game.getDuration(), "the timer stops while paused");
+        game.resume();
+        assertTrue(game.getDuration().toMillis() < 200, "the pause is not counted: " + game.getDuration());
+    }
+
+    @Test
+    void pauseAndResumeAreSentToTheListeners() {
+        List<GameEvent.Type> events = new ArrayList<>();
+        game.addListener((g, ev) -> events.add(ev.type()));
+        game.pause();
+        game.resume();
+        assertEquals(List.of(GameEvent.Type.PAUSED, GameEvent.Type.RESUMED), events);
     }
 }

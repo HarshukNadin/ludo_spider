@@ -56,5 +56,25 @@ public abstract class GameState {
      */
     public void answerQuestion(Game game, int answer) { throw notNow(game); }
 
-    private IllegalStateException notNow(Game game) { return new IllegalStateException(whatToDo(game)); }
+    /**
+     * The players pause the game (FR-5.11). Allowed in every state of a running game.
+     *
+     * @param game the game
+     * @throws IllegalStateException if the game is already paused or over
+     */
+    public void pause(Game game) { game.applyPause(); }
+
+    /**
+     * The players resume a paused game.
+     *
+     * @param game the game
+     * @throws IllegalStateException unless the game is paused
+     */
+    public void resume(Game game) { throw new IllegalStateException("The game is not paused."); }
+
+    /**
+     * @param game the game
+     * @return the error for an action that is not allowed in this state
+     */
+    protected IllegalStateException notNow(Game game) { return new IllegalStateException(whatToDo(game)); }
 }

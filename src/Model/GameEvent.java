@@ -20,6 +20,10 @@ public record GameEvent(Type type, String message, Player player) {
         /** A move, answer or pass ended; the same player rolls again after a 6, otherwise the next player. */
         TURN,
         /** All players but one have finished (FR-5.02). */
-        GAME_OVER
+        GAME_OVER,
+        /** The game was paused; nothing happens until it is resumed (FR-5.11). */
+        PAUSED,
+        /** The game was resumed and goes on from where it stopped. */
+        RESUMED
     }
 }
