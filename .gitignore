@@ -26,3 +26,6 @@ replay_pid*
 # build output
 out/
 spider_ludo.jar
+
+# administrator login (holds a password hash, created on first use)
+data/admin.csv
