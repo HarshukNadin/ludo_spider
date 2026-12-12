@@ -12,23 +12,63 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 
-/** The question bank, stored in a CSV file (data/questions.csv). */
+/**
+ * The question bank. In the game it is kept in the question database, data/questions.db (CR-22).
+ * The old CSV file, data/questions.csv, is read once to fill an empty database.
+ */
 public class QuestionBank {
     public static final String HEADER = "id,difficulty,topic,question,answer1,answer2,answer3,answer4,correct";
 
     private final Path file;
+    private final QuestionDatabase database;
     private final List<Question> questions = new ArrayList<>();
     private final Set<Integer> usedThisGame = new HashSet<>();
 
-    /** @param file the questions.csv file */
-    public QuestionBank(Path file) { this.file = file; }
+    /** @param file a questions CSV file; changes stay in memory until {@link #save} */
+    public QuestionBank(Path file) {
+        this.file = file;
+        this.database = null;
+    }
+
+    /** @param database the question database; every change is saved there first (FR-6.08) */
+    public QuestionBank(QuestionDatabase database) {
+        this.file = null;
+        this.database = database;
+    }
 
     /**
-     * Reads all questions from the file; a missing file gives an empty bank.
+     * Opens the question database in the data folder. When the database is new and empty, the
+     * questions of data/questions.csv are copied into it once.
      *
-     * @throws IOException if the file cannot be read
+     * @param dataDir the data folder
+     * @return the bank, loaded
+     * @throws IOException if the database cannot be opened, filled or read
+     */
+    public static QuestionBank openDatabase(Path dataDir) throws IOException {
+        QuestionDatabase db = new QuestionDatabase(dataDir.resolve("questions.db"));
+        Path csv = dataDir.resolve("questions.csv");
+        if (db.count() == 0 && Files.exists(csv)) {
+            QuestionBank old = new QuestionBank(csv);
+            old.load();
+            db.importAll(old.getAll());
+        }
+        QuestionBank bank = new QuestionBank(db);
+        bank.load();
+        return bank;
+    }
+
+    /**
+     * Reads all questions from the database or the file; a missing file gives an empty bank.
+     *
+     * @throws IOException if they cannot be read
      */
     public void load() throws IOException {
+        if (database != null) {
+            List<Question> all = database.loadAll();
+            questions.clear();
+            questions.addAll(all);
+            return;
+        }
         questions.clear();
         if (!Files.exists(file)) return;
         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
@@ -41,11 +81,12 @@ public class QuestionBank {
     }
 
     /**
-     * Writes all questions back to the file.
+     * Writes all questions back to the CSV file. A bank in the database saves each change at once.
      *
      * @throws IOException if the file cannot be written
      */
     public void save() throws IOException {
+        if (database != null) return;
         List<String> lines = new ArrayList<>();
         lines.add(HEADER);
         for (Question q : questions) {
@@ -78,23 +119,47 @@ public class QuestionBank {
     public void resetUsed() { usedThisGame.clear(); }
 
     // Admin operations (SRS Feature 6). Access control is handled by the controller.
+    // With a database, the change is saved first and the bank in memory changes only if the
+    // save worked, so a failed save leaves both unchanged (FR-6.08).
+
     /** @return a free id for a new question */
     public int nextId() { return questions.stream().mapToInt(Question::getId).max().orElse(0) + 1; }
-    /** @param q a new question */
-    public void add(Question q) { questions.add(q); }
+
+    /**
+     * @param q a new question
+     * @throws IOException if the database cannot save it
+     */
+    public void add(Question q) throws IOException {
+        if (database != null) database.insert(q);
+        questions.add(q);
+    }
+
     /**
      * Replaces the question that has the same id.
      *
      * @param q the changed question
      * @throws IllegalArgumentException if no question has that id
+     * @throws IOException if the database cannot save it
      */
-    public void update(Question q) {
-        for (int i = 0; i < questions.size(); i++) if (questions.get(i).getId() == q.getId()) { questions.set(i, q); return; }
+    public void update(Question q) throws IOException {
+        for (int i = 0; i < questions.size(); i++) {
+            if (questions.get(i).getId() == q.getId()) {
+                if (database != null) database.update(q);
+                questions.set(i, q);
+                return;
+            }
+        }
         throw new IllegalArgumentException("No question with id " + q.getId());
     }
+
     /**
      * @param id the question to remove
      * @return true if a question was removed
+     * @throws IOException if the database cannot delete it
      */
-    public boolean delete(int id) { return questions.removeIf(q -> q.getId() == id); }
+    public boolean delete(int id) throws IOException {
+        if (questions.stream().noneMatch(q -> q.getId() == id)) return false;
+        if (database != null) database.delete(id);
+        return questions.removeIf(q -> q.getId() == id);
+    }
 }

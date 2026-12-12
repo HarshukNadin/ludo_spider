@@ -33,16 +33,18 @@ public class AppController {
      * Loads the question bank, builds every screen with its controller and wires the menu.
      * If the question bank cannot be read, a message is shown and the game still opens.
      *
-     * @param dataDir folder with questions.csv and game_history.csv
+     * @param dataDir folder with questions.db and game_history.csv
      */
     public AppController(Path dataDir) {
-        questionBank = new QuestionBank(dataDir.resolve("questions.csv"));
         history = new GameHistory(dataDir.resolve("game_history.csv"));
+        QuestionBank bank;
         try {
-            questionBank.load();
+            bank = QuestionBank.openDatabase(dataDir);
         } catch (IOException | RuntimeException e) {
             JOptionPane.showMessageDialog(null, "Could not load the question bank: " + e.getMessage());
+            bank = new QuestionBank(dataDir.resolve("questions.csv"));
         }
+        questionBank = bank;
 
         menu = new MainMenuView();
         SetupView setupView = new SetupView();

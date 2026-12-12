@@ -19,7 +19,7 @@ class QuestionSquareTest {
     private QuestionBank bank;
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws Exception {
         bank = new QuestionBank(dir.resolve("questions.csv"));
         int id = 1;
         for (Difficulty d : Difficulty.values())
