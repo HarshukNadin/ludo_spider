@@ -72,6 +72,7 @@ public class GameView extends JPanel {
     private final JPanel playerRows = transparent(null);
     private final JTextArea log = new JTextArea();
     private final JButton quit = Theme.secondary("Quit to menu");
+    private final JButton pause = Theme.secondary("Pause");
 
     /** Builds the screen; it shows a game once {@link #render} is called. */
     public GameView() {
@@ -85,9 +86,13 @@ public class GameView extends JPanel {
         side.setPreferredSize(new Dimension(340, 0));
 
         JPanel top = transparent(new BorderLayout());
-        quit.setFont(Theme.SMALL);
-        quit.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
-        top.add(quit, BorderLayout.WEST);
+        JPanel topButtons = transparent(new GridLayout(1, 2, 6, 0));
+        for (JButton b : List.of(quit, pause)) {
+            b.setFont(Theme.SMALL);
+            b.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+            topButtons.add(b);
+        }
+        top.add(topButtons, BorderLayout.WEST);
         top.add(difficulty, BorderLayout.EAST);
         top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         side.add(top);
@@ -113,6 +118,7 @@ public class GameView extends JPanel {
         key("SPACE", roll, next);
         key("ENTER", next);
         key("N", next);
+        key("P", pause);
         for (int i = 0; i < Player.PIECES; i++) {
             key(String.valueOf(i + 1), pieceButtons[i]);
             key("NUMPAD" + (i + 1), pieceButtons[i]);
@@ -244,7 +250,7 @@ public class GameView extends JPanel {
             case NO_MOVE -> game.getNoMoveReason() + " The turn passes.";
             case ANSWERING_QUESTION -> "Answer the question.";
             case GAME_OVER -> "Back to the menu to play again.";
-            case PAUSED -> "The game is paused.";
+            case PAUSED -> "The game is paused. Click Resume or press P to go on.";
         } + "</body></html>");
         shortcut.setText(switch (phase) {
             case WAITING_FOR_ROLL -> "Shortcut: press R or Space.";
@@ -252,6 +258,9 @@ public class GameView extends JPanel {
             case CHOOSING_PIECE -> "Shortcut: press the piece number, or click it.";
             default -> " ";
         });
+        // Pause stops the game time and every action until Resume (FR-5.11).
+        pause.setText(phase == GamePhase.PAUSED ? "Resume" : "Pause");
+        pause.setEnabled(!over && phase != GamePhase.ANSWERING_QUESTION);
         roll.setVisible(phase != GamePhase.CHOOSING_PIECE && phase != GamePhase.NO_MOVE);
         next.setVisible(phase == GamePhase.NO_MOVE);
         pieceRow.setVisible(phase == GamePhase.CHOOSING_PIECE);
@@ -409,6 +418,26 @@ public class GameView extends JPanel {
 
     /** @param l runs when Quit to menu is clicked */
     public void onQuit(ActionListener l) { quit.addActionListener(l); }
+
+    /** @param l runs when Pause or Resume is clicked, or P is pressed */
+    public void onPause(ActionListener l) { pause.addActionListener(l); }
+
+    /** @return the text on the pause button: Pause, or Resume while the game is paused */
+    public String getPauseText() { return pause.getText(); }
+
+    /** @return true when the pause button can be used */
+    public boolean isPauseEnabled() { return pause.isEnabled(); }
+
+    /**
+     * Asks before leaving a game that is still running (FR-5.12).
+     *
+     * @return true if the players want to leave; the game is then not saved
+     */
+    public boolean confirmLeave() {
+        return JOptionPane.showConfirmDialog(this,
+                "Leave this game? It has not ended, so it will not be saved in the history.",
+                "Leave the game", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+    }
 
     /** A rounded panel in one color. */
     private static class Card extends JPanel {
