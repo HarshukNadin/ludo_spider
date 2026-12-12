@@ -12,6 +12,8 @@
 
 # Package Files #
 *.jar
+# the SQLite driver is part of the project (CR-22)
+!lib/*.jar
 *.war
 *.nar
 *.ear
@@ -29,3 +31,5 @@ spider_ludo.jar
 
 # administrator login (holds a password hash, created on first use)
 data/admin.csv
+# the question database is made from data/questions.csv on the first start
+data/questions.db

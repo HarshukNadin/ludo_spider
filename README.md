@@ -19,7 +19,7 @@ Build the jar from the source:
 build.bat         # Windows
 ```
 
-Eclipse: import the folder as a Java project, mark `src` and `test` as source folders, add JUnit 5 to the build path and run `Main` with the project folder as working directory.
+Eclipse: import the folder as a Java project, mark `src` and `test` as source folders, add JUnit 5 and `lib/sqlite-jdbc-3.42.0.0.jar` to the build path and run `Main` with the project folder as working directory.
 
 ## Iteration 1 (submitted 15/11/2026)
 
@@ -57,7 +57,8 @@ src/
   View/        Swing screens: menu, how to play, setup, game, board, question dialog, end screen, history
   Controller/  AppController, SetupController, GameController, HistoryController
 test/          JUnit 5 tests
-data/          questions.csv (42 questions), game_history.csv (course format)
+data/          questions.db (the question database, made from questions.csv on the first start), game_history.csv (course format)
+lib/           sqlite-jdbc-3.42.0.0.jar, the SQLite driver; the build packs it into the jar
 docs/          iteration documents
 ```
 
