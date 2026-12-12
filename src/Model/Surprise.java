@@ -5,7 +5,7 @@ import java.util.Random;
 /** Surprise square events and their chances (SRS Feature 4). */
 public enum Surprise {
     GO_TO_FINAL_HOME(10, "Your piece jumps straight to the Final Home!"),
-    OPPONENT_DICE(10, "An opponent's next roll counts for you."),
+    PUSH_OPPONENT(10, "Push an opponent: choose one, and their leading piece moves back half a Normal die roll, rounded up."),
     BACK_TO_CASTLE(10, "Your piece goes back to its castle."),
     THREE_STEPS_BACK(30, "Your piece moves 3 steps back."),
     SKIP_NEXT_TURN(30, "You skip your next turn."),

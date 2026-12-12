@@ -8,6 +8,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.IntSupplier;
 
 /**
  * The game itself: turns, dice, legal moves, captures, Double Blocks, special squares and the finishing order.
@@ -40,6 +41,10 @@ public class Game {
     private DiceResult lastRoll;
     private int sixesInRow;
     private boolean ultraBoostNext;
+    /** What happened before the push surprise, finished once the opponent is chosen. */
+    private String pushMessage;
+    /** The Normal die for the push surprise; tests replace it to get a known value. */
+    IntSupplier pushDie;
     private Question pendingQuestion;
     private Piece questionPiece;
     private String noMoveReason;
@@ -61,6 +66,7 @@ public class Game {
         this.board = BoardFactory.createBoard(difficulty, random);
         for (Player p : this.players) p.setBoard(board);
         this.dice = new Dice(random);
+        this.pushDie = () -> 1 + random.nextInt(Dice.NORMAL_FACES);
         this.diceStrategy = Dice.strategyFor(difficulty);
         this.questionBank = questionBank;
         if (questionBank != null) questionBank.resetUsed();
@@ -340,7 +346,15 @@ public class Game {
                 return;
             }
         }
-        if (type == SquareType.SURPRISE) msg.append(" Surprise: ").append(applySurprise(piece, Surprise.draw(random)));
+        if (type == SquareType.SURPRISE) {
+            Surprise s = Surprise.draw(random);
+            msg.append(" Surprise: ");
+            if (s == Surprise.PUSH_OPPONENT) {
+                startPush(msg.toString());
+                return;
+            }
+            msg.append(applySurprise(piece, s));
+        }
         endMove(msg.toString());
     }
 
@@ -367,9 +381,86 @@ public class Game {
             }
             case SKIP_NEXT_TURN -> piece.getOwner().setSkipNextTurn(true);
             case ULTRABOOST_ROLL -> ultraBoostNext = true;
-            case OPPONENT_DICE -> { /* TODO: agree with the group how this effect works; for now it does nothing. */ }
+            case PUSH_OPPONENT -> throw new IllegalArgumentException("The push surprise needs a choice; use startPush.");
         }
         return s.getMessage();
+    }
+
+    // ---------- CR-06: push an opponent ----------
+
+    /**
+     * Starts the push surprise. If no opponent has a piece that can go back, nothing happens and the
+     * move ends; otherwise the game waits for the current player to choose an opponent.
+     *
+     * @param message what happened in this move so far
+     */
+    void startPush(String message) {
+        String text = message + Surprise.PUSH_OPPONENT.getMessage();
+        if (pushTargets().isEmpty()) {
+            endMove(text + " No opponent has a piece on the board, so nothing happens.");
+            return;
+        }
+        pushMessage = text;
+        state = new ChoosingOpponentState();
+        fire(GameEvent.Type.CHOOSE_OPPONENT, text + " " + getCurrentPlayer().getName() + ", choose an opponent.");
+    }
+
+    /**
+     * @return the opponents still playing who have a piece on the board that can go back:
+     *     not in the castle, not finished and not on its start square
+     */
+    public List<Player> pushTargets() {
+        return players.stream()
+                .filter(o -> o != getCurrentPlayer() && !finishOrder.contains(o) && leadingPiece(o) != null)
+                .toList();
+    }
+
+    /** The piece of this player that is furthest along and can still go back, or null. */
+    private static Piece leadingPiece(Player owner) {
+        Piece best = null;
+        for (Piece x : owner.getPieces()) {
+            PieceState st = x.getState();
+            if (st == PieceState.IN_CASTLE || st == PieceState.FINISHED || x.getProgress() == 0) continue;
+            if (best == null || x.getProgress() > best.getProgress()) best = x;
+        }
+        return best;
+    }
+
+    /**
+     * The current player chooses which opponent is pushed back (CR-06).
+     *
+     * @param opponent one of {@link #pushTargets()}
+     * @throws IllegalStateException unless the game waits for an opponent to be chosen
+     * @throws IllegalArgumentException if that opponent cannot be pushed back
+     */
+    public void chooseOpponent(Player opponent) { state.chooseOpponent(this, opponent); }
+
+    /**
+     * The push itself; only {@link ChoosingOpponentState} calls it. The Normal die is rolled, and
+     * the opponent's leading piece walks back half of it, rounded up (5 gives 3). Walking back
+     * follows the usual rules: it stops at a Double Block and on the start square, and it can
+     * capture; the square it reaches has no effect of its own (FR-4.06, FR-3.13).
+     */
+    void applyPush(Player opponent) {
+        if (!pushTargets().contains(opponent)) {
+            throw new IllegalArgumentException(opponent.getName() + " has no piece that can be pushed back.");
+        }
+        Piece target = leadingPiece(opponent);
+        int die = pushDie.getAsInt();
+        int steps = (die + 1) / 2;
+        StringBuilder msg = new StringBuilder(pushMessage).append(' ').append(getCurrentPlayer().getName())
+                .append(" pushes ").append(opponent.getName()).append(": the die shows ").append(die)
+                .append(", so piece ").append(target.getNumber()).append(" goes back ").append(steps)
+                .append(steps == 1 ? " square." : " squares.");
+        Integer to = walk(target, -steps);
+        if (to == null) {
+            msg.append(" A Double Block stops it, so it stays.");
+        } else {
+            target.setProgress(to);
+            captureAt(target, msg);
+        }
+        pushMessage = null;
+        endMove(msg.toString());
     }
 
     /**

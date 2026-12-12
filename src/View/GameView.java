@@ -17,6 +17,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
@@ -249,6 +250,7 @@ public class GameView extends JPanel {
             case CHOOSING_PIECE -> movable.size() == 1 ? "Choose the glowing piece." : "Choose one of the " + movable.size() + " glowing pieces.";
             case NO_MOVE -> game.getNoMoveReason() + " The turn passes.";
             case ANSWERING_QUESTION -> "Answer the question.";
+            case CHOOSING_OPPONENT -> "Choose the opponent to push back.";
             case GAME_OVER -> "Back to the menu to play again.";
             case PAUSED -> "The game is paused. Click Resume or press P to go on.";
         } + "</body></html>");
@@ -345,6 +347,58 @@ public class GameView extends JPanel {
         });
         dialog.setVisible(true);
         return chosen[0];
+    }
+
+    /**
+     * Asks the current player which opponent the push surprise sends back (CR-06).
+     * The choice has to be made; closing the window does nothing.
+     *
+     * @param chooser the current player
+     * @param targets the opponents that can be pushed back
+     * @return the chosen opponent
+     */
+    public Player askOpponent(Player chooser, List<Player> targets) {
+        JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), "Push an opponent",
+                Dialog.ModalityType.APPLICATION_MODAL);
+        Player[] chosen = {targets.get(0)};
+        dialog.setContentPane(opponentPanel(chooser, targets, pl -> {
+            chosen[0] = pl;
+            dialog.dispose();
+        }));
+        dialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+        return chosen[0];
+    }
+
+    /**
+     * The inside of the push dialog: one button per opponent that can be pushed back,
+     * with the opponent's color.
+     *
+     * @param chooser the current player
+     * @param targets the opponents to choose from
+     * @param choice  gets the chosen opponent
+     * @return the panel
+     */
+    static JPanel opponentPanel(Player chooser, List<Player> targets, Consumer<Player> choice) {
+        JPanel panel = new JPanel(new BorderLayout(0, 16));
+        panel.setBackground(Theme.INK);
+        panel.setBorder(BorderFactory.createEmptyBorder(22, 24, 24, 24));
+        panel.add(Theme.label("<html><body style='width:360px'>" + escape(chooser.getName())
+                + ", choose an opponent. Their piece that is furthest along goes back half a Normal die roll, rounded up."
+                + "</body></html>", Theme.BODY_BOLD, Theme.TEXT), BorderLayout.NORTH);
+        JPanel rows = transparent(new GridLayout(targets.size(), 1, 0, 8));
+        for (Player pl : targets) {
+            JPanel row = transparent(new BorderLayout(10, 0));
+            row.add(new Dot(Colors.of(pl.getColor()), false), BorderLayout.WEST);
+            JButton b = Theme.primary(pl.getName() + " (" + name(pl.getColor().name()) + ")");
+            b.addActionListener(e -> choice.accept(pl));
+            row.add(b, BorderLayout.CENTER);
+            rows.add(row);
+        }
+        panel.add(rows, BorderLayout.CENTER);
+        return panel;
     }
 
     /**

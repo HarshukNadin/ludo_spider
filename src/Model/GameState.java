@@ -57,6 +57,15 @@ public abstract class GameState {
     public void answerQuestion(Game game, int answer) { throw notNow(game); }
 
     /**
+     * The current player chooses the opponent to push back (the push surprise, CR-06).
+     *
+     * @param game     the game
+     * @param opponent the opponent
+     * @throws IllegalStateException unless the game waits for an opponent to be chosen
+     */
+    public void chooseOpponent(Game game, Player opponent) { throw notNow(game); }
+
+    /**
      * The players pause the game (FR-5.11). Allowed in every state of a running game.
      *
      * @param game the game
