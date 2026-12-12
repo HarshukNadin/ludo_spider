@@ -5,6 +5,7 @@ import javax.swing.SwingUtilities;
 import Model.Game;
 import Model.GameEvent;
 import Model.GameHistory;
+import Model.GamePhase;
 import Model.HistoryRecorder;
 import View.GameView;
 
@@ -30,7 +31,24 @@ public class GameController {
         view.onRoll(e -> act(() -> game.roll()));
         view.onNext(e -> act(() -> game.passTurn()));
         view.onPiece(n -> act(() -> game.move(game.getCurrentPlayer().getPiece(n))));
-        view.onQuit(e -> app.showMenu());
+        view.onPause(e -> act(() -> {
+            if (game.isPaused()) game.resume();
+            else game.pause();
+        }));
+        view.onQuit(e -> {
+            if (confirmLeave()) app.showMenu();
+        });
+    }
+
+    /**
+     * Asks before a running game is left with Quit to menu or by closing the window (FR-5.12).
+     * A finished game, or no game, is left without asking.
+     *
+     * @return true if it is fine to leave the game screen
+     */
+    public boolean confirmLeave() {
+        if (game == null || game.getPhase() == GamePhase.GAME_OVER) return true;
+        return view.confirmLeave();
     }
 
     /**

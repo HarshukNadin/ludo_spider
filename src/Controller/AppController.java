@@ -28,6 +28,7 @@ public class AppController {
     private final GameController gameController;
     private final HistoryController historyController;
     private final EndView endView;
+    private String current = MENU;
 
     /**
      * Loads the question bank, builds every screen with its controller and wires the menu.
@@ -63,7 +64,7 @@ public class AppController {
 
         menu.onNewGame(e -> showSetup());
         menu.onHistory(e -> showHistory());
-        menu.onRules(e -> frame.showScreen(RULES));
+        menu.onRules(e -> show(RULES));
         rulesView.onBack(e -> showMenu());
         endView.onPlayAgain(e -> showSetup());
         endView.onHistory(e -> showHistory());
@@ -72,6 +73,10 @@ public class AppController {
                 "Question management needs the administrator login, which comes in Iteration 3.",
                 "Question management", JOptionPane.INFORMATION_MESSAGE));
         menu.onExit(e -> System.exit(0));
+        // Closing the window during a game asks first, like Quit to menu (CR-11, FR-5.12).
+        frame.onClose(() -> {
+            if (!GAME.equals(current) || gameController.confirmLeave()) System.exit(0);
+        });
     }
 
     /** Shows the window with the main menu. */
@@ -84,17 +89,17 @@ public class AppController {
     public QuestionBank getQuestionBank() { return questionBank; }
 
     /** Shows the main menu and puts the focus on its first option. */
-    public void showMenu() { frame.showScreen(MENU); menu.focusFirst(); }
+    public void showMenu() { show(MENU); menu.focusFirst(); }
     /** Opens the New game screen with an empty form. */
-    public void showSetup() { setupController.open(); frame.showScreen(SETUP); }
+    public void showSetup() { setupController.open(); show(SETUP); }
     /** Opens the Game history screen with the records read again from the file. */
-    public void showHistory() { historyController.open(); frame.showScreen(HISTORY); }
+    public void showHistory() { historyController.open(); show(HISTORY); }
     /**
      * Shows the game screen for a game that has just been set up.
      *
      * @param game the new game
      */
-    public void startGame(Game game) { gameController.open(game); frame.showScreen(GAME); }
+    public void startGame(Game game) { gameController.open(game); show(GAME); }
 
     /**
      * Shows the end screen of a finished game (FR-5.03).
@@ -103,5 +108,10 @@ public class AppController {
      * @param record its history record, or null if it was not saved
      * @param error  why it was not saved, or null
      */
-    public void showEnd(Game game, GameRecord record, String error) { endView.show(game, record, error); frame.showScreen(END); }
+    public void showEnd(Game game, GameRecord record, String error) { endView.show(game, record, error); show(END); }
+
+    private void show(String screen) {
+        current = screen;
+        frame.showScreen(screen);
+    }
 }

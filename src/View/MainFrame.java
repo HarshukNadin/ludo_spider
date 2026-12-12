@@ -2,6 +2,8 @@ package View;
 
 import java.awt.CardLayout;
 import java.awt.Dimension;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 
@@ -13,11 +15,22 @@ public class MainFrame extends JFrame {
     /** Creates the empty window; screens are added with {@link #addScreen}. */
     public MainFrame() {
         super("Spider Ludo");
-        setDefaultCloseOperation(EXIT_ON_CLOSE);
+        // The controller decides what closing the window does, so it can ask first (CR-11).
+        setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         root.setBackground(Theme.INK);
         setContentPane(root);
         setMinimumSize(new Dimension(1000, 720));
         setLocationRelativeTo(null);
+    }
+
+    /**
+     * @param l runs when the window's close button is clicked; the window stays open until it exits
+     */
+    public void onClose(Runnable l) {
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) { l.run(); }
+        });
     }
 
     /**
