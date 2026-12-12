@@ -6,11 +6,13 @@ import javax.swing.JOptionPane;
 
 import Model.Game;
 import Model.GameHistory;
+import Model.AdminAuth;
 import Model.GameRecord;
 import Model.QuestionBank;
 import View.EndView;
 import View.GameView;
 import View.HistoryView;
+import View.LoginView;
 import View.MainFrame;
 import View.MainMenuView;
 import View.RulesView;
@@ -18,7 +20,8 @@ import View.SetupView;
 
 /** Creates the screens and moves between them. Owns the shared data (question bank and history). */
 public class AppController {
-    public static final String MENU = "menu", SETUP = "setup", GAME = "game", HISTORY = "history", RULES = "rules", END = "end";
+    public static final String MENU = "menu", SETUP = "setup", GAME = "game", HISTORY = "history", RULES = "rules", END = "end",
+            LOGIN = "login";
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuView menu;
@@ -28,6 +31,8 @@ public class AppController {
     private final GameController gameController;
     private final HistoryController historyController;
     private final EndView endView;
+    private final AdminAuth auth;
+    private final LoginController loginController;
     private String current = MENU;
 
     /**
@@ -46,6 +51,13 @@ public class AppController {
             bank = new QuestionBank(dataDir.resolve("questions.csv"));
         }
         questionBank = bank;
+        AdminAuth a = null;
+        try {
+            a = new AdminAuth(dataDir.resolve("admin.csv"));
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(null, "Could not read the administrator file: " + e.getMessage());
+        }
+        auth = a;
 
         menu = new MainMenuView();
         SetupView setupView = new SetupView();
@@ -53,6 +65,8 @@ public class AppController {
         HistoryView historyView = new HistoryView();
         RulesView rulesView = new RulesView();
         endView = new EndView();
+        LoginView loginView = new LoginView();
+        frame.addScreen(LOGIN, loginView);
         frame.addScreen(MENU, menu);
         frame.addScreen(SETUP, setupView);
         frame.addScreen(GAME, gameView);
@@ -63,6 +77,7 @@ public class AppController {
         setupController = new SetupController(this, setupView);
         gameController = new GameController(this, gameView, history);
         historyController = new HistoryController(this, historyView, history);
+        loginController = new LoginController(loginView, auth, this::showQuestionManagement, this::showMenu);
 
         menu.onNewGame(e -> showSetup());
         menu.onHistory(e -> showHistory());
@@ -71,9 +86,12 @@ public class AppController {
         endView.onPlayAgain(e -> showSetup());
         endView.onHistory(e -> showHistory());
         endView.onMenu(e -> showMenu());
-        menu.onQuestions(e -> JOptionPane.showMessageDialog(frame,
-                "Question management needs the administrator login, which comes in Iteration 3.",
-                "Question management", JOptionPane.INFORMATION_MESSAGE));
+        // Question Management is behind the administrator login (FR-6.01, SEC-1).
+        menu.onQuestions(e -> {
+            if (loginController.open()) show(LOGIN);
+            else JOptionPane.showMessageDialog(frame, "The administrator file could not be read, so nobody can log in.",
+                    "Question management", JOptionPane.ERROR_MESSAGE);
+        });
         menu.onExit(e -> System.exit(0));
         // Closing the window during a game asks first, like Quit to menu (CR-11, FR-5.12).
         frame.onClose(() -> {
@@ -111,6 +129,17 @@ public class AppController {
      * @param error  why it was not saved, or null
      */
     public void showEnd(Game game, GameRecord record, String error) { endView.show(game, record, error); show(END); }
+
+    /**
+     * Opens Question Management after a successful login. The question list itself is T-12.2;
+     * until it is merged, this confirms the login and ends the session again.
+     */
+    void showQuestionManagement() {
+        JOptionPane.showMessageDialog(frame, "Logged in as " + auth.getAdminName() + ". The question list opens here once T-12.2 is merged.",
+                "Question management", JOptionPane.INFORMATION_MESSAGE);
+        auth.logout();
+        showMenu();
+    }
 
     private void show(String screen) {
         current = screen;
