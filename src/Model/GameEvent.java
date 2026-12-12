@@ -17,6 +17,8 @@ public record GameEvent(Type type, String message, Player player) {
         NO_MOVE,
         /** A piece reached a Question square and a question waits for an answer (FR-4.02). */
         QUESTION,
+        /** The push surprise came up and the current player has to choose an opponent (CR-06). */
+        CHOOSE_OPPONENT,
         /** A move, answer or pass ended; the same player rolls again after a 6, otherwise the next player. */
         TURN,
         /** All players but one have finished (FR-5.02). */

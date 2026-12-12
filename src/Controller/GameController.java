@@ -61,6 +61,9 @@ public class GameController {
         if (event.type() == GameEvent.Type.QUESTION) {
             // Ask after this event finishes, so the board is drawn first.
             SwingUtilities.invokeLater(() -> g.answerQuestion(view.askQuestion(g.getPendingQuestion())));
+        } else if (event.type() == GameEvent.Type.CHOOSE_OPPONENT) {
+            // The push surprise (CR-06): ask after the board is drawn, like a question.
+            SwingUtilities.invokeLater(() -> act(() -> g.chooseOpponent(view.askOpponent(g.getCurrentPlayer(), g.pushTargets()))));
         } else if (event.type() == GameEvent.Type.GAME_OVER) {
             SwingUtilities.invokeLater(this::finish);
         }
