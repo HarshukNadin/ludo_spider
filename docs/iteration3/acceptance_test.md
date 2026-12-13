@@ -1,7 +1,7 @@
 # Iteration 3 acceptance test (T-0.4)
 
 Product owner: Bothyna Hakroush. Goal of Iteration 3 (SDP): the full system. This list checks
-US-10 to US-13 against SRS 1.3. US-15 (system tests) is the tests file, `iteration3_tests_Spider.docx`.
+US-10 to US-13, and the four features added in SRS 1.4 (CR-24 to CR-27), against the SRS. US-15 (system tests) is the tests file, `iteration3_tests_Spider.docx`.
 
 How we ran it: the real screens and controllers of the application, with a new questions database
 filled from `data/questions.csv` and an empty `data` folder for the administrator. Each check was
@@ -35,7 +35,18 @@ it is set in the Model, so the result does not depend on luck.
 | US-13.2 | Quit to menu and closing the window ask first; a left game is not saved | FR-5.12 | Code review of #53, then by hand on the final jar on Windows 11 (Mahmoud): Quit to menu and closing the window both ask first, and No keeps the game | Pass |
 | US-13.3 | The history can be sorted by date (both ways) and by difficulty (both ways) | FR-5.10 | Figure 25; `HistoryOrderTest` | Pass |
 
+Added after SRS 1.4 (Product Owner approval of CR-24 to CR-27, #69):
+
+| ID | Check | SRS | How | Result |
+|---|---|---|---|---|
+| NF-1 | Player statistics shows games, wins, win rate, top-3 places and fastest win for each player, most wins first | FR-5.13 | Figure 27; `PlayerStatsTest`, `StatsViewTest` | Pass |
+| NF-2 | The same name with other capitals counts as one player; an empty history says so | FR-5.13 | `PlayerStatsTest`, `StatsViewTest` | Pass |
+| NF-3 | Search keeps only the questions with every word typed, in the text, an answer or the topic, together with Show | FR-6.11 | Figure 28; `QuestionManagementControllerTest` | Pass |
+| NF-4 | Change password needs the right current password, the FR-6.01 rule and a different password; after it, only the new one logs in | FR-6.12 | `AdminAuthTest` (AA-13 to AA-15), `QuestionManagementControllerTest` | Pass |
+| NF-5 | A question shows the time left from 0:30; at 0:00 it counts as wrong and the piece moves back | FR-4.10 | Figure 29; `QuestionTimerTest`, `QuestionSquareTest` | Pass |
+| NF-6 | Answering before 0:00 stops the countdown, and only the first answer counts | FR-4.10 | `QuestionTimerTest` | Pass |
+
 The Iteration 1 and Iteration 2 checks (`docs/iteration1`, `docs/iteration2/acceptance_test.md`) were run
-again through their JUnit tests; all 247 tests pass.
+again through their JUnit tests; all 272 tests pass.
 
 The final jar was started by double click on Windows 11 and from another folder on macOS (T-0.8).
