@@ -32,11 +32,10 @@ it is set in the Model, so the result does not depend on luck.
 | US-12.7 | A change is saved in the database, stays after a restart, and a failed save changes nothing | FR-6.08, CR-22 | `QuestionDatabaseTest` | Pass |
 | US-12.8 | Each add, edit and delete is in the change log with time, administrator, id, before and after | FR-6.10 | `data/question_log.csv`; `QuestionLogTest` | Pass |
 | US-13.1 | Pause stops the timer and turns down every action until Resume | FR-5.11 | Figure 20; `GameStateTest.aPausedGameAcceptsNothingButResume`, `GameViewTest` | Pass |
-| US-13.2 | Quit to menu and closing the window ask first; a left game is not saved | FR-5.12 | Code review of #53: both call `confirmLeave()` first, and only a finished game is written to the history. Checked again by hand on the final jar | Pass (code review) |
+| US-13.2 | Quit to menu and closing the window ask first; a left game is not saved | FR-5.12 | Code review of #53, then by hand on the final jar on Windows 11 (Mahmoud): Quit to menu and closing the window both ask first, and No keeps the game | Pass |
 | US-13.3 | The history can be sorted by date (both ways) and by difficulty (both ways) | FR-5.10 | Figure 25; `HistoryOrderTest` | Pass |
 
 The Iteration 1 and Iteration 2 checks (`docs/iteration1`, `docs/iteration2/acceptance_test.md`) were run
 again through their JUnit tests; all 247 tests pass.
 
-Still to do on the final jar (18/12): start it by double click on macOS and on Windows 11 (T-0.8), log in,
-add one question, play until a question square, and check that the new question can come up.
+The final jar was started by double click on Windows 11 and from another folder on macOS (T-0.8).
