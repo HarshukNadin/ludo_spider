@@ -38,9 +38,11 @@ class CsvFilesTest {
     void questionBankLoadsAllQuestionsAndRoundTrips() throws Exception {
         QuestionBank bank = new QuestionBank(Path.of("data/questions.csv"));
         bank.load();
-        assertEquals(42, bank.getAll().size());
-        for (Difficulty d : Difficulty.values())
-            assertEquals(14, bank.getAll().stream().filter(q -> q.getDifficulty() == d).count());
+        // FR-6.07: at least 40 questions and at least 10 per level, and every one passes the rules of FR-6.06.
+        assertTrue(bank.getAll().size() >= 40);
+        for (Difficulty d : Difficulty.values()) assertTrue(bank.count(d) >= QuestionRules.MIN_PER_LEVEL, d + " has too few");
+        for (Question q : bank.getAll())
+            assertEquals(List.of(), QuestionRules.check(q, bank.getAll()), "question " + q.getId());
         Path copy = dir.resolve("q.csv");
         Files.copy(Path.of("data/questions.csv"), copy);
         QuestionBank b2 = new QuestionBank(copy);

@@ -41,3 +41,10 @@ id,difficulty,topic,question,answer1,answer2,answer3,answer4,correct
 40,HARD,Architecture,"Which cost of Event Sourcing does the pattern description warn about?",Nobody can see who changed data,The event store can grow very large,The current state cannot be rebuilt,It needs a graphical interface,2
 41,HARD,Architecture,"Which risk does an API Gateway add to a microservices system?",Clients must call every service,Services can no longer change,A single point of failure,No place for security checks,3
 42,HARD,Architecture,"According to the LLVM chapter, why can parts of GCC not really be reused in other tools?",GCC has no optimizer,GCC supports only one language,GCC is written in Java,GCC is built as one monolithic program,4
+43,EASY,Requirements,Which of these is a non-functional requirement?,The game lets 2 to 4 players join,The administrator can delete a question,Every screen opens within 2 seconds,Each player rolls the die on their turn,3
+44,EASY,Requirements,"In a user story, what does the ""so that"" part tell the team?",Why the user wants it,Which test data to use,Who will write the code,When it will be released,1
+45,EASY,Requirements,What does a Software Requirements Specification (SRS) describe?,How the code is split into classes,What the system must do and under which limits,The final test results,The team's meeting times,2
+46,MEDIUM,Requirements,What do the acceptance criteria of a user story say?,Who will write the code,Which tools the team uses,When the story is done from the user's side,How long the sprint lasts,3
+47,MEDIUM,Requirements,"Why is ""the game should be fast"" a weak requirement?",It is a functional requirement,It is too long to read,Only the client may read it,It cannot be measured or tested,4
+48,HARD,Requirements,What does requirements traceability let the team do?,"Link each requirement to its design, code and tests",Skip writing tests,Change requirements without telling anyone,Remove the need for an SRS,1
+49,HARD,Requirements,Which technique describes a user's goal as steps between an actor and the system?,A class diagram,A use case,A Gantt chart,A deployment diagram,2
