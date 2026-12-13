@@ -48,3 +48,10 @@ id,difficulty,topic,question,answer1,answer2,answer3,answer4,correct
 47,MEDIUM,Requirements,"Why is ""the game should be fast"" a weak requirement?",It is a functional requirement,It is too long to read,Only the client may read it,It cannot be measured or tested,4
 48,HARD,Requirements,What does requirements traceability let the team do?,"Link each requirement to its design, code and tests",Skip writing tests,Change requirements without telling anyone,Remove the need for an SRS,1
 49,HARD,Requirements,Which technique describes a user's goal as steps between an actor and the system?,A class diagram,A use case,A Gantt chart,A deployment diagram,2
+50,EASY,Testing,What are black-box tests based on?,The branches in the code,"The requirements, inputs and outputs",The compiler's warnings,The number of classes,2
+51,EASY,Testing,What is a regression test for?,Checking that old features still work after a change,Measuring how fast the code runs,Finding who wrote a bug,Testing only new code,1
+52,MEDIUM,Testing,A field accepts ages 18 to 65. Which values are boundary values?,0 and 100,30 and 40,"17, 18, 65 and 66",Only 18,3
+53,MEDIUM,Testing,What is an equivalence class in black-box testing?,A group of test files in one folder,Two classes with the same parent,Tests that always pass together,Inputs the system should treat the same way,4
+54,MEDIUM,Testing,What does 100% statement coverage mean?,Every statement ran at least once,Every decision was true and false,The code has no bugs,Every requirement was tested,1
+55,HARD,Testing,Why can branch coverage find faults that statement coverage misses?,It runs each test twice,It ignores if statements,"It also needs the false side of every decision, even with no else",It checks only return values,3
+56,HARD,Testing,"In unit testing, what is a test double (stub or mock) for?",Running the same test twice,Replacing a part the unit depends on,Doubling the coverage,Testing two classes at once,2
