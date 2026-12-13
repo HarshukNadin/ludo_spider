@@ -9,6 +9,7 @@ import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
+import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -19,6 +20,7 @@ import javax.swing.table.DefaultTableModel;
 import javax.swing.table.JTableHeader;
 
 import Model.GameRecord;
+import Model.HistoryOrder;
 
 /** Shows finished games from the history CSV (SRS Feature 5), in the same look as the other screens. */
 public class HistoryView extends JPanel {
@@ -33,6 +35,7 @@ public class HistoryView extends JPanel {
     };
     private final JLabel status = Theme.label(" ", Theme.BODY, Theme.MUTED);
     private final JButton back = Theme.secondary("Back to menu");
+    private final JComboBox<HistoryOrder> order = new JComboBox<>(HistoryOrder.values());
 
     /** Builds the screen with an empty table. */
     public HistoryView() {
@@ -48,15 +51,23 @@ public class HistoryView extends JPanel {
         back.setFont(Theme.SMALL);
         back.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
         backRow.add(back);
+        JPanel sortRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        sortRow.setOpaque(false);
+        JLabel sortLabel = Theme.label("Sort by", Theme.BODY_BOLD, Theme.MUTED);
+        sortLabel.setLabelFor(order);
+        order.setFont(Theme.BODY);
+        order.getAccessibleContext().setAccessibleName("Sort by");
+        sortRow.add(sortLabel);
+        sortRow.add(order);
         for (JComponent c : new JComponent[] {backRow, (JComponent) Box.createVerticalStrut(16),
-                Theme.label("Game history", Theme.TITLE, Theme.TEXT), (JComponent) Box.createVerticalStrut(6), status}) {
+                Theme.label("Game history", Theme.TITLE, Theme.TEXT), (JComponent) Box.createVerticalStrut(6), status,
+                (JComponent) Box.createVerticalStrut(12), sortRow}) {
             c.setAlignmentX(LEFT_ALIGNMENT);
             top.add(c);
         }
         add(top, BorderLayout.NORTH);
 
         JTable t = new JTable(table);
-        t.setAutoCreateRowSorter(true);
         t.setRowHeight(30);
         t.setFont(Theme.BODY);
         t.setForeground(Theme.TEXT);
@@ -108,7 +119,7 @@ public class HistoryView extends JPanel {
     }
 
     /**
-     * @param records the finished games to show, oldest first
+     * @param records the finished games to show, already in the chosen order
      */
     public void showRecords(List<GameRecord> records) {
         table.setRowCount(0);
@@ -116,8 +127,8 @@ public class HistoryView extends JPanel {
             table.addRow(new Object[] {r.gameId(), r.difficulty().csvName(), r.timestamp(), r.place(1), r.place(2), r.place(3), r.place(4), r.duration()});
         status.setForeground(Theme.MUTED);
         status.setText(records.isEmpty() ? "No games have been played yet. Finished games show up here."
-                : records.size() == 1 ? "1 finished game. Click a column title to sort."
-                : records.size() + " finished games. Click a column title to sort.");
+                : records.size() == 1 ? "1 finished game."
+                : records.size() + " finished games.");
     }
 
     /**
@@ -127,6 +138,22 @@ public class HistoryView extends JPanel {
         table.setRowCount(0);
         status.setForeground(Theme.ERROR);
         status.setText(message);
+    }
+
+    /** @return the order chosen in Sort by */
+    public HistoryOrder getOrder() { return (HistoryOrder) order.getSelectedItem(); }
+
+    /** @param o the order to choose; used by the tests */
+    public void setOrder(HistoryOrder o) { order.setSelectedItem(o); }
+
+    /** @param l runs when another order is chosen in Sort by */
+    public void onOrder(ActionListener l) { order.addActionListener(l); }
+
+    /** @return the game ids in the order the table shows them */
+    public java.util.List<Integer> shownIds() {
+        java.util.List<Integer> ids = new java.util.ArrayList<>();
+        for (int r = 0; r < table.getRowCount(); r++) ids.add((Integer) table.getValueAt(r, 0));
+        return ids;
     }
 
     /** @param l runs when Back to menu is clicked */
