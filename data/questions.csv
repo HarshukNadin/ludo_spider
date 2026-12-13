@@ -55,3 +55,10 @@ id,difficulty,topic,question,answer1,answer2,answer3,answer4,correct
 54,MEDIUM,Testing,What does 100% statement coverage mean?,Every statement ran at least once,Every decision was true and false,The code has no bugs,Every requirement was tested,1
 55,HARD,Testing,Why can branch coverage find faults that statement coverage misses?,It runs each test twice,It ignores if statements,"It also needs the false side of every decision, even with no else",It checks only return values,3
 56,HARD,Testing,"In unit testing, what is a test double (stub or mock) for?",Running the same test twice,Replacing a part the unit depends on,Doubling the coverage,Testing two classes at once,2
+57,EASY,Maintenance,Fixing a bug that users reported is which kind of maintenance?,Adaptive,Perfective,Corrective,Preventive,3
+58,EASY,Architecture,"In MVC, which part holds the game's rules and data?",The View,The Controller,The Model,The main method,3
+59,MEDIUM,Maintenance,What is refactoring?,Adding a new feature,Changing the code's structure without changing what it does,Rewriting the system in another language,Deleting old tests,2
+60,MEDIUM,Maintenance,Changing a program so it runs on a new operating system is which kind of maintenance?,Adaptive,Corrective,Perfective,Preventive,1
+61,MEDIUM,Architecture,"In a strict layered architecture, which layer may a layer use?","Any layer, in any direction",Only the layer above it,"None, layers never talk",Only the layer right below it,4
+62,HARD,Maintenance,"By Lehman's law of increasing complexity, what happens to a program that keeps changing?",It gets simpler with each release,Its size stays the same,It stops needing changes,Its structure gets more complex unless work is done to simplify it,4
+63,HARD,Architecture,Which pair of properties should a good module design aim for?,High coupling and low cohesion,Low coupling and high cohesion,Low coupling and low cohesion,High coupling and high cohesion,2
