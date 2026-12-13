@@ -51,7 +51,7 @@ public class SetupView extends JPanel {
     private final ButtonGroup countGroup = new ButtonGroup();
     private final ButtonGroup difficultyGroup = new ButtonGroup();
 
-    private final List<JPanel> rows = new ArrayList<>();
+    final List<JPanel> rows = new ArrayList<>();
     private final List<JTextField> names = new ArrayList<>();
     private final List<List<ColorSwatch>> swatches = new ArrayList<>();
     private final List<ButtonGroup> colorGroups = new ArrayList<>();
@@ -60,12 +60,18 @@ public class SetupView extends JPanel {
     final List<JLabel> nameErrors = new ArrayList<>();
     final List<JLabel> colorErrors = new ArrayList<>();
     final List<JLabel> counters = new ArrayList<>();
-    private final JLabel playersHint = Theme.label("Choose the number of players first.", Theme.BODY, Theme.MUTED);
+    private final JLabel playersHint = Theme.label("Choose the number of players first. Then type a name and pick a color for each player.",
+            Theme.BODY, Theme.MUTED);
+    // Usability test (T-15.4): two testers were unsure about greyed-out colors.
+    final JLabel colorsHint = Theme.label("Each player needs their own color. A color another player took is greyed out.",
+            Theme.SMALL, Theme.MUTED);
 
     private final JLabel summaryPlayers = Theme.label("", Theme.BODY, Theme.TEXT);
     private final JLabel summaryDifficulty = Theme.label("", Theme.BODY, Theme.TEXT);
     private final JLabel message = Theme.label(" ", Theme.SMALL, Theme.ERROR);
     private final JButton start = Theme.primary("Start game");
+    // Usability test (T-15.4): a tester looked for Start game under the players, so it is there too.
+    final JButton startBelow = Theme.primary("Start game");
     private final JButton back = Theme.secondary("Back to menu");
     private final JScrollPane scroll;
 
@@ -88,7 +94,7 @@ public class SetupView extends JPanel {
         steps.add(left(Theme.label("New game", Theme.TITLE, Theme.TEXT)));
         steps.add(Box.createVerticalStrut(6));
         steps.add(left(Theme.label("Three quick steps. You can change anything before you start.", Theme.BODY, Theme.MUTED)));
-        steps.add(Box.createVerticalStrut(28));
+        steps.add(Box.createVerticalStrut(20));
 
         steps.add(step(1, "How many players?"));
         JPanel countRow = transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -110,7 +116,7 @@ public class SetupView extends JPanel {
         }
         steps.add(indent(countRow));
         steps.add(indent(countError));
-        steps.add(Box.createVerticalStrut(28));
+        steps.add(Box.createVerticalStrut(20));
 
         steps.add(step(2, "Choose difficulty"));
         JPanel diffRow = transparent(new GridLayout(1, 3, 12, 0));
@@ -128,15 +134,23 @@ public class SetupView extends JPanel {
         diffRow.setMaximumSize(new Dimension(760, 130));
         steps.add(indent(diffRow));
         steps.add(indent(difficultyError));
-        steps.add(Box.createVerticalStrut(28));
+        steps.add(Box.createVerticalStrut(20));
 
         steps.add(step(3, "Who is playing?"));
         steps.add(indent(playersHint));
+        steps.add(Box.createVerticalStrut(4));
+        steps.add(indent(colorsHint));
+        steps.add(Box.createVerticalStrut(6));
         for (int i = 0; i < Game.MAX_PLAYERS; i++) {
             JPanel row = playerRow(i);
             rows.add(row);
             steps.add(indent(row));
         }
+        steps.add(Box.createVerticalStrut(8));
+        JPanel startRow = transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        startBelow.setPreferredSize(new Dimension(220, 46));
+        startRow.add(startBelow);
+        steps.add(indent(startRow));
 
         JPanel stepsHolder = transparent(new BorderLayout());
         stepsHolder.add(steps, BorderLayout.NORTH);
@@ -271,10 +285,18 @@ public class SetupView extends JPanel {
     }
 
     /** Shows only the rows of the chosen number of players. */
+    /**
+     * Shows the player rows. Before a number is chosen, the first {@value Game#MIN_PLAYERS} rows are
+     * shown greyed out, so a new player sees where the names go (usability test, T-15.4).
+     */
     private void updatePlayers() {
         Integer n = getPlayerCount();
         playersHint.setVisible(n == null);
-        for (int i = 0; i < rows.size(); i++) rows.get(i).setVisible(n != null && i < n);
+        for (int i = 0; i < rows.size(); i++) {
+            rows.get(i).setVisible(n == null ? i < Game.MIN_PLAYERS : i < n);
+            names.get(i).setEnabled(n != null);
+            names.get(i).setBackground(n != null ? Theme.PAPER : Theme.mix(Theme.PAPER, Theme.INK, 0.6f));
+        }
         updateTakenColors();
         revalidate();
         repaint();
@@ -290,6 +312,7 @@ public class SetupView extends JPanel {
                 for (int other = 0; other < active; other++)
                     if (other != row && s.getColor() == getColor(other)) owner = other + 1;
                 s.setTakenBy(owner);
+                if (n == null) s.setEnabled(false);
             }
         }
         updateSummary();
@@ -505,7 +528,10 @@ public class SetupView extends JPanel {
     public void showColorError(int player, String text) { show(colorErrors.get(player), text); }
 
     /** @param l runs when Start game is clicked */
-    public void onStart(ActionListener l) { start.addActionListener(l); }
+    public void onStart(ActionListener l) {
+        start.addActionListener(l);
+        startBelow.addActionListener(l);
+    }
 
     /** @param l runs when Back to menu is clicked */
     public void onBack(ActionListener l) { back.addActionListener(l); }

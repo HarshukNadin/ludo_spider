@@ -53,6 +53,7 @@ class SetupViewTest {
 
     @Test
     void messageGoesAwayWhenItsFieldChangesAndOtherInputStays() {
+        choosePlayers(2);
         nameField(0).setText("Nadin");
         view.showNameError(1, "Enter a name or nickname.");
         view.showColorError(1, "Pick a color.");
@@ -80,5 +81,46 @@ class SetupViewTest {
         assertNull(view.getDifficulty());
         assertEquals("", view.getName(2));
         assertEquals("0/15", view.counters.get(2).getText());
+    }
+
+    private void choosePlayers(int n) {
+        parts.stream().filter(c -> c instanceof javax.swing.AbstractButton b && b.getText().equals(String.valueOf(n)))
+                .map(c -> (javax.swing.AbstractButton) c).findFirst().orElseThrow().doClick();
+    }
+
+    @Test
+    void beforeTheNumberIsChosenTwoGreyedRowsShowWhereTheNamesGo() {
+        assertTrue(view.rows.get(0).isVisible());
+        assertTrue(view.rows.get(1).isVisible());
+        assertFalse(view.rows.get(2).isVisible());
+        assertFalse(nameField(0).isEnabled());
+        assertFalse(swatch(1, PlayerColor.RED).isEnabled());
+    }
+
+    @Test
+    void choosingThreePlayersEnablesThreeRows() {
+        choosePlayers(3);
+        assertTrue(view.rows.get(2).isVisible());
+        assertFalse(view.rows.get(3).isVisible());
+        assertTrue(nameField(2).isEnabled());
+        assertTrue(swatch(2, PlayerColor.RED).isEnabled());
+    }
+
+    @Test
+    void theColorRuleIsWrittenOnTheScreen() {
+        assertTrue(view.colorsHint.getText().contains("own color"));
+        choosePlayers(2);
+        swatch(0, PlayerColor.BLUE).doClick();
+        assertFalse(swatch(1, PlayerColor.BLUE).isEnabled());
+        assertEquals("Blue is taken by Player 1", swatch(1, PlayerColor.BLUE).getToolTipText());
+    }
+
+    @Test
+    void bothStartButtonsStartTheGame() {
+        int[] clicks = {0};
+        view.onStart(e -> clicks[0]++);
+        view.startBelow.doClick();
+        assertEquals(1, clicks[0]);
+        assertEquals("Start game", view.startBelow.getText());
     }
 }
