@@ -199,10 +199,8 @@ public class BoardPanel extends JPanel {
         originY = y0 + rings * c;
         g.translate(x0, y0);
 
-        g.setColor(new Color(0, 0, 0, 60));
-        g.fillRoundRect(4, 8, s, s, 24, 24);
-        g.setColor(Theme.PAPER);
-        g.fillRoundRect(-8, -8, s + 16, s + 16, 24, 24);
+        // The board is a thick slab (3D look, CR-30).
+        Depth.slab(g, -8, -8, s + 16, 24, Math.max(6, c / 3));
         g.translate(rings * c, rings * c);
 
         for (Route r : game.getBoard().getRoutes())
@@ -278,22 +276,21 @@ public class BoardPanel extends JPanel {
             if (i == 0) p.moveTo(px, py); else p.lineTo(px, py);
         }
         p.closePath();
-        g.setColor(STAR);
+        g.setColor(new Color(0, 0, 0, 60));
+        g.fill(p.createTransformedShape(java.awt.geom.AffineTransform.getTranslateInstance(1, 2)));
+        g.setPaint(new java.awt.GradientPaint(cx, (float) (cy - r), Depth.light(STAR, 0.35f), cx, (float) (cy + r), Depth.dark(STAR, 0.1f)));
         g.fill(p);
     }
 
     private static void badge(Graphics2D g, int x, int y, int c, Color col, String text) {
         int m = c / 5, w = c - 2 * m;
-        g.setColor(col);
-        g.fillRoundRect(x + m, y + m, w, w, c / 4, c / 4);
-        g.setColor(Color.WHITE);
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.max(10, w * 3 / 4)));
-        FontMetrics fm = g.getFontMetrics();
-        g.drawString(text, x + (c - fm.stringWidth(text)) / 2, y + (c + fm.getAscent()) / 2 - 2);
+        Depth.badge(g, x + m, y + m - 1, w, c / 4, col, text);
     }
 
     private static void gift(Graphics2D g, int x, int y, int c) {
         int m = c / 4, w = c - 2 * m, lid = w / 3;
+        g.setColor(Depth.dark(SURPRISE, 0.35f));
+        g.fillRect(x + m + 1, y + m + lid / 2 + 2, w, w - lid / 2);
         g.setColor(SURPRISE);
         g.fillRect(x + m, y + m + lid / 2, w, w - lid / 2);
         g.setColor(Theme.mix(SURPRISE, Color.WHITE, 0.25f));
@@ -358,10 +355,7 @@ public class BoardPanel extends JPanel {
     }
 
     private static void cell(Graphics2D g, Point p, int c, Color fill) {
-        g.setColor(fill);
-        g.fillRect(p.x * c, p.y * c, c, c);
-        g.setColor(Theme.mix(Theme.PAPER, Theme.INK, 0.22f));
-        g.drawRect(p.x * c, p.y * c, c, c);
+        Depth.tile(g, p.x * c, p.y * c, c, fill);
     }
 
     private void castle(Graphics2D g, PlayerColor pc, int c) {
@@ -374,18 +368,13 @@ public class BoardPanel extends JPanel {
             g.drawRoundRect(x + c / 10, y + c / 10, 6 * c - c / 5, 6 * c - c / 5, c + c / 4, c + c / 4);
             g.setStroke(new BasicStroke(1f));
         }
-        g.setColor(Colors.of(pc));
-        g.fillRoundRect(x + c / 4, y + c / 4, 6 * c - c / 2, 6 * c - c / 2, c, c);
-        g.setColor(Color.WHITE);
-        g.fillRoundRect(x + c, y + c, 4 * c, 4 * c, c, c);
-        g.setColor(Theme.mix(Colors.of(pc), Color.WHITE, 0.6f));
-        g.setStroke(new BasicStroke(2f));
+        // A raised castle with a sunken yard and a hollow for each waiting piece (3D look, CR-30).
+        Depth.block(g, x + c / 4, y + c / 4, 6 * c - c / 2, 6 * c - c / 2, c, Colors.of(pc), Math.max(3, c / 6));
+        Depth.well(g, x + c, y + c, 4 * c, 4 * c, c, Color.WHITE);
         for (int n = 1; n <= 4; n++) {
             Point2D.Double spot = castleSpot(pc, n);
-            int d = c * 5 / 4;
-            g.drawOval((int) (spot.x * c) - d / 2, (int) (spot.y * c) - d / 2, d, d);
+            Depth.hole(g, spot.x * c, spot.y * c, c * 5 / 4.0, Theme.mix(Colors.of(pc), Color.WHITE, 0.55f));
         }
-        g.setStroke(new BasicStroke(1f));
     }
 
     /** Center of the waiting spot of piece n (1-4) inside its castle, in cell units. */
@@ -400,12 +389,13 @@ public class BoardPanel extends JPanel {
         for (PlayerColor pc : PlayerColor.values()) {
             Point h = homeCell(pc, 0);
             int[] xs, ys;
-            if (h.x < 6) { xs = new int[] {x, x, mx}; ys = new int[] {y, y + m, my}; }
-            else if (h.x > 8) { xs = new int[] {x + m, x + m, mx}; ys = new int[] {y, y + m, my}; }
-            else if (h.y < 6) { xs = new int[] {x, x + m, mx}; ys = new int[] {y, y, my}; }
-            else { xs = new int[] {x, x + m, mx}; ys = new int[] {y + m, y + m, my}; }
-            g.setColor(Colors.of(pc));
-            g.fillPolygon(new Polygon(xs, ys, 3));
+            int facing;
+            if (h.x < 6) { xs = new int[] {x, x, mx}; ys = new int[] {y, y + m, my}; facing = 1; }
+            else if (h.x > 8) { xs = new int[] {x + m, x + m, mx}; ys = new int[] {y, y + m, my}; facing = 2; }
+            else if (h.y < 6) { xs = new int[] {x, x + m, mx}; ys = new int[] {y, y, my}; facing = 0; }
+            else { xs = new int[] {x, x + m, mx}; ys = new int[] {y + m, y + m, my}; facing = 3; }
+            // The Final Home is a low pyramid, each side shaded by the way it faces the light.
+            Depth.face(g, new Polygon(xs, ys, 3), Colors.of(pc), facing);
         }
     }
 
@@ -433,22 +423,7 @@ public class BoardPanel extends JPanel {
     }
 
     private static void piece(Graphics2D g, int cx, int cy, int c, Color col, int number, boolean movable) {
-        int d = c * 4 / 5, x = cx - d / 2, y = cy - d / 2;
-        if (movable) {
-            g.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(), 90));
-            g.fillOval(x - 6, y - 6, d + 12, d + 12);
-        }
-        g.setColor(Theme.mix(col, Theme.INK, 0.4f));
-        g.fillOval(x + 1, y + 2, d, d);
-        g.setColor(col);
-        g.fillOval(x, y, d, d);
-        g.setColor(Color.WHITE);
-        g.setStroke(new BasicStroke(movable ? 2.5f : 1.5f));
-        g.drawOval(x + 1, y + 1, d - 2, d - 2);
-        g.setStroke(new BasicStroke(1f));
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.max(10, d / 2)));
-        FontMetrics fm = g.getFontMetrics();
-        String t = String.valueOf(number);
-        g.drawString(t, cx - fm.stringWidth(t) / 2, cy + fm.getAscent() / 2 - 2);
+        // A pawn standing on its square (3D look, CR-30); its number stays on the head for the keys 1 to 4.
+        Depth.pawn(g, cx, cy, c * 1.04, col, number, movable);
     }
 }
