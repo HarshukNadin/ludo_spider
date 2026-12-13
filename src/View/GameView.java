@@ -110,8 +110,9 @@ public class GameView extends JPanel {
 
     /**
      * R or Space rolls, 1 to 4 picks a piece, and Space, Enter or N goes to the next player
-     * after a turn with no legal move (CR-14). The keys do the same as the buttons,
-     * so they only work when the matching button is shown and enabled.
+     * after a turn with no legal move (CR-14). P pauses, and Esc is Quit to menu, which asks
+     * first (CR-29). The keys do the same as the buttons, so they only work when the matching
+     * button is shown and enabled.
      */
     private void bindKeys() {
         setFocusable(true);
@@ -120,29 +121,14 @@ public class GameView extends JPanel {
         key("ENTER", next);
         key("N", next);
         key("P", pause);
+        key("ESCAPE", quit);
         for (int i = 0; i < Player.PIECES; i++) {
             key(String.valueOf(i + 1), pieceButtons[i]);
             key("NUMPAD" + (i + 1), pieceButtons[i]);
         }
     }
 
-    private void key(String stroke, JButton... buttons) {
-        String name = "press " + stroke;
-        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(stroke), name);
-        getActionMap().put(name, new AbstractAction() {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            public void actionPerformed(ActionEvent e) {
-                for (JButton button : buttons) {
-                    if (button.isShowing() && button.isEnabled()) {
-                        button.doClick();
-                        return;
-                    }
-                }
-            }
-        });
-    }
+    private void key(String stroke, JButton... buttons) { Theme.bindKey(this, stroke, buttons); }
 
     private JComponent buildTurnCard() {
         turnCard.setLayout(new BoxLayout(turnCard, BoxLayout.Y_AXIS));
@@ -395,15 +381,27 @@ public class GameView extends JPanel {
                 + ", choose an opponent. Their piece that is furthest along goes back half a Normal die roll, rounded up."
                 + "</body></html>", Theme.BODY_BOLD, Theme.TEXT), BorderLayout.NORTH);
         JPanel rows = transparent(new GridLayout(targets.size(), 1, 0, 8));
+        int number = 1;
         for (Player pl : targets) {
             JPanel row = transparent(new BorderLayout(10, 0));
             row.add(new Dot(Colors.of(pl.getColor()), false), BorderLayout.WEST);
-            JButton b = Theme.primary(pl.getName() + " (" + name(pl.getColor().name()) + ")");
+            JButton b = Theme.primary(number + "   " + pl.getName() + " (" + name(pl.getColor().name()) + ")");
+            b.getAccessibleContext().setAccessibleName(pl.getName());
             b.addActionListener(e -> choice.accept(pl));
+            // The number keys choose too (CR-29).
+            Theme.bindKey(panel, String.valueOf(number), b);
+            Theme.bindKey(panel, "NUMPAD" + number, b);
             row.add(b, BorderLayout.CENTER);
             rows.add(row);
+            number++;
         }
         panel.add(rows, BorderLayout.CENTER);
+        String keys = switch (targets.size()) {
+            case 1 -> "Click the opponent or press 1.";
+            case 2 -> "Click an opponent or press 1 or 2.";
+            default -> "Click an opponent or press 1 to " + targets.size() + ".";
+        };
+        panel.add(Theme.label(keys, Theme.SMALL, Theme.MUTED), BorderLayout.SOUTH);
         return panel;
     }
 

@@ -15,7 +15,7 @@ import javax.swing.JScrollPane;
 public class RulesView extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private static final String[][] RULES = {
+    static final String[][] RULES = {
         {"Goal", "Bring all four pieces from your castle to the Final Home in the center. "
                 + "Places go by who finishes first, and the game ends when one player is left."},
         {"Getting out", "You need a 6 on the normal die to put a piece on your start square, the square in your color next to your castle. "
@@ -36,6 +36,9 @@ public class RulesView extends JPanel {
                 + "no answer counts as wrong."},
         {"Surprise squares", "Something random happens: a jump to the Final Home, a push for an opponent, back to the castle, "
                 + "3 steps back, a lost turn, or an extra turn with the UltraBoost die."},
+        {"Keyboard", "R or Space rolls the dice, 1 to 4 moves that piece, and Enter or N passes when no piece can move. "
+                + "A to D answer a question, 1 to 3 choose an opponent to push, P pauses and Esc quits to the menu "
+                + "(it asks first). In the menu, the arrows and Enter choose an option; on other screens Esc goes back."},
     };
 
     private final JButton back = Theme.secondary("Back to menu");
@@ -43,6 +46,7 @@ public class RulesView extends JPanel {
     /** Builds the rules screen. */
     public RulesView() {
         super(new BorderLayout());
+        Theme.bindKey(this, "ESCAPE", back);   // Esc goes back (CR-29)
         setBackground(Theme.INK);
         setBorder(BorderFactory.createEmptyBorder(40, 64, 32, 64));
 

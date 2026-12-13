@@ -9,7 +9,11 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Insets;
 import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
+import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
+import javax.swing.JComponent;
+import javax.swing.KeyStroke;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JScrollBar;
@@ -174,5 +178,31 @@ public final class Theme {
         return new Color(Math.round(a.getRed() + (b.getRed() - a.getRed()) * t),
                 Math.round(a.getGreen() + (b.getGreen() - a.getGreen()) * t),
                 Math.round(a.getBlue() + (b.getBlue() - a.getBlue()) * t));
+    }
+
+    /**
+     * Binds a key to buttons on a screen (CR-14, CR-29): the key clicks the first of the buttons
+     * that is on the screen and enabled, so a key never does what the mouse could not.
+     *
+     * @param screen  the screen that listens for the key while its window has the focus
+     * @param stroke  the key, as {@link KeyStroke#getKeyStroke(String)} writes it, for example "ESCAPE"
+     * @param buttons the buttons the key stands for, in order
+     */
+    public static void bindKey(JComponent screen, String stroke, JButton... buttons) {
+        String name = "press " + stroke;
+        screen.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).put(KeyStroke.getKeyStroke(stroke), name);
+        screen.getActionMap().put(name, new AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                for (JButton button : buttons) {
+                    if (button.isShowing() && button.isEnabled()) {
+                        button.doClick();
+                        return;
+                    }
+                }
+            }
+        });
     }
 }
