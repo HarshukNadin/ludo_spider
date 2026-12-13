@@ -14,7 +14,7 @@ it is set in the Model, so the result does not depend on luck.
 | US-10.1 | A surprise square picks exactly one outcome, with the chances of Table 3.2.4-A | FR-4.08 | `Surprise.draw` over 0-99 (WB-02, BB-01) | Pass |
 | US-10.2 | Push an opponent: the player chooses an opponent on the screen | CR-06 | Figure 19; `PushOpponentTest` | Pass |
 | US-10.3 | The opponent's leading piece goes back half the Normal die, rounded up (5 gives 3) | CR-06 | `PushOpponentTest` (1 to 6) | Pass |
-| US-10.4 | A Double Block behind the piece stops it; landing on a piece captures it | CR-02, FR-3.08 | `PushOpponentTest` | Pass |
+| US-10.4 | Going back stops at the start square, a Double Block stops it, landing on a piece captures it | CR-10, CR-02, FR-3.08 | `PushOpponentTest`; going back past a Double Block in `MoveTest` | Pass |
 | US-10.5 | No opponent piece on the board: the message says so and the turn passes | CR-06 | `PushOpponentTest` | Pass |
 | US-11.1 | The first time, Question management asks to create the administrator | FR-6.01 | Figure 21; `LoginControllerTest` | Pass |
 | US-11.2 | A password needs 8 characters with a letter and a digit, typed twice the same | FR-6.01 | `AdminAuthTest`, `LoginControllerTest` | Pass |
@@ -31,8 +31,8 @@ it is set in the Model, so the result does not depend on luck.
 | US-12.6 | The bank has at least 40 questions, 10 per level, on the six course topics | FR-6.07, CR-23 | 70 questions: 24 easy, 24 medium, 22 hard; `CsvFilesTest` | Pass |
 | US-12.7 | A change is saved in the database, stays after a restart, and a failed save changes nothing | FR-6.08, CR-22 | `QuestionDatabaseTest` | Pass |
 | US-12.8 | Each add, edit and delete is in the change log with time, administrator, id, before and after | FR-6.10 | `data/question_log.csv`; `QuestionLogTest` | Pass |
-| US-13.1 | Pause stops the timer and turns down every action until Resume | FR-5.11 | Figure 20; `GameStateTest`, `GameViewTest` | Pass |
-| US-13.2 | Quit to menu and closing the window ask first; a left game is not saved | FR-5.12 | `GameViewTest`; history file unchanged | Pass |
+| US-13.1 | Pause stops the timer and turns down every action until Resume | FR-5.11 | Figure 20; `GameStateTest.aPausedGameAcceptsNothingButResume`, `GameViewTest` | Pass |
+| US-13.2 | Quit to menu and closing the window ask first; a left game is not saved | FR-5.12 | Code review of #53: both call `confirmLeave()` first, and only a finished game is written to the history. Checked again by hand on the final jar | Pass (code review) |
 | US-13.3 | The history can be sorted by date (both ways) and by difficulty (both ways) | FR-5.10 | Figure 25; `HistoryOrderTest` | Pass |
 
 The Iteration 1 and Iteration 2 checks (`docs/iteration1`, `docs/iteration2/acceptance_test.md`) were run
