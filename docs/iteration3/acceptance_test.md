@@ -1,7 +1,7 @@
 # Iteration 3 acceptance test (T-0.4)
 
 Product owner: Bothyna Hakroush. Goal of Iteration 3 (SDP): the full system. This list checks
-US-10 to US-13, and the four features added in SRS 1.4 (CR-24 to CR-27), against the SRS. US-15 (system tests) is the tests file, `iteration3_tests_Spider.docx`.
+US-10 to US-13, and the features added in SRS 1.4 and 1.5 (CR-24 to CR-29), against the SRS. US-15 (system tests) is the tests file, `iteration3_tests_Spider.docx`.
 
 How we ran it: the real screens and controllers of the application, with a new questions database
 filled from `data/questions.csv` and an empty `data` folder for the administrator. Each check was
@@ -35,7 +35,7 @@ it is set in the Model, so the result does not depend on luck.
 | US-13.2 | Quit to menu and closing the window ask first; a left game is not saved | FR-5.12 | Code review of #53, then by hand on the final jar on Windows 11 (Mahmoud): Quit to menu and closing the window both ask first, and No keeps the game | Pass |
 | US-13.3 | The history can be sorted by date (both ways) and by difficulty (both ways) | FR-5.10 | Figure 25; `HistoryOrderTest` | Pass |
 
-Added after SRS 1.4 (Product Owner approval of CR-24 to CR-27, #69):
+Added after SRS 1.4 and 1.5 (Product Owner approval of CR-24 to CR-27 in #69 and CR-28, CR-29 in #75):
 
 | ID | Check | SRS | How | Result |
 |---|---|---|---|---|
@@ -45,8 +45,12 @@ Added after SRS 1.4 (Product Owner approval of CR-24 to CR-27, #69):
 | NF-4 | Change password needs the right current password, the FR-6.01 rule and a different password; after it, only the new one logs in | FR-6.12 | `AdminAuthTest` (AA-13 to AA-15), `QuestionManagementControllerTest` | Pass |
 | NF-5 | A question shows the time left from 0:30; at 0:00 it counts as wrong and the piece moves back | FR-4.10 | Figure 29; `QuestionTimerTest`, `QuestionSquareTest` | Pass |
 | NF-6 | Answering before 0:00 stops the countdown, and only the first answer counts | FR-4.10 | `QuestionTimerTest` | Pass |
+| NF-7 | Export saves every question in the columns of `data/questions.csv` and asks before replacing a file | FR-6.13 | Figure 30; `QuestionTransferTest`, `QuestionManagementControllerTest` | Pass |
+| NF-8 | Import adds valid rows with new IDs, skips repeated texts, and lists each skipped row with its line and reason; a wrong file adds nothing | FR-6.13 | `QuestionTransferTest`, `QuestionManagementControllerTest` | Pass |
+| NF-9 | Esc goes back on every screen; in a game it asks first, like Quit to menu | FR-5.14 | `KeyboardTest` | Pass |
+| NF-10 | The push dialog numbers the opponents and the number keys choose them; the menu works with the arrows and Enter; How to play lists the keys | FR-5.14 | Figure 31; `KeyboardTest` | Pass |
 
 The Iteration 1 and Iteration 2 checks (`docs/iteration1`, `docs/iteration2/acceptance_test.md`) were run
-again through their JUnit tests; all 272 tests pass.
+again through their JUnit tests; all 289 tests pass.
 
 The final jar was started by double click on Windows 11 and from another folder on macOS (T-0.8).
