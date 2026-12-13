@@ -15,13 +15,14 @@ import View.HistoryView;
 import View.LoginView;
 import View.MainFrame;
 import View.MainMenuView;
+import View.QuestionManagementView;
 import View.RulesView;
 import View.SetupView;
 
 /** Creates the screens and moves between them. Owns the shared data (question bank and history). */
 public class AppController {
     public static final String MENU = "menu", SETUP = "setup", GAME = "game", HISTORY = "history", RULES = "rules", END = "end",
-            LOGIN = "login";
+            LOGIN = "login", QUESTIONS = "questions";
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuView menu;
@@ -33,6 +34,8 @@ public class AppController {
     private final EndView endView;
     private final AdminAuth auth;
     private final LoginController loginController;
+    private final LoginView loginView;
+    private QuestionManagementController questionController;
     private String current = MENU;
 
     /**
@@ -65,8 +68,10 @@ public class AppController {
         HistoryView historyView = new HistoryView();
         RulesView rulesView = new RulesView();
         endView = new EndView();
-        LoginView loginView = new LoginView();
+        loginView = new LoginView();
+        QuestionManagementView questionView = new QuestionManagementView();
         frame.addScreen(LOGIN, loginView);
+        frame.addScreen(QUESTIONS, questionView);
         frame.addScreen(MENU, menu);
         frame.addScreen(SETUP, setupView);
         frame.addScreen(GAME, gameView);
@@ -78,6 +83,12 @@ public class AppController {
         gameController = new GameController(this, gameView, history);
         historyController = new HistoryController(this, historyView, history);
         loginController = new LoginController(loginView, auth, this::showQuestionManagement, this::showMenu);
+        if (auth != null)
+            questionController = new QuestionManagementController(questionView, questionBank, auth, this::showMenu, () -> {
+                loginController.open();
+                loginView.showError("You were logged out after 10 minutes without activity. Log in again.");
+                show(LOGIN);
+            });
 
         menu.onNewGame(e -> showSetup());
         menu.onHistory(e -> showHistory());
@@ -130,15 +141,10 @@ public class AppController {
      */
     public void showEnd(Game game, GameRecord record, String error) { endView.show(game, record, error); show(END); }
 
-    /**
-     * Opens Question Management after a successful login. The question list itself is T-12.2;
-     * until it is merged, this confirms the login and ends the session again.
-     */
+    /** Opens Question Management after a successful login (FR-6.04). */
     void showQuestionManagement() {
-        JOptionPane.showMessageDialog(frame, "Logged in as " + auth.getAdminName() + ". The question list opens here once T-12.2 is merged.",
-                "Question management", JOptionPane.INFORMATION_MESSAGE);
-        auth.logout();
-        showMenu();
+        questionController.open();
+        show(QUESTIONS);
     }
 
     private void show(String screen) {
