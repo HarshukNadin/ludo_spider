@@ -62,3 +62,10 @@ id,difficulty,topic,question,answer1,answer2,answer3,answer4,correct
 61,MEDIUM,Architecture,"In a strict layered architecture, which layer may a layer use?","Any layer, in any direction",Only the layer above it,"None, layers never talk",Only the layer right below it,4
 62,HARD,Maintenance,"By Lehman's law of increasing complexity, what happens to a program that keeps changing?",It gets simpler with each release,Its size stays the same,It stops needing changes,Its structure gets more complex unless work is done to simplify it,4
 63,HARD,Architecture,Which pair of properties should a good module design aim for?,High coupling and low cohesion,Low coupling and high cohesion,Low coupling and low cohesion,High coupling and high cohesion,2
+64,EASY,Development methods,"In the waterfall model, when does testing start?",Before the requirements are written,After the code is written,Only in the first week,Testing is not part of it,2
+65,EASY,Development methods,How long is the Daily Scrum?,Two hours,One full day,One hour,15 minutes,4
+66,EASY,Reviews,What does a code review look for?,How fast the computer is,"Mistakes and unclear code, found by people reading it",Which tests take longest,Who wrote the most lines,2
+67,MEDIUM,Development methods,"In incremental development, what does the client get after each increment?",A working part of the system,Only a design document,Nothing until the end,A list of open bugs,1
+68,MEDIUM,Reviews,"In a formal inspection, what does the moderator do?",Writes the code under review,Fixes the defects during the meeting,Leads the meeting and follows up on the defects,Pays the reviewers,3
+69,HARD,Development methods,What is the main idea of the spiral model?,"Each phase is done once, in order",There is no planning,Each loop starts by finding and reducing the biggest risks,The client writes the code,3
+70,HARD,Reviews,Why are reviews useful even before any code exists?,They find errors in requirements and design documents,They make testing unnecessary,They measure the program's speed,They replace the client's approval,1
