@@ -51,12 +51,13 @@ public class HistoryView extends JPanel {
         back.setFont(Theme.SMALL);
         back.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
         backRow.add(back);
-        JPanel sortRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel sortRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         sortRow.setOpaque(false);
         JLabel sortLabel = Theme.label("Sort by", Theme.BODY_BOLD, Theme.MUTED);
         sortLabel.setLabelFor(order);
         order.setFont(Theme.BODY);
         order.getAccessibleContext().setAccessibleName("Sort by");
+        sortLabel.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 10));
         sortRow.add(sortLabel);
         sortRow.add(order);
         for (JComponent c : new JComponent[] {backRow, (JComponent) Box.createVerticalStrut(16),
