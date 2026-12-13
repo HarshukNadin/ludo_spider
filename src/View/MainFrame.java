@@ -10,7 +10,14 @@ import javax.swing.JPanel;
 /** The single application window. Screens are swapped with a CardLayout. */
 public class MainFrame extends JFrame {
     private final CardLayout cards = new CardLayout();
-    private final JPanel root = new JPanel(cards);
+    private final JPanel root = new JPanel(cards) {
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        protected void paintComponent(java.awt.Graphics g) {
+            Theme.paintBackdrop((java.awt.Graphics2D) g, getWidth(), getHeight());
+        }
+    };
 
     /** Creates the empty window; screens are added with {@link #addScreen}. */
     public MainFrame() {
@@ -37,7 +44,11 @@ public class MainFrame extends JFrame {
      * @param name   name used to show the screen later
      * @param screen the screen panel
      */
-    public void addScreen(String name, JPanel screen) { root.add(screen, name); }
+    public void addScreen(String name, JPanel screen) {
+        // The screens are see-through, so the window's lit background shows behind all of them.
+        screen.setOpaque(false);
+        root.add(screen, name);
+    }
 
     /**
      * Swaps the window to another screen.
