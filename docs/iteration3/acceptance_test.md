@@ -1,0 +1,42 @@
+# Iteration 3 acceptance test (T-0.4)
+
+Product owner: Bothyna Hakroush. Goal of Iteration 3 (SDP): the full system. This list checks
+US-10 to US-13 against SRS 1.3. US-15 (system tests) is the tests file, `iteration3_tests_Spider.docx`.
+
+How we ran it: the real screens and controllers of the application, with a new questions database
+filled from `data/questions.csv` and an empty `data` folder for the administrator. Each check was
+done on the screen (the figures are in the system report) and is also kept as a JUnit test, so it is
+run again on every change. Where a check needs a fixed roll or position (for example "the die shows 5"),
+it is set in the Model, so the result does not depend on luck.
+
+| ID | Check | SRS | How | Result |
+|---|---|---|---|---|
+| US-10.1 | A surprise square picks exactly one outcome, with the chances of Table 3.2.4-A | FR-4.08 | `Surprise.draw` over 0-99 (WB-02, BB-01) | Pass |
+| US-10.2 | Push an opponent: the player chooses an opponent on the screen | CR-06 | Figure 19; `PushOpponentTest` | Pass |
+| US-10.3 | The opponent's leading piece goes back half the Normal die, rounded up (5 gives 3) | CR-06 | `PushOpponentTest` (1 to 6) | Pass |
+| US-10.4 | A Double Block behind the piece stops it; landing on a piece captures it | CR-02, FR-3.08 | `PushOpponentTest` | Pass |
+| US-10.5 | No opponent piece on the board: the message says so and the turn passes | CR-06 | `PushOpponentTest` | Pass |
+| US-11.1 | The first time, Question management asks to create the administrator | FR-6.01 | Figure 21; `LoginControllerTest` | Pass |
+| US-11.2 | A password needs 8 characters with a letter and a digit, typed twice the same | FR-6.01 | `AdminAuthTest`, `LoginControllerTest` | Pass |
+| US-11.3 | The password is not in the file in readable form | FR-6.03 | `data/admin.csv` holds a salt and a PBKDF2 hash | Pass |
+| US-11.4 | Wrong name and wrong password get the same message | FR-6.02 | Figure 22; `LoginControllerTest` | Pass |
+| US-11.5 | The fifth wrong login blocks for 5 minutes, also for the right password | FR-6.02 | `AdminAuthTest` with a test clock | Pass |
+| US-11.6 | Log out, or 10 minutes without activity, ends the session | FR-6.03 | `QuestionManagementControllerTest` with a test clock | Pass |
+| US-11.7 | Players have no way to list or change the questions without logging in | FR-6.09 | The only way in is the login; the question dialog never shows the answer first | Pass |
+| US-12.1 | Question management shows every field of every question | FR-6.04 | Figure 23 | Pass |
+| US-12.2 | Show filters by level | FR-6.04 | `QuestionManagementControllerTest` | Pass |
+| US-12.3 | Add, edit, cancel an edit, and delete after confirmation | FR-6.05 | Figure 24; `QuestionManagementControllerTest` | Pass |
+| US-12.4 | Every rule of FR-6.06 is checked and each problem is listed | FR-6.06 | Figure 24; `QuestionRulesTest` | Pass |
+| US-12.5 | A delete that leaves a level with 9 questions is refused | FR-6.07 | `QuestionLogTest`, `QuestionManagementControllerTest` | Pass |
+| US-12.6 | The bank has at least 40 questions, 10 per level, on the six course topics | FR-6.07, CR-23 | 70 questions: 24 easy, 24 medium, 22 hard; `CsvFilesTest` | Pass |
+| US-12.7 | A change is saved in the database, stays after a restart, and a failed save changes nothing | FR-6.08, CR-22 | `QuestionDatabaseTest` | Pass |
+| US-12.8 | Each add, edit and delete is in the change log with time, administrator, id, before and after | FR-6.10 | `data/question_log.csv`; `QuestionLogTest` | Pass |
+| US-13.1 | Pause stops the timer and turns down every action until Resume | FR-5.11 | Figure 20; `GameStateTest`, `GameViewTest` | Pass |
+| US-13.2 | Quit to menu and closing the window ask first; a left game is not saved | FR-5.12 | `GameViewTest`; history file unchanged | Pass |
+| US-13.3 | The history can be sorted by date (both ways) and by difficulty (both ways) | FR-5.10 | Figure 25; `HistoryOrderTest` | Pass |
+
+The Iteration 1 and Iteration 2 checks (`docs/iteration1`, `docs/iteration2/acceptance_test.md`) were run
+again through their JUnit tests; all 247 tests pass.
+
+Still to do on the final jar (18/12): start it by double click on macOS and on Windows 11 (T-0.8), log in,
+add one question, play until a question square, and check that the new question can come up.
