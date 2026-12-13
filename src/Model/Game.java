@@ -17,6 +17,10 @@ import java.util.function.IntSupplier;
 public class Game {
     public static final int MIN_PLAYERS = 2;
     public static final int MAX_PLAYERS = 4;
+    /** Seconds a player has to answer a question (FR-4.10, CR-27). */
+    public static final int QUESTION_SECONDS = 30;
+    /** The answer given when the time for a question runs out; it counts as a wrong answer (FR-4.10). */
+    public static final int TIME_UP = 0;
 
     private final Difficulty difficulty;
     private final List<Player> players;
@@ -310,7 +314,7 @@ public class Game {
     /**
      * Answers the pending question and moves the piece forward or back by the difficulty's steps.
      *
-     * @param answer the chosen answer, 1 to 4
+     * @param answer the chosen answer, 1 to 4, or {@link #TIME_UP} when the time ran out
      * @throws IllegalStateException if no question is waiting for an answer
      */
     public void answerQuestion(int answer) {
@@ -324,7 +328,8 @@ public class Game {
         boolean right = pendingQuestion.isCorrect(answer);
         Integer to = walk(questionPiece, right ? steps : -steps);
         if (to != null) questionPiece.setProgress(to);
-        StringBuilder msg = new StringBuilder(right ? "Correct! " : "Wrong answer. The right answer was " + rightAnswer(pendingQuestion) + ". ");
+        String wrong = answer == TIME_UP ? "Time is up. " : "Wrong answer. ";
+        StringBuilder msg = new StringBuilder(right ? "Correct! " : wrong + "The right answer was " + rightAnswer(pendingQuestion) + ". ");
         msg.append("Piece ").append(questionPiece.getNumber()).append(right ? " moves " + steps + " forward." : " moves " + steps + " back.");
         captureAt(questionPiece, msg);
         pendingQuestion = null;
