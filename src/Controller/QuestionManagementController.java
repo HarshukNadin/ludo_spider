@@ -2,6 +2,7 @@ package Controller;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Locale;
 import javax.swing.Timer;
 
 import Model.AdminAuth;
@@ -43,6 +44,7 @@ public class QuestionManagementController {
         // While the screen is open, check the session every 15 seconds, so an idle screen closes by itself.
         sessionCheck = new Timer(15_000, e -> { if (!auth.isLoggedIn()) expire(); });
         view.onFilter(e -> { if (active()) refresh(); });
+        view.onSearch(() -> { if (active()) refresh(); });
         view.onAdd(e -> add());
         view.onEdit(e -> edit());
         view.onDelete(e -> delete());
@@ -55,6 +57,7 @@ public class QuestionManagementController {
     public void open() {
         view.setAdmin(auth.getAdminName());
         view.setFilter(null);
+        view.setSearch("");
         view.closeEditor();
         refresh();
         view.showStatus(bank.getAll().size() + " questions");
@@ -73,8 +76,26 @@ public class QuestionManagementController {
 
     private void refresh() {
         Difficulty level = view.getFilter();
-        List<Question> shown = bank.getAll().stream().filter(q -> level == null || q.getDifficulty() == level).toList();
+        String[] words = view.getSearch().toLowerCase(Locale.ROOT).split("\\s+");
+        List<Question> shown = bank.getAll().stream()
+                .filter(q -> level == null || q.getDifficulty() == level)
+                .filter(q -> matches(q, words)).toList();
         view.showQuestions(shown, bank.getAll().size());
+    }
+
+    /**
+     * Search (FR-6.11, CR-25): every word has to appear somewhere in the question, its answers or
+     * its topic. Capitals do not count. No words matches every question.
+     *
+     * @param q     a question
+     * @param words the search words, in lower case
+     * @return true if the question has all of them
+     */
+    static boolean matches(Question q, String[] words) {
+        String all = (q.getText() + " " + q.getTopic() + " " + String.join(" ", q.getAnswers())).toLowerCase(Locale.ROOT);
+        for (String w : words)
+            if (!w.isEmpty() && !all.contains(w)) return false;
+        return true;
     }
 
     void add() {
