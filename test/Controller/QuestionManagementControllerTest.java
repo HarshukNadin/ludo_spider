@@ -195,4 +195,28 @@ class QuestionManagementControllerTest {
         assertEquals(30, view.getRowCount());
         assertEquals("30 questions", view.getStatus());
     }
+
+    @Test
+    void changePasswordAsksAgainUntilItWorks() throws Exception {
+        java.util.List<String> problems = new java.util.ArrayList<>();
+        char[][][] tries = {
+                {"spider2026".toCharArray(), "newpass77".toCharArray(), "newpass78".toCharArray()},
+                {"spider2026".toCharArray(), "newpass77".toCharArray(), "newpass77".toCharArray()}};
+        int[] n = {0};
+        view.setPasswordPrompt(problem -> { problems.add(problem); return tries[n[0]++]; });
+        controller.changePassword();
+        assertEquals(java.util.Arrays.asList(null, "The two new passwords are not the same."), problems);
+        assertEquals("The password was changed.", view.getStatus());
+        controller.logout();
+        assertEquals(AdminAuth.LoginResult.OK, auth.login("Bothyna", "newpass77".toCharArray()));
+    }
+
+    @Test
+    void cancelKeepsTheOldPassword() throws Exception {
+        view.setPasswordPrompt(problem -> null);
+        controller.changePassword();
+        assertEquals("The password was not changed.", view.getStatus());
+        controller.logout();
+        assertEquals(AdminAuth.LoginResult.OK, auth.login("Bothyna", "spider2026".toCharArray()));
+    }
 }

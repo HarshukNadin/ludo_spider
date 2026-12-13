@@ -1,6 +1,7 @@
 package Controller;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import javax.swing.Timer;
@@ -51,6 +52,7 @@ public class QuestionManagementController {
         view.onSave(e -> save());
         view.onCancel(e -> cancel());
         view.onLogout(e -> logout());
+        view.onChangePassword(e -> changePassword());
     }
 
     /** Shows every question; called right after a successful login. */
@@ -160,6 +162,41 @@ public class QuestionManagementController {
         }
         refresh();
         view.showStatus("Question " + q.getId() + " deleted.");
+    }
+
+    /**
+     * Changes the administrator password (FR-6.12, CR-26). The dialog comes back with the reason
+     * until the change works or the administrator clicks Cancel.
+     */
+    void changePassword() {
+        if (!active()) return;
+        String problem = null;
+        while (true) {
+            char[][] typed = view.askNewPassword(problem);
+            if (typed == null) {
+                view.showStatus("The password was not changed.");
+                return;
+            }
+            try {
+                if (!auth.isLoggedIn()) {
+                    expire();
+                    return;
+                }
+                if (!Arrays.equals(typed[1], typed[2])) {
+                    problem = "The two new passwords are not the same.";
+                    continue;
+                }
+                auth.changePassword(typed[0], typed[1]);
+                view.showStatus("The password was changed.");
+                return;
+            } catch (IllegalArgumentException e) {
+                problem = e.getMessage();
+            } catch (IOException e) {
+                problem = "The password could not be saved: " + e.getMessage();
+            } finally {
+                for (char[] t : typed) Arrays.fill(t, '\0');
+            }
+        }
     }
 
     void logout() {

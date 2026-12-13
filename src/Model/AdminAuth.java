@@ -139,6 +139,35 @@ public class AdminAuth {
     }
 
     /**
+     * Changes the administrator's password (FR-6.12, CR-26). Only a logged-in administrator can do
+     * it, and only with the current password. The new one follows the rule of FR-6.01, is saved
+     * only as a new salted hash, and counts as activity in the session.
+     *
+     * @param current     the current password
+     * @param newPassword the new password
+     * @throws IllegalStateException if nobody is logged in
+     * @throws IllegalArgumentException if the current password is wrong, or the new one is too weak or the same
+     * @throws IOException if the file cannot be written; then the old password stays
+     */
+    public void changePassword(char[] current, char[] newPassword) throws IOException {
+        if (!isLoggedIn()) throw new IllegalStateException("Log in first.");
+        if (!MessageDigest.isEqual(hash, pbkdf2(current, salt, iterations)))
+            throw new IllegalArgumentException("The current password is not right.");
+        String problem = checkNewPassword(newPassword);
+        if (problem != null) throw new IllegalArgumentException(problem);
+        if (java.util.Arrays.equals(current, newPassword))
+            throw new IllegalArgumentException("The new password has to be different from the current one.");
+        byte[] newSalt = new byte[16];
+        random.nextBytes(newSalt);
+        byte[] newHash = pbkdf2(newPassword, newSalt, ITERATIONS);
+        writeSafely(HEADER + "\n" + CsvUtil.escape(name) + "," + b64(newSalt) + "," + b64(newHash) + "," + ITERATIONS + "\n");
+        salt = newSalt;
+        hash = newHash;
+        iterations = ITERATIONS;
+        touch();
+    }
+
+    /**
      * Tries to log in (FR-6.02). After {@link #MAX_FAILURES} failures in a row the login is
      * blocked for {@link #BLOCK_TIME}; while blocked, the password is not even checked.
      *
