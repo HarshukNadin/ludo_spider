@@ -46,6 +46,7 @@ public class QuestionManagementView extends JPanel {
     private final JLabel admin = Theme.label(" ", Theme.BODY, Theme.MUTED);
     private final JLabel status = Theme.label(" ", Theme.BODY, Theme.MUTED);
     private final JComboBox<String> filter = new JComboBox<>(LEVELS);
+    private final JTextField search = new JTextField(16);
     private final JButton add = Theme.primary("Add question");
     private final JButton edit = Theme.secondary("Edit");
     private final JButton delete = Theme.secondary("Delete");
@@ -91,6 +92,18 @@ public class QuestionManagementView extends JPanel {
         filter.getAccessibleContext().setAccessibleName("Show level");
         left.add(levelLabel);
         left.add(filter);
+        JLabel searchLabel = Theme.label("Search", Theme.BODY_BOLD, Theme.MUTED);
+        searchLabel.setLabelFor(search);
+        search.setFont(Theme.BODY);
+        search.setBackground(Theme.PAPER);
+        search.setForeground(Theme.INK);
+        search.setCaretColor(Theme.INK);
+        search.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.LINE),
+                BorderFactory.createEmptyBorder(5, 8, 5, 8)));
+        search.getAccessibleContext().setAccessibleName("Search questions");
+        search.setToolTipText("Words in the question, the answers or the topic");
+        left.add(searchLabel);
+        left.add(search);
         left.add(status);
         JPanel buttons = row();
         buttons.add(add);
@@ -227,6 +240,7 @@ public class QuestionManagementView extends JPanel {
         delete.setEnabled(chosen && !editor.isVisible());
         add.setEnabled(!editor.isVisible());
         filter.setEnabled(!editor.isVisible());
+        search.setEnabled(!editor.isVisible());
     }
 
     /** @param name the logged-in administrator, shown at the top */
@@ -248,7 +262,7 @@ public class QuestionManagementView extends JPanel {
                     a.get(0), a.get(1), a.get(2), a.get(3), LETTERS[q.getCorrectAnswer() - 1]});
         }
         status.setForeground(Theme.MUTED);
-        status.setText(getFilter() == null ? total + " questions" : questions.size() + " of " + total + " questions");
+        status.setText(getFilter() == null && getSearch().isEmpty() ? total + " questions" : questions.size() + " of " + total + " questions");
         updateButtons();
     }
 
@@ -260,6 +274,21 @@ public class QuestionManagementView extends JPanel {
 
     /** @param level the level to show, or null for all; used by the tests */
     public void setFilter(Difficulty level) { filter.setSelectedIndex(level == null ? 0 : level.ordinal() + 1); }
+
+    /** @return the words typed in Search, without spaces at the ends */
+    public String getSearch() { return search.getText().strip(); }
+
+    /** @param text the words to search for; used by the tests */
+    public void setSearch(String text) { search.setText(text); }
+
+    /** @param r runs every time the text in Search changes */
+    public void onSearch(Runnable r) {
+        search.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { r.run(); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { r.run(); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { r.run(); }
+        });
+    }
 
     /** @return the id of the question chosen in the list, or null */
     public Integer getSelectedId() {

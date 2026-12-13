@@ -164,4 +164,35 @@ class QuestionManagementControllerTest {
         assertFalse(auth.isLoggedIn());
         assertEquals(1, backToMenu);
     }
+
+    @Test
+    void searchFindsWordsInTheQuestionText() {
+        view.setSearch("question 3");
+        assertEquals(3, view.getRowCount(), "EASY, MEDIUM and HARD question 3");
+        assertEquals("3 of 30 questions", view.getStatus());
+    }
+
+    @Test
+    void searchAndLevelFilterWorkTogether() {
+        view.setFilter(Difficulty.HARD);
+        view.setSearch("QUESTION 3");
+        assertEquals(1, view.getRowCount(), "capitals do not count");
+    }
+
+    @Test
+    void searchLooksInAnswersAndTopic() throws Exception {
+        bank.add(new Question(31, Difficulty.EASY, "Maintenance", "Which kind of change is this?",
+                List.of("Adaptive", "Corrective", "Perfective", "Preventive"), 2), "setup");
+        view.setSearch("corrective maintenance");
+        assertEquals(1, view.getRowCount());
+    }
+
+    @Test
+    void emptySearchShowsEverything() {
+        view.setSearch("nothing like this");
+        assertEquals(0, view.getRowCount());
+        view.setSearch("  ");
+        assertEquals(30, view.getRowCount());
+        assertEquals("30 questions", view.getStatus());
+    }
 }
