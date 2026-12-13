@@ -1,17 +1,24 @@
 package Controller;
 
+import java.util.List;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import Model.Game;
 import Model.GameEvent;
 import Model.GameHistory;
 import Model.GamePhase;
 import Model.HistoryRecorder;
+import Model.Piece;
 import View.GameView;
 
 /** Turns button clicks into Model calls, and redraws the View when the Model changes. */
 public class GameController {
+    /** How long a single movable piece waits before it moves by itself, so the roll can be seen first (FR-3.14). */
+    static final int AUTO_MOVE_DELAY = 700;
+
     private final AppController app;
+    private final Timer autoMove = new Timer(AUTO_MOVE_DELAY, e -> autoMoveNow());
     private final GameView view;
     private final GameHistory history;
     private Game game;
@@ -28,6 +35,7 @@ public class GameController {
         this.app = app;
         this.view = view;
         this.history = history;
+        autoMove.setRepeats(false);
         view.onRoll(e -> act(() -> game.roll()));
         view.onNext(e -> act(() -> game.passTurn()));
         view.onPiece(n -> act(() -> game.move(game.getCurrentPlayer().getPiece(n))));
@@ -57,6 +65,7 @@ public class GameController {
      * @param game the game to play
      */
     public void open(Game game) {
+        autoMove.stop();
         this.game = game;
         // Two observers of the same game: the recorder saves it when it ends, the screen shows every event.
         recorder = new HistoryRecorder(history);
@@ -76,6 +85,9 @@ public class GameController {
 
     private void onGameChanged(Game g, GameEvent event) {
         view.render(g, event.message());
+        // Every change cancels a waiting automatic move, so it never moves for a later turn.
+        autoMove.stop();
+        if (g == game && onlyMove(g) != null) autoMove.start();
         if (event.type() == GameEvent.Type.QUESTION) {
             // Ask after this event finishes, so the board is drawn first.
             SwingUtilities.invokeLater(() -> g.answerQuestion(view.askQuestion(g.getPendingQuestion())));
@@ -86,6 +98,30 @@ public class GameController {
             SwingUtilities.invokeLater(this::finish);
         }
     }
+
+    /**
+     * @param g a game
+     * @return the only piece the current player can move, or null if there is a choice, no move, or no piece to choose now
+     */
+    private static Piece onlyMove(Game g) {
+        if (g.getPhase() != GamePhase.CHOOSING_PIECE) return null;
+        List<Piece> moves = g.legalMoves();
+        return moves.size() == 1 ? moves.get(0) : null;
+    }
+
+    /**
+     * Moves the only piece that can move (FR-3.14, CR-31). It checks again first, so nothing
+     * happens if the game was paused or the player already moved.
+     */
+    void autoMoveNow() {
+        autoMove.stop();
+        if (game == null) return;
+        Piece only = onlyMove(game);
+        if (only != null) act(() -> game.move(only));
+    }
+
+    /** @return true while a single movable piece is waiting to move by itself */
+    boolean isAutoMoveWaiting() { return autoMove.isRunning(); }
 
     /** The game has ended: the recorder has already saved it, so show the end screen (FR-5.03). */
     private void finish() {

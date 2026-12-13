@@ -233,7 +233,7 @@ public class GameView extends JPanel {
         List<Piece> movable = phase == GamePhase.CHOOSING_PIECE ? game.legalMoves() : List.of();
         instruction.setText("<html><body style='width:250px'>" + switch (phase) {
             case WAITING_FOR_ROLL -> "Roll the dice to start your turn.";
-            case CHOOSING_PIECE -> movable.size() == 1 ? "Choose the glowing piece." : "Choose one of the " + movable.size() + " glowing pieces.";
+            case CHOOSING_PIECE -> movable.size() == 1 ? "Only one piece can move, so it moves by itself." : "Choose one of the " + movable.size() + " glowing pieces.";
             case NO_MOVE -> game.getNoMoveReason() + " The turn passes.";
             case ANSWERING_QUESTION -> "Answer the question.";
             case CHOOSING_OPPONENT -> "Choose the opponent to push back.";
@@ -243,7 +243,7 @@ public class GameView extends JPanel {
         shortcut.setText(switch (phase) {
             case WAITING_FOR_ROLL -> "Shortcut: press R or Space.";
             case NO_MOVE -> "Shortcut: press Enter or Space.";
-            case CHOOSING_PIECE -> "Shortcut: press the piece number, or click it.";
+            case CHOOSING_PIECE -> movable.size() == 1 ? " " : "Shortcut: press the piece number, or click it.";
             default -> " ";
         });
         // Pause stops the game time and every action until Resume (FR-5.11).
