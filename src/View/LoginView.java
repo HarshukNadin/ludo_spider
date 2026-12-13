@@ -37,6 +37,7 @@ public class LoginView extends JPanel {
     /** Builds the screen; {@link #showLogin} or {@link #showCreate} picks what it asks for. */
     public LoginView() {
         super(new BorderLayout());
+        Theme.bindKey(this, "ESCAPE", back);   // Esc goes back (CR-29)
         setBackground(Theme.INK);
         setBorder(BorderFactory.createEmptyBorder(40, 64, 32, 64));
 

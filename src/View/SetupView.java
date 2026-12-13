@@ -72,6 +72,7 @@ public class SetupView extends JPanel {
     /** Builds the screen with nothing chosen yet. */
     public SetupView() {
         super(new BorderLayout());
+        Theme.bindKey(this, "ESCAPE", back);   // Esc goes back (CR-29)
         setBackground(Theme.INK);
         setBorder(BorderFactory.createEmptyBorder(24, 48, 24, 48));
 

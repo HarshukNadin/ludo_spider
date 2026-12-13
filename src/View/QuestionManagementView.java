@@ -70,6 +70,7 @@ public class QuestionManagementView extends JPanel {
     /** Builds the screen with an empty list and the form hidden. */
     public QuestionManagementView() {
         super(new BorderLayout(0, 14));
+        Theme.bindKey(this, "ESCAPE", cancel);   // Esc closes the form without saving (CR-29)
         setBackground(Theme.INK);
         setBorder(BorderFactory.createEmptyBorder(24, 40, 24, 40));
 

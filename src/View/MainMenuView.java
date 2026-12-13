@@ -24,7 +24,7 @@ public class MainMenuView extends JPanel {
     private final JButton newGame = option("New game", "2 to 4 players on one computer", KeyEvent.VK_N, true);
     private final JButton history = option("Game history", "Winners, difficulty and time of past games", KeyEvent.VK_H, false);
     private final JButton stats = option("Player statistics", "Wins, top-3 places and fastest wins of each player", KeyEvent.VK_S, false);
-    private final JButton rules = option("How to play", "The rules in nine short points", KeyEvent.VK_P, false);
+    private final JButton rules = option("How to play", "The rules and the keyboard keys", KeyEvent.VK_P, false);
     private final JButton questions = option("Question management", "For the administrator: add, edit and delete questions", KeyEvent.VK_Q, false);
     private final JButton exit = option("Exit", "Close Spider Ludo", KeyEvent.VK_E, false);
 
@@ -42,7 +42,8 @@ public class MainMenuView extends JPanel {
         left.add(Theme.label("<html><body style='width:330px'>Roll the dice, answer the question, get all four pieces home first. "
                 + "The questions are about development methods, requirements, reviews, architecture, testing and maintenance.</body></html>", Theme.BODY, Theme.MUTED));
         left.add(Box.createVerticalStrut(32));
-        for (JButton b : new JButton[] {newGame, history, stats, rules, questions, exit}) {
+        bindArrows();
+        for (JButton b : options()) {
             b.setAlignmentX(LEFT_ALIGNMENT);
             b.setMaximumSize(new Dimension(400, 64));
             left.add(b);
@@ -62,6 +63,47 @@ public class MainMenuView extends JPanel {
         c.insets = new Insets(0, 48, 0, 0);
         art.add(new BoardArt(), c);
         add(art, BorderLayout.CENTER);
+    }
+
+    /** The options in the order they are shown; the arrow keys walk through them (CR-29). */
+    private JButton[] options() { return new JButton[] {newGame, history, stats, rules, questions, exit}; }
+
+    private void bindArrows() {
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(javax.swing.KeyStroke.getKeyStroke("ENTER"), "enter");
+        getActionMap().put("enter", new javax.swing.AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                for (JButton b : options()) if (b.isFocusOwner()) b.doClick();
+            }
+        });
+        for (String[] k : new String[][] {{"UP", "-1"}, {"DOWN", "1"}}) {
+            int step = Integer.parseInt(k[1]);
+            getInputMap(WHEN_IN_FOCUSED_WINDOW).put(javax.swing.KeyStroke.getKeyStroke(k[0]), "arrow " + k[0]);
+            getActionMap().put("arrow " + k[0], new javax.swing.AbstractAction() {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                public void actionPerformed(java.awt.event.ActionEvent e) {
+                    JButton[] all = options();
+                    int at = -1;
+                    for (int i = 0; i < all.length; i++) if (all[i].isFocusOwner()) at = i;
+                    all[nextOption(at, step, all.length)].requestFocusInWindow();
+                }
+            });
+        }
+    }
+
+    /**
+     * @param at    the option that has the focus, or -1 if none has it
+     * @param step  -1 for up, 1 for down
+     * @param count how many options there are
+     * @return the option to move to; the list wraps around at both ends
+     */
+    static int nextOption(int at, int step, int count) {
+        if (at < 0) return step > 0 ? 0 : count - 1;
+        return Math.floorMod(at + step, count);
     }
 
     private static JButton option(String title, String hint, int key, boolean main) {

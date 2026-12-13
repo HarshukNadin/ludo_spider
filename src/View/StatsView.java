@@ -37,6 +37,7 @@ public class StatsView extends JPanel {
     /** Builds the screen with an empty table. */
     public StatsView() {
         super(new BorderLayout(0, 16));
+        Theme.bindKey(this, "ESCAPE", back);   // Esc goes back (CR-29)
         setBackground(Theme.INK);
         setBorder(BorderFactory.createEmptyBorder(24, 48, 32, 48));
 
