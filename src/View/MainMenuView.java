@@ -23,8 +23,9 @@ public class MainMenuView extends JPanel {
 
     private final JButton newGame = option("New game", "2 to 4 players on one computer", KeyEvent.VK_N, true);
     private final JButton history = option("Game history", "Winners, difficulty and time of past games", KeyEvent.VK_H, false);
+    private final JButton stats = option("Player statistics", "Wins, top-3 places and fastest wins of each player", KeyEvent.VK_S, false);
     private final JButton rules = option("How to play", "The rules in nine short points", KeyEvent.VK_P, false);
-    private final JButton questions = option("Question management", "For administrators, comes in a later version", KeyEvent.VK_Q, false);
+    private final JButton questions = option("Question management", "For the administrator: add, edit and delete questions", KeyEvent.VK_Q, false);
     private final JButton exit = option("Exit", "Close Spider Ludo", KeyEvent.VK_E, false);
 
     /** Builds the menu. */
@@ -39,9 +40,9 @@ public class MainMenuView extends JPanel {
         left.add(Theme.label("Spider Ludo", Theme.TITLE, Theme.TEXT));
         left.add(Box.createVerticalStrut(10));
         left.add(Theme.label("<html><body style='width:330px'>Roll the dice, answer the question, get all four pieces home first. "
-                + "The questions are about Agile, MVC, design patterns and testing.</body></html>", Theme.BODY, Theme.MUTED));
+                + "The questions are about development methods, requirements, reviews, architecture, testing and maintenance.</body></html>", Theme.BODY, Theme.MUTED));
         left.add(Box.createVerticalStrut(32));
-        for (JButton b : new JButton[] {newGame, history, rules, questions, exit}) {
+        for (JButton b : new JButton[] {newGame, history, stats, rules, questions, exit}) {
             b.setAlignmentX(LEFT_ALIGNMENT);
             b.setMaximumSize(new Dimension(400, 64));
             left.add(b);
@@ -80,6 +81,9 @@ public class MainMenuView extends JPanel {
 
     /** @param l runs when Game history is chosen */
     public void onHistory(ActionListener l) { history.addActionListener(l); }
+
+    /** @param l runs when Player statistics is chosen */
+    public void onStats(ActionListener l) { stats.addActionListener(l); }
 
     /** @param l runs when How to play is chosen */
     public void onRules(ActionListener l) { rules.addActionListener(l); }
