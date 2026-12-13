@@ -52,6 +52,11 @@ public class QuestionManagementView extends JPanel {
     private final JButton delete = Theme.secondary("Delete");
     private final JButton logout = Theme.secondary("Log out");
     private final JButton changePassword = Theme.secondary("Change password");
+    private final JButton importButton = Theme.secondary("Import");
+    private final JButton exportButton = Theme.secondary("Export");
+    private java.util.function.Function<Boolean, java.nio.file.Path> fileChooser = this::showFileChooser;
+    private java.util.function.Consumer<String> report = text -> JOptionPane.showMessageDialog(this, text, "Import",
+            JOptionPane.INFORMATION_MESSAGE);
 
     private final JPanel editor = new JPanel(new BorderLayout(0, 10));
     private final JLabel editorTitle = Theme.label(" ", Theme.HEADING, Theme.TEXT);
@@ -64,7 +69,7 @@ public class QuestionManagementView extends JPanel {
     private final JButton save = Theme.primary("Save question");
     private final JButton cancel = Theme.secondary("Cancel");
     private java.util.function.Function<String, char[][]> passwordPrompt = this::showPasswordDialog;
-    private Predicate<String> confirm = message -> JOptionPane.showConfirmDialog(this, message, "Delete question",
+    private Predicate<String> confirm = message -> JOptionPane.showConfirmDialog(this, message, "Question management",
             JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
 
     /** Builds the screen with an empty list and the form hidden. */
@@ -83,6 +88,10 @@ public class QuestionManagementView extends JPanel {
         head.add(titles, BorderLayout.WEST);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         right.setOpaque(false);
+        importButton.setToolTipText("Add questions from a CSV file");
+        exportButton.setToolTipText("Save all questions to a CSV file");
+        right.add(importButton);
+        right.add(exportButton);
         right.add(changePassword);
         right.add(logout);
         head.add(right, BorderLayout.EAST);
@@ -244,6 +253,8 @@ public class QuestionManagementView extends JPanel {
         delete.setEnabled(chosen && !editor.isVisible());
         add.setEnabled(!editor.isVisible());
         changePassword.setEnabled(!editor.isVisible());
+        importButton.setEnabled(!editor.isVisible());
+        exportButton.setEnabled(!editor.isVisible());
         filter.setEnabled(!editor.isVisible());
         search.setEnabled(!editor.isVisible());
     }
@@ -458,6 +469,46 @@ public class QuestionManagementView extends JPanel {
         if (answer != JOptionPane.OK_OPTION) return null;
         return new char[][] {current.getPassword(), fresh.getPassword(), again.getPassword()};
     }
+
+    /**
+     * Asks for the file to import from or export to (FR-6.13).
+     *
+     * @param save true to choose where to save, false to choose a file to open
+     * @return the file, or null if Cancel was clicked
+     */
+    public java.nio.file.Path chooseFile(boolean save) { return fileChooser.apply(save); }
+
+    /** @param c replaces the file chooser; used by the tests */
+    public void setFileChooser(java.util.function.Function<Boolean, java.nio.file.Path> c) { fileChooser = c; }
+
+    /** @param text the list of rows that were not imported, shown in a dialog */
+    public void showReport(String text) { report.accept(text); }
+
+    /** @param r replaces the report dialog; used by the tests */
+    public void setReport(java.util.function.Consumer<String> r) { report = r; }
+
+    private java.nio.file.Path showFileChooser(boolean save) {
+        javax.swing.JFileChooser chooser = new javax.swing.JFileChooser();
+        chooser.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("CSV files", "csv"));
+        if (save) chooser.setSelectedFile(new java.io.File("questions_export.csv"));
+        int answer = save ? chooser.showSaveDialog(this) : chooser.showOpenDialog(this);
+        if (answer != javax.swing.JFileChooser.APPROVE_OPTION) return null;
+        java.nio.file.Path p = chooser.getSelectedFile().toPath();
+        if (save && !p.getFileName().toString().toLowerCase().endsWith(".csv")) p = p.resolveSibling(p.getFileName() + ".csv");
+        return p;
+    }
+
+    /**
+     * @param message the question to ask, for example whether to replace a file
+     * @return true if Yes was clicked
+     */
+    public boolean confirm(String message) { return confirm.test(message); }
+
+    /** @param l runs when Import is clicked */
+    public void onImport(ActionListener l) { importButton.addActionListener(l); }
+
+    /** @param l runs when Export is clicked */
+    public void onExport(ActionListener l) { exportButton.addActionListener(l); }
 
     /** @param l runs when Change password is clicked */
     public void onChangePassword(ActionListener l) { changePassword.addActionListener(l); }

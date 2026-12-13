@@ -53,6 +53,8 @@ public class QuestionManagementController {
         view.onCancel(e -> cancel());
         view.onLogout(e -> logout());
         view.onChangePassword(e -> changePassword());
+        view.onImport(e -> importQuestions());
+        view.onExport(e -> exportQuestions());
     }
 
     /** Shows every question; called right after a successful login. */
@@ -197,6 +199,61 @@ public class QuestionManagementController {
                 for (char[] t : typed) Arrays.fill(t, '\0');
             }
         }
+    }
+
+    /** Saves every question to a CSV file the administrator chooses (FR-6.13, CR-28). */
+    void exportQuestions() {
+        if (!active()) return;
+        java.nio.file.Path file = view.chooseFile(true);
+        if (file == null) {
+            view.showStatus("Nothing was exported.");
+            return;
+        }
+        if (java.nio.file.Files.exists(file) && !view.confirm(file.getFileName() + " already exists. Replace it?")) {
+            view.showStatus("Nothing was exported.");
+            return;
+        }
+        try {
+            int n = Model.QuestionTransfer.export(file, bank.getAll());
+            view.showStatus("Exported " + n + " questions to " + file.getFileName() + ".");
+        } catch (IOException e) {
+            view.showError("The file could not be written: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Adds the questions of a CSV file the administrator chooses (FR-6.13, CR-28). The rows that
+     * were skipped are listed in a dialog with the reason for each.
+     */
+    void importQuestions() {
+        if (!active()) return;
+        java.nio.file.Path file = view.chooseFile(false);
+        if (file == null) {
+            view.showStatus("Nothing was imported.");
+            return;
+        }
+        Model.QuestionTransfer.ImportResult result;
+        try {
+            result = Model.QuestionTransfer.importInto(file, bank, auth.getAdminName());
+        } catch (IllegalArgumentException e) {
+            view.showError(e.getMessage());
+            return;
+        } catch (IOException e) {
+            view.showError("The file could not be read: " + e.getMessage());
+            return;
+        }
+        refresh();
+        String done = "Imported " + result.added() + (result.added() == 1 ? " question" : " questions");
+        if (result.skipped().isEmpty()) {
+            view.showStatus(done + ".");
+            return;
+        }
+        int n = result.skipped().size();
+        view.showStatus(done + ", skipped " + n + (n == 1 ? " row." : " rows."));
+        // A long list is cut, so the dialog still fits on the screen.
+        List<String> shown = result.skipped().subList(0, Math.min(n, 15));
+        String more = n > shown.size() ? "\n... and " + (n - shown.size()) + " more." : "";
+        view.showReport(done + ". These rows were skipped:\n" + String.join("\n", shown) + more);
     }
 
     void logout() {
