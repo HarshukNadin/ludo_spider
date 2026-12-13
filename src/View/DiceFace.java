@@ -53,11 +53,10 @@ public class DiceFace extends JComponent {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        int s = Math.min(getWidth(), getHeight()) - 4, arc = s / 4;
-        g.setColor(new Color(0, 0, 0, 50));
-        g.fillRoundRect(2, 4, s, s, arc, arc);
-        g.setColor(multiplier ? Theme.INK : Color.WHITE);
-        g.fillRoundRect(0, 0, s, s, arc, arc);
+        // The die is drawn as a cube (3D look, CR-30); the value goes on its front face.
+        int all = Math.min(getWidth(), getHeight()) - 4;
+        int s = Depth.cube(g, all, multiplier ? Depth.light(Theme.INK, 0.12f) : Color.WHITE);
+        g.translate(0, all - s);
         Color ink = multiplier ? Color.WHITE : Theme.INK;
         if (value == 0 || multiplier) {
             String t = value == 0 ? "?" : "×" + value;
