@@ -18,11 +18,12 @@ import View.MainMenuView;
 import View.QuestionManagementView;
 import View.RulesView;
 import View.SetupView;
+import View.StatsView;
 
 /** Creates the screens and moves between them. Owns the shared data (question bank and history). */
 public class AppController {
     public static final String MENU = "menu", SETUP = "setup", GAME = "game", HISTORY = "history", RULES = "rules", END = "end",
-            LOGIN = "login", QUESTIONS = "questions";
+            LOGIN = "login", QUESTIONS = "questions", STATS = "stats";
 
     private final MainFrame frame = new MainFrame();
     private final MainMenuView menu;
@@ -31,6 +32,7 @@ public class AppController {
     private final SetupController setupController;
     private final GameController gameController;
     private final HistoryController historyController;
+    private final StatsController statsController;
     private final EndView endView;
     private final AdminAuth auth;
     private final LoginController loginController;
@@ -67,6 +69,7 @@ public class AppController {
         GameView gameView = new GameView();
         HistoryView historyView = new HistoryView();
         RulesView rulesView = new RulesView();
+        StatsView statsView = new StatsView();
         endView = new EndView();
         loginView = new LoginView();
         QuestionManagementView questionView = new QuestionManagementView();
@@ -77,11 +80,13 @@ public class AppController {
         frame.addScreen(GAME, gameView);
         frame.addScreen(HISTORY, historyView);
         frame.addScreen(RULES, rulesView);
+        frame.addScreen(STATS, statsView);
         frame.addScreen(END, endView);
 
         setupController = new SetupController(this, setupView);
         gameController = new GameController(this, gameView, history);
         historyController = new HistoryController(this, historyView, history);
+        statsController = new StatsController(statsView, history, this::showMenu);
         loginController = new LoginController(loginView, auth, this::showQuestionManagement, this::showMenu);
         if (auth != null)
             questionController = new QuestionManagementController(questionView, questionBank, auth, this::showMenu, () -> {
@@ -92,6 +97,7 @@ public class AppController {
 
         menu.onNewGame(e -> showSetup());
         menu.onHistory(e -> showHistory());
+        menu.onStats(e -> { statsController.open(); show(STATS); });
         menu.onRules(e -> show(RULES));
         rulesView.onBack(e -> showMenu());
         endView.onPlayAgain(e -> showSetup());
