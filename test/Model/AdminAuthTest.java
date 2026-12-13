@@ -144,4 +144,32 @@ class AdminAuthTest {
         auth.logout();
         assertFalse(auth.isLoggedIn());
     }
+
+    @Test
+    void changePasswordNeedsALogin() throws Exception {
+        createAdmin();
+        assertThrows(IllegalStateException.class, () -> auth.changePassword("spider2026".toCharArray(), "newpass77".toCharArray()));
+    }
+
+    @Test
+    void changePasswordChecksTheCurrentOneAndTheRule() throws Exception {
+        createAdmin();
+        auth.login("admin", "spider2026".toCharArray());
+        assertEquals("The current password is not right.", assertThrows(IllegalArgumentException.class,
+                () -> auth.changePassword("wrongpass1".toCharArray(), "newpass77".toCharArray())).getMessage());
+        assertThrows(IllegalArgumentException.class, () -> auth.changePassword("spider2026".toCharArray(), "short1".toCharArray()));
+        assertThrows(IllegalArgumentException.class, () -> auth.changePassword("spider2026".toCharArray(), "spider2026".toCharArray()),
+                "the same password again");
+    }
+
+    @Test
+    void newPasswordWorksAfterARestartAndTheOldOneDoesNot() throws Exception {
+        createAdmin();
+        auth.login("admin", "spider2026".toCharArray());
+        auth.changePassword("spider2026".toCharArray(), "newpass77".toCharArray());
+        assertFalse(Files.readString(file).contains("newpass77"), "stored only as a hash");
+        AdminAuth again = new AdminAuth(file, clock);
+        assertEquals(AdminAuth.LoginResult.WRONG, again.login("admin", "spider2026".toCharArray()));
+        assertEquals(AdminAuth.LoginResult.OK, again.login("admin", "newpass77".toCharArray()));
+    }
 }

@@ -51,6 +51,7 @@ public class QuestionManagementView extends JPanel {
     private final JButton edit = Theme.secondary("Edit");
     private final JButton delete = Theme.secondary("Delete");
     private final JButton logout = Theme.secondary("Log out");
+    private final JButton changePassword = Theme.secondary("Change password");
 
     private final JPanel editor = new JPanel(new BorderLayout(0, 10));
     private final JLabel editorTitle = Theme.label(" ", Theme.HEADING, Theme.TEXT);
@@ -62,6 +63,7 @@ public class QuestionManagementView extends JPanel {
     private final JLabel error = Theme.label(" ", Theme.BODY_BOLD, Theme.ERROR);
     private final JButton save = Theme.primary("Save question");
     private final JButton cancel = Theme.secondary("Cancel");
+    private java.util.function.Function<String, char[][]> passwordPrompt = this::showPasswordDialog;
     private Predicate<String> confirm = message -> JOptionPane.showConfirmDialog(this, message, "Delete question",
             JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
 
@@ -78,8 +80,9 @@ public class QuestionManagementView extends JPanel {
         titles.add(Theme.label("Question management", Theme.TITLE, Theme.TEXT), BorderLayout.NORTH);
         titles.add(admin, BorderLayout.SOUTH);
         head.add(titles, BorderLayout.WEST);
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         right.setOpaque(false);
+        right.add(changePassword);
         right.add(logout);
         head.add(right, BorderLayout.EAST);
 
@@ -239,6 +242,7 @@ public class QuestionManagementView extends JPanel {
         edit.setEnabled(chosen && !editor.isVisible());
         delete.setEnabled(chosen && !editor.isVisible());
         add.setEnabled(!editor.isVisible());
+        changePassword.setEnabled(!editor.isVisible());
         filter.setEnabled(!editor.isVisible());
         search.setEnabled(!editor.isVisible());
     }
@@ -410,6 +414,53 @@ public class QuestionManagementView extends JPanel {
     public void onSave(ActionListener l) { save.addActionListener(l); }
     /** @param l runs when Cancel is clicked */
     public void onCancel(ActionListener l) { cancel.addActionListener(l); }
+    /**
+     * Asks for the current password and the new one twice.
+     *
+     * @param problem why the last try was refused, or null the first time
+     * @return the current password, the new one and the repeat, or null if Cancel was clicked
+     */
+    public char[][] askNewPassword(String problem) { return passwordPrompt.apply(problem); }
+
+    /** @param p replaces the password dialog; used by the tests */
+    public void setPasswordPrompt(java.util.function.Function<String, char[][]> p) { passwordPrompt = p; }
+
+    private char[][] showPasswordDialog(String problem) {
+        javax.swing.JPasswordField current = new javax.swing.JPasswordField(18);
+        javax.swing.JPasswordField fresh = new javax.swing.JPasswordField(18);
+        javax.swing.JPasswordField again = new javax.swing.JPasswordField(18);
+        JPanel form = new JPanel(new GridBagLayout());
+        GridBagConstraints c = new GridBagConstraints();
+        c.anchor = GridBagConstraints.WEST;
+        c.insets = new Insets(0, 0, 8, 10);
+        int y = 0;
+        if (problem != null) {
+            c.gridx = 0; c.gridy = y++; c.gridwidth = 2;
+            JLabel p = new JLabel(problem);
+            p.setForeground(new java.awt.Color(0xB3261E));
+            form.add(p, c);
+            c.gridwidth = 1;
+        }
+        String[] names = {"Current password", "New password", "Repeat new password"};
+        javax.swing.JPasswordField[] fields = {current, fresh, again};
+        for (int i = 0; i < 3; i++) {
+            JLabel l = new JLabel(names[i]);
+            l.setLabelFor(fields[i]);
+            fields[i].getAccessibleContext().setAccessibleName(names[i]);
+            c.gridx = 0; c.gridy = y; form.add(l, c);
+            c.gridx = 1; form.add(fields[i], c);
+            y++;
+        }
+        c.gridx = 1; c.gridy = y;
+        form.add(new JLabel("At least 8 characters, with a letter and a digit."), c);
+        int answer = JOptionPane.showConfirmDialog(this, form, "Change password", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
+        if (answer != JOptionPane.OK_OPTION) return null;
+        return new char[][] {current.getPassword(), fresh.getPassword(), again.getPassword()};
+    }
+
+    /** @param l runs when Change password is clicked */
+    public void onChangePassword(ActionListener l) { changePassword.addActionListener(l); }
+
     /** @param l runs when Log out is clicked */
     public void onLogout(ActionListener l) { logout.addActionListener(l); }
 }
