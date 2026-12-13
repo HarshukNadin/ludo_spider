@@ -205,4 +205,50 @@ public final class Theme {
             }
         });
     }
+
+    /**
+     * The background behind every screen: a soft light from the upper left, like a lamp over a
+     * table, darker towards the edges, with a faint spider web in the top-right corner for the
+     * team's name. It is drawn once by the window; the screens are see-through.
+     *
+     * @param g the window's graphics
+     * @param w width
+     * @param h height
+     */
+    public static void paintBackdrop(Graphics2D g, int w, int h) {
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        float r = (float) Math.max(w, h);
+        g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Float(w * 0.33f, h * 0.38f), r * 0.85f,
+                new float[] {0f, 0.55f, 1f},
+                new Color[] {new Color(0x2A3868), INK, new Color(0x0F1528)}));
+        g.fillRect(0, 0, w, h);
+
+        // A faint web, anchored in the top-right corner: threads from the corner and curved rings.
+        Graphics2D web = (Graphics2D) g.create();
+        web.translate(w, 0);
+        web.setColor(new Color(255, 255, 255, 11));
+        web.setStroke(new BasicStroke(1.2f));
+        int threads = 7;
+        double len = Math.min(w, h) * 0.45;
+        double[] angles = new double[threads];
+        for (int i = 0; i < threads; i++) {
+            angles[i] = Math.PI / 2 + (Math.PI / 2) * i / (threads - 1);
+            web.drawLine(0, 0, (int) (len * Math.cos(angles[i])), (int) (len * Math.sin(angles[i])));
+        }
+        for (int ring = 1; ring <= 6; ring++) {
+            double rr = len * ring / 6.5;
+            java.awt.geom.Path2D.Double p = new java.awt.geom.Path2D.Double();
+            for (int i = 0; i < threads; i++) {
+                double x = rr * Math.cos(angles[i]), y = rr * Math.sin(angles[i]);
+                if (i == 0) p.moveTo(x, y);
+                else {
+                    // each strand sags a little towards the corner, like a real web
+                    double mid = (angles[i] + angles[i - 1]) / 2, sag = rr * 0.86;
+                    p.quadTo(sag * Math.cos(mid), sag * Math.sin(mid), x, y);
+                }
+            }
+            web.draw(p);
+        }
+        web.dispose();
+    }
 }

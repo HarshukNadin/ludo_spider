@@ -272,12 +272,13 @@ public class GameView extends JPanel {
             long castle = count(pl, PieceState.IN_CASTLE), home = count(pl, PieceState.FINISHED);
             long onBoard = Player.PIECES - castle - home;
             boolean active = pl == game.getCurrentPlayer() && game.getPhase() != GamePhase.GAME_OVER;
-            JPanel row = transparent(new BorderLayout(10, 0));
-            row.setBorder(BorderFactory.createEmptyBorder(5, 0, 5, 0));
+            PlayerRow row = new PlayerRow(Colors.of(pl.getColor()), active);
             row.add(new Dot(Colors.of(pl.getColor()), active), BorderLayout.WEST);
-            row.add(Theme.label("<html><b>" + pl.getName() + "</b><br><span style='font-size:9pt; color:#A3AECB'>"
+            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b><br><span style='font-size:9pt; color:#A3AECB'>"
                     + castle + " in castle, " + onBoard + " on board, " + home + " home</span></html>",
                     Theme.SMALL, Theme.TEXT), BorderLayout.CENTER);
+            // The four pieces at a glance: faded in the castle, full color on the board, a gold ring when home.
+            row.add(new PieceStrip(Colors.of(pl.getColor()), pl.getPieces().stream().map(Piece::getState).toList()), BorderLayout.EAST);
             row.setAlignmentX(LEFT_ALIGNMENT);
             playerRows.add(row);
         }
@@ -531,7 +532,7 @@ public class GameView extends JPanel {
                 "Leave the game", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
     }
 
-    /** A rounded panel in one color. */
+    /** A rounded panel in one color, a little lighter at the top, with a soft shadow under it. */
     private static class Card extends JPanel {
         private static final long serialVersionUID = 1L;
         Color color = Theme.PANEL;
@@ -542,8 +543,75 @@ public class GameView extends JPanel {
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int w = getWidth(), h = getHeight();
+            g.setColor(new Color(0, 0, 0, 50));
+            g.fillRoundRect(1, 4, w - 2, h - 4, 18, 18);
+            g.setPaint(new java.awt.GradientPaint(0, 0, Depth.light(color, 0.08f), 0, h, Depth.dark(color, 0.06f)));
+            g.fillRoundRect(0, 0, w, h - 3, 18, 18);
+            g.setColor(new Color(255, 255, 255, 28));
+            g.drawRoundRect(0, 0, w - 1, h - 4, 18, 18);
+            g.dispose();
+        }
+    }
+
+    /** One line of the players list; the active player's line is lit, with a bar in their color. */
+    private static class PlayerRow extends JPanel {
+        private static final long serialVersionUID = 1L;
+        private final Color color;
+        private final boolean active;
+
+        PlayerRow(Color color, boolean active) {
+            super(new BorderLayout(10, 0));
+            this.color = color;
+            this.active = active;
+            setOpaque(false);
+            setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            if (!active) return;
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setColor(new Color(255, 255, 255, 18));
+            g.fillRoundRect(0, 0, getWidth(), getHeight(), 12, 12);
             g.setColor(color);
-            g.fillRoundRect(0, 0, getWidth(), getHeight(), 18, 18);
+            g.fillRoundRect(0, 4, 4, getHeight() - 8, 4, 4);
+            g.dispose();
+        }
+    }
+
+    /** A player's four pieces as small pawns, so the race can be read at a glance. */
+    static class PieceStrip extends JComponent {
+        private static final long serialVersionUID = 1L;
+        private static final Color GOLD = new Color(0xE8B923);
+        private final Color color;
+        private final List<PieceState> states;
+
+        PieceStrip(Color color, List<PieceState> states) {
+            this.color = color;
+            this.states = states;
+            setPreferredSize(new Dimension(4 * 20 + 4, 30));
+            long home = states.stream().filter(s -> s == PieceState.FINISHED).count();
+            setToolTipText(home + " of 4 pieces home");
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int y = getHeight() / 2 + 2;
+            for (int i = 0; i < states.size(); i++) {
+                int x = 12 + i * 20;
+                PieceState s = states.get(i);
+                if (s == PieceState.FINISHED) {
+                    g.setColor(GOLD);
+                    g.setStroke(new java.awt.BasicStroke(2f));
+                    g.drawOval(x - 9, y + 1, 18, 7);
+                }
+                Color c = s == PieceState.IN_CASTLE ? Theme.mix(color, Theme.PANEL, 0.62f) : color;
+                Depth.pawn(g, x, y, 18, c, 0, false);
+            }
             g.dispose();
         }
     }
