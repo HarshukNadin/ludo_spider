@@ -23,6 +23,7 @@ public class QuestionBank {
     private final QuestionDatabase database;
     private final List<Question> questions = new ArrayList<>();
     private final Set<Integer> usedThisGame = new HashSet<>();
+    private QuestionLog log;
 
     /** @param file a questions CSV file; changes stay in memory until {@link #save} */
     public QuestionBank(Path file) {
@@ -54,6 +55,7 @@ public class QuestionBank {
         }
         QuestionBank bank = new QuestionBank(db);
         bank.load();
+        bank.setLog(new QuestionLog(dataDir.resolve("question_log.csv")));
         return bank;
     }
 
@@ -119,47 +121,95 @@ public class QuestionBank {
     public void resetUsed() { usedThisGame.clear(); }
 
     // Admin operations (SRS Feature 6). Access control is handled by the controller.
-    // With a database, the change is saved first and the bank in memory changes only if the
-    // save worked, so a failed save leaves both unchanged (FR-6.08).
+    // Each change is checked first (FR-6.06, FR-6.07). With a database, it is then saved, and the
+    // bank in memory changes only if the save worked, so a failed save leaves both unchanged
+    // (FR-6.08). Last, the change is written to the change log (FR-6.10).
+
+    /**
+     * @param log the change log that every add, edit and delete is written to, or null for none
+     */
+    public void setLog(QuestionLog log) { this.log = log; }
 
     /** @return a free id for a new question */
     public int nextId() { return questions.stream().mapToInt(Question::getId).max().orElse(0) + 1; }
 
     /**
-     * @param q a new question
-     * @throws IOException if the database cannot save it
+     * @param level a difficulty level
+     * @return how many questions the bank has on that level
      */
-    public void add(Question q) throws IOException {
+    public int count(Difficulty level) { return (int) questions.stream().filter(q -> q.getDifficulty() == level).count(); }
+
+    /**
+     * @param q     a new question
+     * @param admin the administrator adding it, for the change log
+     * @throws IllegalArgumentException if the question breaks a rule of FR-6.06; the message lists every problem
+     * @throws IOException if the database cannot save it or the log cannot be written
+     */
+    public void add(Question q, String admin) throws IOException {
+        mustBeValid(q);
         if (database != null) database.insert(q);
         questions.add(q);
+        logChange(admin, QuestionLog.Action.ADD, null, q);
     }
 
     /**
      * Replaces the question that has the same id.
      *
-     * @param q the changed question
-     * @throws IllegalArgumentException if no question has that id
-     * @throws IOException if the database cannot save it
+     * @param q     the changed question
+     * @param admin the administrator editing it, for the change log
+     * @throws IllegalArgumentException if no question has that id, or the question breaks a rule of FR-6.06
+     * @throws IllegalStateException if it moves the last {@value QuestionRules#MIN_PER_LEVEL} questions of a level away
+     * @throws IOException if the database cannot save it or the log cannot be written
      */
-    public void update(Question q) throws IOException {
+    public void update(Question q, String admin) throws IOException {
         for (int i = 0; i < questions.size(); i++) {
-            if (questions.get(i).getId() == q.getId()) {
-                if (database != null) database.update(q);
-                questions.set(i, q);
-                return;
-            }
+            Question old = questions.get(i);
+            if (old.getId() != q.getId()) continue;
+            mustBeValid(q);
+            if (old.getDifficulty() != q.getDifficulty()) mustKeepMinimum(old.getDifficulty());
+            if (database != null) database.update(q);
+            questions.set(i, q);
+            logChange(admin, QuestionLog.Action.EDIT, old, q);
+            return;
         }
         throw new IllegalArgumentException("No question with id " + q.getId());
     }
 
     /**
-     * @param id the question to remove
-     * @return true if a question was removed
-     * @throws IOException if the database cannot delete it
+     * @param id    the question to remove
+     * @param admin the administrator deleting it, for the change log
+     * @return true if a question was removed, false if there was none with that id
+     * @throws IllegalStateException if its level would drop below {@value QuestionRules#MIN_PER_LEVEL} questions (FR-6.07)
+     * @throws IOException if the database cannot delete it or the log cannot be written
      */
-    public boolean delete(int id) throws IOException {
-        if (questions.stream().noneMatch(q -> q.getId() == id)) return false;
+    public boolean delete(int id, String admin) throws IOException {
+        Optional<Question> old = questions.stream().filter(q -> q.getId() == id).findFirst();
+        if (old.isEmpty()) return false;
+        mustKeepMinimum(old.get().getDifficulty());
         if (database != null) database.delete(id);
-        return questions.removeIf(q -> q.getId() == id);
+        questions.removeIf(q -> q.getId() == id);
+        logChange(admin, QuestionLog.Action.DELETE, old.get(), null);
+        return true;
+    }
+
+    private void mustBeValid(Question q) {
+        List<String> problems = QuestionRules.check(q, questions);
+        if (!problems.isEmpty()) throw new IllegalArgumentException(String.join("\n", problems));
+    }
+
+    private void mustKeepMinimum(Difficulty level) {
+        int n = count(level);
+        if (n <= QuestionRules.MIN_PER_LEVEL)
+            throw new IllegalStateException("Each level needs at least " + QuestionRules.MIN_PER_LEVEL + " questions, and "
+                    + level.csvName() + " has " + n + ". Add another " + level.csvName() + " question first.");
+    }
+
+    private void logChange(String admin, QuestionLog.Action action, Question before, Question after) throws IOException {
+        if (log == null) return;
+        try {
+            log.write(admin, action, before, after);
+        } catch (IOException e) {
+            throw new IOException("The change was saved, but the change log could not be written: " + e.getMessage(), e);
+        }
     }
 }

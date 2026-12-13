@@ -34,11 +34,14 @@ class QuestionDatabaseTest {
     @Test
     void openDatabaseCopiesTheCsvQuestionsOnce() throws Exception {
         Files.copy(Path.of("data/questions.csv"), dir.resolve("questions.csv"));
+        QuestionBank csv = new QuestionBank(dir.resolve("questions.csv"));
+        csv.load();
+        int inCsv = csv.getAll().size();
         QuestionBank bank = QuestionBank.openDatabase(dir);
-        assertEquals(42, bank.getAll().size());
+        assertEquals(inCsv, bank.getAll().size());
         for (Difficulty d : Difficulty.values())
-            assertEquals(14, bank.getAll().stream().filter(x -> x.getDifficulty() == d).count());
-        assertEquals(42, QuestionBank.openDatabase(dir).getAll().size(), "a second start does not copy them again");
+            assertEquals(csv.count(d), bank.count(d));
+        assertEquals(inCsv, QuestionBank.openDatabase(dir).getAll().size(), "a second start does not copy them again");
     }
 
     @Test
@@ -78,11 +81,11 @@ class QuestionDatabaseTest {
 
     @Test
     void failedAddLeavesTheBankUnchanged() throws Exception {
-        QuestionBank bank = new QuestionBank(db);
-        bank.add(q(1, Difficulty.EASY, "Same text"));
-        assertThrows(IOException.class, () -> bank.add(q(2, Difficulty.MEDIUM, "Same text")),
-                "the database refuses a second question with the same text");
-        assertEquals(1, bank.getAll().size(), "the bank in memory did not change");
+        db.insert(q(1, Difficulty.EASY, "Saved without the bank"));
+        QuestionBank bank = new QuestionBank(db); // not loaded, so it does not know id 1 is taken
+        assertThrows(IOException.class, () -> bank.add(q(1, Difficulty.MEDIUM, "New text"), "admin"),
+                "the database refuses a second question with the same id");
+        assertTrue(bank.getAll().isEmpty(), "the bank in memory did not change");
         assertEquals(1, db.count(), "the database did not change");
     }
 
@@ -103,13 +106,13 @@ class QuestionDatabaseTest {
     @Test
     void bankChangesAreSavedInTheDatabase() throws Exception {
         QuestionBank bank = new QuestionBank(db);
-        bank.add(q(bank.nextId(), Difficulty.EASY, "Added"));
-        bank.update(q(1, Difficulty.MEDIUM, "Edited"));
+        for (int i = 0; i < QuestionRules.MIN_PER_LEVEL + 1; i++) bank.add(q(bank.nextId(), Difficulty.EASY, "Added " + i), "admin");
+        bank.update(q(1, Difficulty.EASY, "Edited"), "admin");
         QuestionBank reopened = new QuestionBank(new QuestionDatabase(dir.resolve("questions.db")));
         reopened.load();
         assertEquals("Edited", reopened.getAll().get(0).getText());
-        assertTrue(bank.delete(1));
-        assertFalse(bank.delete(1), "deleting it twice does nothing");
-        assertEquals(0, db.count());
+        assertTrue(bank.delete(1, "admin"));
+        assertFalse(bank.delete(1, "admin"), "deleting it twice does nothing");
+        assertEquals(QuestionRules.MIN_PER_LEVEL, db.count());
     }
 }
