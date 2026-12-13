@@ -219,4 +219,41 @@ class QuestionManagementControllerTest {
         controller.logout();
         assertEquals(AdminAuth.LoginResult.OK, auth.login("Bothyna", "spider2026".toCharArray()));
     }
+
+    @Test
+    void exportAndImportThroughTheScreen() throws Exception {
+        java.nio.file.Path out = java.nio.file.Files.createTempFile("questions", ".csv");
+        java.nio.file.Files.delete(out);
+        view.setFileChooser(save -> out);
+        controller.exportQuestions();
+        assertEquals("Exported 30 questions to " + out.getFileName() + ".", view.getStatus());
+
+        java.nio.file.Files.writeString(out, Model.QuestionBank.HEADER + "\n1,easy,Testing,Imported one?,a,b,c,d,1\n2,easy,Testing,,a,b,c,d,1\n");
+        java.util.List<String> reports = new java.util.ArrayList<>();
+        view.setReport(reports::add);
+        controller.importQuestions();
+        assertEquals("Imported 1 question, skipped 1 row.", view.getStatus());
+        assertEquals("Imported 1 question. These rows were skipped:\nLine 3: Write the question.", reports.get(0));
+        assertEquals(31, view.getRowCount(), "the list shows the new question");
+        java.nio.file.Files.delete(out);
+    }
+
+    @Test
+    void exportAsksBeforeReplacingAFile() throws Exception {
+        java.nio.file.Path out = java.nio.file.Files.createTempFile("questions", ".csv");
+        view.setFileChooser(save -> out);
+        view.setConfirmation(message -> false);
+        controller.exportQuestions();
+        assertEquals("Nothing was exported.", view.getStatus());
+        assertEquals(0, java.nio.file.Files.size(out));
+        java.nio.file.Files.delete(out);
+    }
+
+    @Test
+    void cancellingTheFileChooserChangesNothing() {
+        view.setFileChooser(save -> null);
+        controller.importQuestions();
+        assertEquals("Nothing was imported.", view.getStatus());
+        assertEquals(30, view.getRowCount());
+    }
 }
