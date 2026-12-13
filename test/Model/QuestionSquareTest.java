@@ -24,7 +24,7 @@ class QuestionSquareTest {
         int id = 1;
         for (Difficulty d : Difficulty.values())
             for (int k = 0; k < 3; k++)
-                bank.add(new Question(id++, d, "Testing", d + " question " + k, List.of("a", "b", "c", "d"), 2));
+                bank.add(new Question(id++, d, "Testing", d + " question " + k, List.of("a", "b", "c", "d"), 2), "test");
     }
 
     private static Map<Difficulty, Integer> levels(Board b) {

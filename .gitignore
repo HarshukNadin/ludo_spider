@@ -33,3 +33,5 @@ spider_ludo.jar
 data/admin.csv
 # the question database is made from data/questions.csv on the first start
 data/questions.db
+# the question change log (FR-6.10) is written while the game runs
+data/question_log.csv
