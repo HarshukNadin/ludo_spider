@@ -102,6 +102,19 @@ class QuestionSquareTest {
     }
 
     @Test
+    void timeUpCountsAsAWrongAnswer() {
+        Player red = new Player("Dana", PlayerColor.RED), blue = new Player("Omar", PlayerColor.BLUE);
+        Game game = landOnQuestion(Difficulty.MEDIUM, red, blue);
+        String[] last = {null};
+        game.addListener((g, e) -> last[0] = e.message());
+        int before = red.getPiece(1).getProgress();
+        game.answerQuestion(Game.TIME_UP);
+        assertEquals(before - 2, red.getPiece(1).getProgress(), "medium: 2 back (FR-4.10)");
+        assertTrue(last[0].startsWith("Time is up. The right answer was B (b)"), last[0]);
+        assertNotEquals(GamePhase.ANSWERING_QUESTION, game.getPhase());
+    }
+
+    @Test
     void movingAfterAnAnswerDoesNotStartAnotherQuestion() {
         Player red = new Player("Dana", PlayerColor.RED), blue = new Player("Omar", PlayerColor.BLUE);
         Game game = landOnQuestion(Difficulty.EASY, red, blue);

@@ -332,10 +332,11 @@ public class GameView extends JPanel {
         JDialog dialog = new JDialog(SwingUtilities.getWindowAncestor(this), "Question (" + q.getTopic() + ")",
                 Dialog.ModalityType.APPLICATION_MODAL);
         int[] chosen = {0};
-        dialog.setContentPane(questionPanel(q, n -> {
+        JPanel panel = questionPanel(q, n -> {
             chosen[0] = n;
             dialog.dispose();
-        }));
+        });
+        dialog.setContentPane(panel);
         // The question has to be answered; closing the window does nothing.
         dialog.setDefaultCloseOperation(JDialog.DO_NOTHING_ON_CLOSE);
         dialog.pack();
@@ -345,9 +346,14 @@ public class GameView extends JPanel {
             @Override
             public void windowOpened(WindowEvent e) { dialog.getContentPane().requestFocusInWindow(); }
         });
+        // The countdown starts when the dialog is on the screen (FR-4.10).
+        ((javax.swing.Timer) panel.getClientProperty(COUNTDOWN)).start();
         dialog.setVisible(true);
         return chosen[0];
     }
+
+    /** Client property of the question panel that holds its countdown timer. */
+    static final String COUNTDOWN = "countdown";
 
     /**
      * Asks the current player which opponent the push surprise sends back (CR-06).
@@ -404,14 +410,35 @@ public class GameView extends JPanel {
     /**
      * The inside of the question dialog (EI-UI-3): the question and four answers labeled A to D,
      * picked with the mouse or the keys A to D. Long answers wrap, so the dialog stays narrow.
-     * The correct answer is not shown here.
+     * The correct answer is not shown here. A countdown of {@link Game#QUESTION_SECONDS} seconds
+     * runs in the corner; when it reaches 0 the answer is {@link Game#TIME_UP} (FR-4.10, CR-27).
+     * The countdown is a Swing timer kept as the panel's {@link #COUNTDOWN} client property; the
+     * dialog starts it.
      *
      * @param q      the question
      * @param answer gets the chosen answer, 1 to 4
      * @return the panel
      */
-    static JPanel questionPanel(Question q, IntConsumer answer) {
+    static JPanel questionPanel(Question q, IntConsumer given) {
+        JLabel clock = Theme.label(countdownText(Game.QUESTION_SECONDS), Theme.BODY_BOLD, Theme.TEXT);
+        int[] left = {Game.QUESTION_SECONDS};
+        boolean[] done = {false};
+        javax.swing.Timer timer = new javax.swing.Timer(1000, null);
+        // Only the first answer counts: a click, a key, or the time running out.
+        IntConsumer answer = n -> {
+            if (done[0]) return;
+            done[0] = true;
+            timer.stop();
+            given.accept(n);
+        };
+        timer.addActionListener(e -> {
+            left[0]--;
+            clock.setText(countdownText(left[0]));
+            if (left[0] <= 10) clock.setForeground(Theme.ERROR);
+            if (left[0] <= 0) answer.accept(Game.TIME_UP);
+        });
         JPanel panel = new JPanel(new BorderLayout(0, 18));
+        panel.putClientProperty(COUNTDOWN, timer);
         panel.setFocusable(true);
         panel.setBackground(Theme.INK);
         panel.setBorder(BorderFactory.createEmptyBorder(22, 24, 24, 24));
@@ -443,8 +470,21 @@ public class GameView extends JPanel {
             });
         }
         panel.add(grid, BorderLayout.CENTER);
-        panel.add(Theme.label("Click an answer or press A, B, C or D.", Theme.SMALL, Theme.MUTED), BorderLayout.SOUTH);
+        JPanel bottom = transparent(new BorderLayout());
+        bottom.add(Theme.label("Click an answer or press A, B, C or D.", Theme.SMALL, Theme.MUTED), BorderLayout.WEST);
+        clock.getAccessibleContext().setAccessibleName("Time left");
+        bottom.add(clock, BorderLayout.EAST);
+        panel.add(bottom, BorderLayout.SOUTH);
         return panel;
+    }
+
+    /**
+     * @param seconds seconds left to answer
+     * @return for example "0:30 left"
+     */
+    static String countdownText(int seconds) {
+        int s = Math.max(0, seconds);
+        return s / 60 + ":" + String.format("%02d", s % 60) + " left";
     }
 
 
