@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.IntSupplier;
@@ -88,7 +89,7 @@ public class Game {
         Set<PlayerColor> colors = EnumSet.noneOf(PlayerColor.class);
         for (Player p : players)
             if (!colors.add(p.getColor())) throw new IllegalArgumentException("Each player needs a different color");
-        if (players.stream().map(p -> p.getName().toLowerCase()).distinct().count() != players.size())
+        if (players.stream().map(p -> p.getName().toLowerCase(Locale.ROOT)).distinct().count() != players.size())
             throw new IllegalArgumentException("Each player needs a different name");
     }
 
