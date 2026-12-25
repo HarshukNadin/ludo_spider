@@ -2,6 +2,7 @@ package Controller;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.security.SecureRandom;
 import javax.swing.JOptionPane;
 
 import Model.Game;
@@ -9,6 +10,7 @@ import Model.GameHistory;
 import Model.AdminAuth;
 import Model.GameRecord;
 import Model.QuestionBank;
+import Model.SavedGame;
 import View.EndView;
 import View.GameView;
 import View.HistoryView;
@@ -29,6 +31,8 @@ public class AppController {
     private final MainMenuView menu;
     private final QuestionBank questionBank;
     private final GameHistory history;
+    /** The game kept for later, if any (FR-5.15). */
+    private final SavedGame saved;
     private final SetupController setupController;
     private final GameController gameController;
     private final HistoryController historyController;
@@ -48,6 +52,7 @@ public class AppController {
      */
     public AppController(Path dataDir) {
         history = new GameHistory(dataDir.resolve("game_history.csv"));
+        saved = new SavedGame(dataDir.resolve("saved_game.txt"));
         QuestionBank bank;
         try {
             bank = QuestionBank.openDatabase(dataDir);
@@ -84,7 +89,7 @@ public class AppController {
         frame.addScreen(END, endView);
 
         setupController = new SetupController(this, setupView);
-        gameController = new GameController(this, gameView, history);
+        gameController = new GameController(this, gameView, history, saved);
         historyController = new HistoryController(this, historyView, history);
         statsController = new StatsController(statsView, history, this::showMenu);
         loginController = new LoginController(loginView, auth, this::showQuestionManagement, this::showMenu);
@@ -96,6 +101,7 @@ public class AppController {
             });
 
         menu.onNewGame(e -> showSetup());
+        menu.onResume(e -> resumeSavedGame());
         menu.onHistory(e -> showHistory());
         menu.onStats(e -> { statsController.open(); show(STATS); });
         menu.onRules(e -> show(RULES));
@@ -125,8 +131,48 @@ public class AppController {
     /** @return the question bank that new games take their questions from */
     public QuestionBank getQuestionBank() { return questionBank; }
 
-    /** Shows the main menu and puts the focus on its first option. */
-    public void showMenu() { show(MENU); menu.focusFirst(); }
+    /** Shows the main menu, with Resume game when a game is saved, and puts the focus on its first option. */
+    public void showMenu() {
+        String description = null;
+        if (saved.exists()) {
+            try {
+                description = saved.describe();
+            } catch (IOException e) {
+                description = "The saved game cannot be read";
+            }
+        }
+        menu.setSavedGame(description);
+        show(MENU);
+        menu.focusFirst();
+    }
+
+    /**
+     * Opens the saved game where it was left (FR-5.15). The saved file is removed, so the game is not
+     * resumed twice. A file that cannot be read is reported, removed and not used.
+     */
+    void resumeSavedGame() {
+        Game game;
+        try {
+            game = saved.load(questionBank, new SecureRandom());
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(frame, e.getMessage() + "\nIt cannot be resumed, so it was removed.",
+                    "Resume game", JOptionPane.ERROR_MESSAGE);
+            deleteSavedGame();
+            showMenu();
+            return;
+        }
+        deleteSavedGame();
+        gameController.open(game, "Game resumed on " + game.getDifficulty().csvName() + ". " + game.getCurrentPlayer().getName() + "'s turn: roll the dice.");
+        show(GAME);
+    }
+
+    private void deleteSavedGame() {
+        try {
+            saved.delete();
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(frame, "The saved game file could not be removed: " + e.getMessage());
+        }
+    }
     /** Opens the New game screen with an empty form. */
     public void showSetup() { setupController.open(); show(SETUP); }
     /** Opens the Game history screen with the records read again from the file. */

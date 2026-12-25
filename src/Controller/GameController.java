@@ -1,5 +1,6 @@
 package Controller;
 
+import java.io.IOException;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
@@ -10,6 +11,7 @@ import Model.GameHistory;
 import Model.GamePhase;
 import Model.HistoryRecorder;
 import Model.Piece;
+import Model.SavedGame;
 import View.GameView;
 
 /** Turns button clicks into Model calls, and redraws the View when the Model changes. */
@@ -21,6 +23,8 @@ public class GameController {
     private final Timer autoMove = new Timer(AUTO_MOVE_DELAY, e -> autoMoveNow());
     private final GameView view;
     private final GameHistory history;
+    /** Where a game is kept when the players save it and leave (FR-5.15). */
+    private final SavedGame saved;
     private Game game;
     private HistoryRecorder recorder;
 
@@ -30,11 +34,13 @@ public class GameController {
      * @param app     used to go back to the menu
      * @param view    the game screen
      * @param history where finished games are saved
+     * @param saved   where a game is kept to be resumed later
      */
-    public GameController(AppController app, GameView view, GameHistory history) {
+    public GameController(AppController app, GameView view, GameHistory history, SavedGame saved) {
         this.app = app;
         this.view = view;
         this.history = history;
+        this.saved = saved;
         autoMove.setRepeats(false);
         view.onRoll(e -> act(() -> game.roll()));
         view.onNext(e -> act(() -> game.passTurn()));
@@ -49,14 +55,44 @@ public class GameController {
     }
 
     /**
-     * Asks before a running game is left with Quit to menu or by closing the window (FR-5.12).
-     * A finished game, or no game, is left without asking.
+     * Asks before a running game is left with Quit to menu, Esc or by closing the window (FR-5.12),
+     * and saves it if the players want to finish it later (FR-5.15). A finished game, or no game,
+     * is left without asking.
      *
      * @return true if it is fine to leave the game screen
      */
     public boolean confirmLeave() {
         if (game == null || game.getPhase() == GamePhase.GAME_OVER) return true;
-        return view.confirmLeave();
+        switch (view.askLeave()) {
+            case STAY:
+                return false;
+            case LEAVE:
+                autoMove.stop();
+                return true;
+            default:
+                return saveAndLeave();
+        }
+    }
+
+    /** Saves the game; an older saved game is replaced only after asking. */
+    private boolean saveAndLeave() {
+        if (saved.exists()) {
+            String old;
+            try {
+                old = saved.describe();
+            } catch (IOException e) {
+                old = "it cannot be read";
+            }
+            if (!view.confirmReplaceSave(old)) return false;
+        }
+        try {
+            saved.save(game);
+        } catch (IOException | RuntimeException e) {
+            view.showSaveError(e.getMessage());
+            return false;
+        }
+        autoMove.stop();
+        return true;
     }
 
     /**
@@ -65,6 +101,16 @@ public class GameController {
      * @param game the game to play
      */
     public void open(Game game) {
+        open(game, "Game started on " + game.getDifficulty().csvName() + ". " + game.getCurrentPlayer().getName() + " goes first.");
+    }
+
+    /**
+     * Starts showing a game with a first line in the log, for example for a resumed game.
+     *
+     * @param game         the game to play
+     * @param firstMessage the first line of the log
+     */
+    public void open(Game game, String firstMessage) {
         autoMove.stop();
         this.game = game;
         // Two observers of the same game: the recorder saves it when it ends, the screen shows every event.
@@ -72,7 +118,7 @@ public class GameController {
         game.addListener(recorder);
         game.addListener(this::onGameChanged);
         view.clearLog();
-        view.render(game, "Game started on " + game.getDifficulty().csvName() + ". " + game.getCurrentPlayer().getName() + " goes first.");
+        view.render(game, firstMessage);
     }
 
     private void act(Runnable action) {
