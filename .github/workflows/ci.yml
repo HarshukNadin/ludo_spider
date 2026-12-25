@@ -1,0 +1,41 @@
+# Runs on every pull request and on main: build the jar, run all JUnit tests, run static analysis (PMD).
+# A pull request should be merged only when this check is green.
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      JUNIT: 1.10.0
+      PMD: 7.7.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java 17 (the version in the SDP)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build the jar
+        run: sh build.sh
+
+      - name: Run the JUnit tests
+        run: |
+          curl -sSfL -o junit.jar "https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/$JUNIT/junit-platform-console-standalone-$JUNIT.jar"
+          mkdir -p out/test
+          CP="junit.jar:$(ls lib/*.jar | tr '\n' ':')"
+          javac --release 17 -encoding UTF-8 -cp "$CP" -d out/test $(find src test -name '*.java')
+          # Some screen tests open a window, so they run on a virtual display.
+          xvfb-run -a java -jar junit.jar -cp "out/test:$CP" --scan-classpath --fail-if-no-tests --disable-banner --details=summary
+
+      - name: Static analysis (PMD, rules in config/pmd-rules.xml)
+        run: |
+          curl -sSfL -o pmd.zip "https://github.com/pmd/pmd/releases/download/pmd_releases%2F$PMD/pmd-dist-$PMD-bin.zip"
+          unzip -q pmd.zip
+          "pmd-bin-$PMD/bin/pmd" check -d src -R config/pmd-rules.xml -f text --no-progress
