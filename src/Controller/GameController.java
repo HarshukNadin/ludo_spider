@@ -83,6 +83,7 @@ public class GameController {
         }
     }
 
+    @SuppressWarnings("PMD.UnusedPrivateMethod") // used as this::onGameChanged, which PMD 7.7 does not see
     private void onGameChanged(Game g, GameEvent event) {
         view.render(g, event.message());
         // Every change cancels a waiting automatic move, so it never moves for a later turn.
