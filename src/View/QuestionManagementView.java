@@ -494,7 +494,7 @@ public class QuestionManagementView extends JPanel {
         int answer = save ? chooser.showSaveDialog(this) : chooser.showOpenDialog(this);
         if (answer != javax.swing.JFileChooser.APPROVE_OPTION) return null;
         java.nio.file.Path p = chooser.getSelectedFile().toPath();
-        if (save && !p.getFileName().toString().toLowerCase().endsWith(".csv")) p = p.resolveSibling(p.getFileName() + ".csv");
+        if (save && !p.getFileName().toString().toLowerCase(java.util.Locale.ROOT).endsWith(".csv")) p = p.resolveSibling(p.getFileName() + ".csv");
         return p;
     }
 

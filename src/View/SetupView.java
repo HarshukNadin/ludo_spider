@@ -16,6 +16,7 @@ import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -331,7 +332,7 @@ public class SetupView extends JPanel {
     }
 
     private static String title(Difficulty d) {
-        return d.name().charAt(0) + d.name().substring(1).toLowerCase();
+        return d.name().charAt(0) + d.name().substring(1).toLowerCase(Locale.ROOT);
     }
 
     private static String describe(Difficulty d) {

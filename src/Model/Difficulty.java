@@ -1,5 +1,7 @@
 package Model;
 
+import java.util.Locale;
+
 /** The three difficulty levels from the SRS (Feature 2). */
 public enum Difficulty {
     EASY(1, 4, 0, 0),
@@ -28,12 +30,12 @@ public enum Difficulty {
     public int getSurpriseSquares() { return surpriseSquares; }
 
     /** Lower-case name, as written in the course CSV ("easy", "medium", "hard"). */
-    public String csvName() { return name().toLowerCase(); }
+    public String csvName() { return name().toLowerCase(Locale.ROOT); }
 
     /**
      * @param s easy, medium or hard, in any case
      * @return the matching level
      * @throws IllegalArgumentException if the text is not a level
      */
-    public static Difficulty fromCsv(String s) { return valueOf(s.trim().toUpperCase()); }
+    public static Difficulty fromCsv(String s) { return valueOf(s.trim().toUpperCase(Locale.ROOT)); }
 }

@@ -18,6 +18,7 @@ import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
 import javax.swing.JPanel;
@@ -339,7 +340,7 @@ public class BoardPanel extends JPanel {
 
     private static String questionTip(Difficulty level) {
         int steps = level.getQuestionSteps();
-        String name = level.csvName().substring(0, 1).toUpperCase() + level.csvName().substring(1);
+        String name = level.csvName().substring(0, 1).toUpperCase(Locale.ROOT) + level.csvName().substring(1);
         return name + " question square. A right answer moves you " + steps + " forward, a wrong one " + steps + " back.";
     }
 
@@ -351,7 +352,7 @@ public class BoardPanel extends JPanel {
     }
 
     private static String name(PlayerColor pc) {
-        return pc.name().charAt(0) + pc.name().substring(1).toLowerCase();
+        return pc.name().charAt(0) + pc.name().substring(1).toLowerCase(Locale.ROOT);
     }
 
     private static void cell(Graphics2D g, Point p, int c, Color fill) {
