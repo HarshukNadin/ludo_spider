@@ -2,7 +2,6 @@ package Controller;
 
 import java.io.IOException;
 import java.util.List;
-import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 import Model.Game;
@@ -11,8 +10,10 @@ import Model.GameHistory;
 import Model.GamePhase;
 import Model.HistoryRecorder;
 import Model.Piece;
+import Model.Question;
 import Model.SavedGame;
 import View.GameView;
+import View.Sound;
 
 /** Turns button clicks into Model calls, and redraws the View when the Model changes. */
 public class GameController {
@@ -135,15 +136,30 @@ public class GameController {
         // Every change cancels a waiting automatic move, so it never moves for a later turn.
         autoMove.stop();
         if (g == game && onlyMove(g) != null) autoMove.start();
-        if (event.type() == GameEvent.Type.QUESTION) {
-            // Ask after this event finishes, so the board is drawn first.
-            SwingUtilities.invokeLater(() -> g.answerQuestion(view.askQuestion(g.getPendingQuestion())));
-        } else if (event.type() == GameEvent.Type.CHOOSE_OPPONENT) {
-            // The push surprise (CR-06): ask after the board is drawn, like a question.
-            SwingUtilities.invokeLater(() -> act(() -> g.chooseOpponent(view.askOpponent(g.getCurrentPlayer(), g.pushTargets()))));
-        } else if (event.type() == GameEvent.Type.GAME_OVER) {
-            SwingUtilities.invokeLater(this::finish);
+        switch (event.type()) {
+            case ROLLED, NO_MOVE -> view.playSound(Sound.Effect.ROLL);
+            // Ask once the piece has walked onto the Question square (EI-UI-10).
+            case QUESTION -> view.afterMoves(() -> { if (g == game) ask(g); });
+            // The push surprise (CR-06): ask after the piece arrived, like a question.
+            case CHOOSE_OPPONENT -> view.afterMoves(() -> {
+                if (g == game) act(() -> g.chooseOpponent(view.askOpponent(g.getCurrentPlayer(), g.pushTargets())));
+            });
+            case GAME_OVER -> view.afterMoves(() -> {
+                if (g != game) return;
+                view.playSound(Sound.Effect.WIN);
+                finish();
+            });
+            default -> { }
         }
+    }
+
+    /** Shows the waiting question, plays the right or wrong sound and gives the answer to the game. */
+    private void ask(Game g) {
+        Question q = g.getPendingQuestion();
+        if (q == null) return;
+        int answer = view.askQuestion(q);
+        view.playSound(q.isCorrect(answer) ? Sound.Effect.RIGHT : Sound.Effect.WRONG);
+        g.answerQuestion(answer);
     }
 
     /**

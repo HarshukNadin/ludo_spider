@@ -22,6 +22,8 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.IntConsumer;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import Model.Board;
 import Model.Difficulty;
@@ -57,6 +59,13 @@ public class BoardPanel extends JPanel {
     private static final Color SURPRISE = new Color(0x8E5BD0);
 
     private Game game;
+
+    // ---------- Walking square by square (EI-UI-10, CR-33) ----------
+    /** Where each piece is drawn; it walks one step per tick toward the Model's progress. */
+    private final Walk<Piece> walking = new Walk<>(Piece::getProgress);
+    private final Timer walk = new Timer(Walk.STEP_MS, e -> step());
+    private final List<Runnable> whenStill = new ArrayList<>();
+    private Runnable onCapture = () -> { };
     private IntConsumer pieceClick;
     /** Cell size and board origin from the last paint, used to find the square under the mouse. */
     private int cellSize, originX, originY;
@@ -111,12 +120,81 @@ public class BoardPanel extends JPanel {
     }
 
     /**
+     * Shows a game. A new game is drawn as it is; for the same game, every piece that moved walks to its
+     * new square one step at a time (EI-UI-10). The Model has already moved; only the drawing follows.
+     *
      * @param game the game to draw
      */
     public void setGame(Game game) {
+        boolean same = game == this.game;
         this.game = game;
+        if (!same) {
+            walk.stop();
+            List<Piece> all = new ArrayList<>();
+            for (Player pl : game.getPlayers()) all.addAll(pl.getPieces());
+            walking.reset(all);
+        }
+        // A roll moves nothing, so a walk still going from the last move ends at once:
+        // the glowing pieces that can be clicked are then drawn where they really are.
+        if (game.getPhase() == GamePhase.CHOOSING_PIECE) walking.finish();
+        walk.setDelay(Walk.delayFor(walking.longestWalk()));
+        // Pause stops a walk at the square it reached (EI-UI-10, FR-5.11).
+        if (game.isPaused()) walk.stop();
+        else if (!walking.isStill()) walk.start();
+        else runWhenStill();
         repaint();
     }
+
+    /** One tick of the walk. */
+    private void step() {
+        if (walking.step()) onCapture.run();
+        repaint();
+        if (walking.isStill()) {
+            walk.stop();
+            runWhenStill();
+        }
+    }
+
+    /** @return true when every piece is drawn where the Model has it */
+    public boolean isStill() { return walking.isStill(); }
+
+    /** @return true while the walk timer runs; used by the tests */
+    boolean isWalking() { return walk.isRunning(); }
+
+    /**
+     * Runs something once the pieces stand still, for example a question that should open after the
+     * piece reached the Question square. If nothing walks, it runs right after the current event.
+     *
+     * @param r what to run
+     */
+    public void whenStill(Runnable r) {
+        whenStill.add(r);
+        if (walking.isStill()) runWhenStill();
+    }
+
+    private void runWhenStill() {
+        if (whenStill.isEmpty()) return;
+        List<Runnable> now = new ArrayList<>(whenStill);
+        whenStill.clear();
+        for (Runnable r : now) SwingUtilities.invokeLater(r);
+    }
+
+    /** @param r runs when a captured piece goes back to its castle on the screen */
+    public void onCapture(Runnable r) { onCapture = r; }
+
+    /** Puts every piece where the Model has it at once; used by the tests. */
+    void finishWalk() {
+        walking.finish();
+        walk.stop();
+        repaint();
+        runWhenStill();
+    }
+
+    /**
+     * @param piece a piece of the game on the board
+     * @return the progress the piece is drawn at right now
+     */
+    int shownProgress(Piece piece) { return walking.shown(piece); }
 
     private static Point[] buildPath() {
         List<Point> p = new ArrayList<>();
@@ -408,12 +486,32 @@ public class BoardPanel extends JPanel {
         return new Point2D.Double(p.x + 0.5, p.y + 0.5);
     }
 
+    /**
+     * Where a piece is drawn when it is at the given progress, also halfway through a walk (EI-UI-10).
+     * Uses the same squares as {@link Piece#getSquare()} and {@link Piece#getHomeStep()}.
+     */
+    static Point2D.Double placeAt(Player owner, int number, int progress) {
+        PlayerColor pc = owner.getColor();
+        if (progress == Piece.IN_CASTLE) return castleSpot(pc, number);
+        Point p;
+        if (progress >= owner.getHomeStart()) {
+            p = homeCell(pc, progress - owner.getHomeStart());
+        } else {
+            Square sq = owner.getBoard() == null
+                    ? new Square(Board.toTrackIndex(pc, progress), SquareType.NORMAL)
+                    : owner.getBoard().squareAt(pc, progress);
+            p = cellOf(sq);
+        }
+        return new Point2D.Double(p.x + 0.5, p.y + 0.5);
+    }
+
     private void drawPieces(Graphics2D g, int c) {
         Map<Point2D.Double, List<Color>> cells = new HashMap<>();
         List<Piece> movable = game.getPhase() == GamePhase.CHOOSING_PIECE ? game.legalMoves() : List.of();
         for (Player pl : game.getPlayers()) {
             for (Piece pc : pl.getPieces()) {
-                Point2D.Double at = place(pl, pc);
+                // Drawn where the walk has got to, which is the Model's square once the walk is over.
+                Point2D.Double at = placeAt(pl, pc.getNumber(), shownProgress(pc));
                 List<Color> here = cells.computeIfAbsent(at, k -> new ArrayList<>());
                 here.add(Colors.of(pl.getColor()));
                 int shift = (here.size() - 1) * c / 6;
