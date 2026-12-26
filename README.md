@@ -19,7 +19,15 @@ Build the jar from the source:
 build.bat         # Windows
 ```
 
+Run all JUnit tests (downloads the JUnit console launcher into `out/` the first time):
+
+```bash
+./run_tests.sh
+```
+
 Eclipse: import the folder as a Java project, mark `src` and `test` as source folders, add JUnit 5 and `lib/sqlite-jdbc-3.42.0.0.jar` to the build path and run `Main` with the project folder as working directory.
+
+New to the code? Start with [`docs/MAINTAINING.md`](docs/MAINTAINING.md): where things are, how a turn runs through the classes, and what to know before changing them.
 
 ## Iteration 1 (submitted 15/11/2026)
 
@@ -48,18 +56,36 @@ Four design patterns, one per team member (approved by the TA):
 
 Documents for this iteration are in `docs/iteration2/`: plan, acceptance test, coverage, design patterns, system report and scrum report. The SRS is now version 1.2 (`docs/SRS_Spider.docx`).
 
+## Iteration 3 (due 20/12/2026)
+
+The full system (US-10 to US-15): the push surprise, the administrator login and question management in an SQLite database (add, edit, delete, search, import and export, change log), Pause, Quit to menu that asks first, history sorting, player statistics, a 30-second question timer, keyboard play and a 3D look. Documents are in `docs/iteration3/`.
+
+## After Iteration 3 (project closure, 25/12 to 29/12/2026)
+
+Three features from SRS 1.8 (CR-32 to CR-34) and two QA tasks:
+
+- **Save and resume** (FR-5.15): leaving a game offers Save and leave; Resume game in the main menu continues it, with the same board, turn and game time.
+- **Question statistics** (FR-6.14): Question management shows how often each question was asked and answered correctly, and can list the most missed questions first.
+- **Animated moves and sound** (EI-UI-10): pieces walk square by square, with short sounds for the roll, a capture, answers and a win; Mute button and the M key.
+- **Locale fix**: on a computer set to Turkish, Medium games and questions failed to load; found by PMD and fixed, with tests that run the game in Turkish.
+- **Automatic check**: every pull request builds the jar, runs all tests and runs PMD on GitHub (`.github/workflows/ci.yml`).
+
+The acceptance test is `docs/closure/acceptance_test.md`. There are 355 JUnit tests.
+
 ## Structure
 
 ```
 src/
   Main.java
   Model/       game rules and CSV files, no Swing
-  View/        Swing screens: menu, how to play, setup, game, board, question dialog, end screen, history
-  Controller/  AppController, SetupController, GameController, HistoryController
+  View/        Swing screens: menu, how to play, setup, game, board, question dialog, end screen, history,
+               statistics, login, question management; Walk (moves on the screen) and Sound
+  Controller/  AppController and one controller per screen
 test/          JUnit 5 tests
-data/          questions.db (the question database, made from questions.csv on the first start), game_history.csv (course format)
+data/          questions.csv, game_history.csv (course format); the game adds questions.db, admin.csv, question_log.csv and saved_game.txt
 lib/           sqlite-jdbc-3.42.0.0.jar, the SQLite driver; the build packs it into the jar
-docs/          iteration documents
+config/        PMD rules for the automatic check
+docs/          SRS, iteration documents, the acceptance test after Iteration 3 and MAINTAINING.md
 ```
 
 The packages follow MVC as the course requires. The Model has no Swing code; it tells the screen and the history saver about every change through typed `GameEvent`s (Observer).

@@ -35,3 +35,5 @@ data/admin.csv
 data/questions.db
 # the question change log (FR-6.10) is written while the game runs
 data/question_log.csv
+# a saved game (FR-5.15) is written when the players save and leave
+data/saved_game.txt

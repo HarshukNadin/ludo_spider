@@ -1,0 +1,103 @@
+# Working on Spider Ludo: a guide for new developers
+
+This guide is for a developer who joins the project, for example the group that receives our code in
+the Swap exercise. It says where things are and how a turn runs through the code. The rules themselves
+are in the SRS (`docs/SRS_Spider.docx`, version 1.8); the requirement IDs below (FR-x.xx) point there.
+
+Questions about the code: write to our contact person, who is listed in the Swap sheet.
+
+## 1. Build, run, test
+
+| What | macOS / Linux | Windows |
+|---|---|---|
+| Build the jar | `./build.sh` | `build.bat` |
+| Run | `java -jar spider_ludo.jar` | the same, or double click |
+| All tests | `./run_tests.sh` | Eclipse: right click `test`, Run As, JUnit Test |
+
+Java 17 or newer. The jar looks for `data/` next to it; another folder can be given as the first argument.
+In Eclipse: import as a Java project, mark `src` and `test` as source folders, add JUnit 5 and
+`lib/sqlite-jdbc-3.42.0.0.jar` to the build path, and run `Main` with the project folder as working directory.
+
+Every pull request runs the same build and tests on GitHub, plus PMD (rules and the reasons for each in
+`config/pmd-rules.xml`). There are 355 tests; all of them pass on `main`.
+
+## 2. Where things are (MVC)
+
+```
+src/Main.java          finds data/ and starts AppController
+src/Model/             the rules and the files; no Swing at all
+src/View/              Swing screens; they draw what the Model says and report clicks
+src/Controller/        connects the two: one controller per screen, AppController switches screens
+test/                  JUnit 5, in the same packages as the code they test
+data/                  questions.csv (the starting questions), game_history.csv (course format)
+```
+
+Files the game makes in `data/` while it runs (git ignores them): `questions.db` (SQLite, made from
+`questions.csv` on the first start), `admin.csv` (administrator login, salted hash), `question_log.csv`
+(question changes, FR-6.10) and `saved_game.txt` (a saved game, FR-5.15).
+
+## 3. The classes that matter most
+
+| Class | What it does |
+|---|---|
+| `Model.Game` | One game: players, dice, legal moves, captures, Double Blocks, special squares, the finishing order. Every change ends in a `GameEvent` sent to the listeners. |
+| `Model.GameState` and its subclasses | State pattern: what each phase of a turn allows (waiting for a roll, choosing a piece, answering, choosing an opponent, no move, paused, game over). A call that the phase does not allow throws `IllegalStateException`. |
+| `Model.Board`, `OuterBoard`, `BoardFactory` | The squares of a level and each color's path through them. `BoardFactory` (Factory pattern) picks the board class; `Board` places the special squares at random. |
+| `Model.Square`, `SquareType`, `Route` | One square: where it is (route and index) and what it is (normal, start, arrow, protection, question, surprise). |
+| `Model.Piece` | A piece's position is one number, its progress along its own color's path (`IN_CASTLE` is -1). `getSquare()` turns it into a board square. |
+| `Model.DiceStrategy` and subclasses | Strategy pattern: the dice of each level. |
+| `Model.GameListener`, `GameEvent`, `HistoryRecorder` | Observer pattern: the screen and the history saver both listen to the game. |
+| `Model.QuestionBank`, `QuestionDatabase` | The questions in SQLite, the administrator's changes and the answer statistics. |
+| `Model.SavedGame` | Saves a running game to a file and loads it back. |
+| `Controller.GameController` | Buttons and keys of the game screen call `Game`; game events update the screen and open dialogs. |
+| `View.GameView`, `BoardPanel` | The game screen and the board drawing. `BoardPanel` maps every square to a cell of a 15 x 15 grid. |
+| `View.Walk` | Where each piece is drawn while it walks to its new square (the Model has already moved it). |
+
+## 4. How one turn runs
+
+1. The player clicks Roll dice (or presses R). `GameController` calls `game.roll()`.
+2. `Game` asks its current `GameState` whether a roll is allowed, rolls with the level's `DiceStrategy`,
+   finds the legal moves and fires `ROLLED` (or `NO_MOVE`).
+3. `GameController.onGameChanged` gets the event: it redraws the screen (`GameView.render`) and plays
+   the roll sound. With one legal piece it moves it by itself after 0.7 s (FR-3.14).
+4. The player picks a piece; `game.move(piece)` sets its new progress, captures what is there
+   (`captureAt`) and applies the square it landed on (`applySquare`): a question, a surprise or nothing.
+5. `endMove` decides who plays next and fires `TURN`, or `GAME_OVER`. `HistoryRecorder` saves a finished game.
+6. On the screen, `BoardPanel` sees that the piece's progress changed and walks it there one square at a
+   time; a question or the end screen opens only after the walk (`GameView.afterMoves`).
+
+## 5. Things to know before changing the code
+
+- **The Model never calls the View.** It only fires events. Keep Swing out of `Model/`; the tests run the
+  rules without any screen.
+- **A piece's position is its progress.** To move a piece, set a new progress; the square follows.
+  `Board.squareAt(color, progress)` gives the square of a progress.
+- **A new kind of square** touches: `SquareType` (the type), `Board.placeSpecialSquares` (where it goes and
+  how many per level, with the counts in `Difficulty`), `Game.applySquare` (what it does), `BoardPanel.square`
+  and `getToolTipText` (how it looks), and `SavedGame` (special squares are saved; `isRandom` lists the
+  types placed at random). The How to play text is in `RulesView.RULES`.
+- **Moves on the screen are drawn as walks.** `Walk` walks a piece through every progress between its old
+  and new one. A move that should look like a jump needs its own rule there (leaving the castle already
+  has one).
+- **Random things take a `Random`.** Pass a seeded `Random` in tests, and use `game.roll(new DiceResult(n, m))`
+  to choose the dice.
+- **Saved games have a version.** `SavedGame.VERSION` is written in the file; change it if the file format
+  changes, so an old file is reported instead of misread.
+- **Text compare ignores the computer's language.** Use `Locale.ROOT` for `toLowerCase` and
+  `toUpperCase`; `LocaleTest` runs the game in Turkish to catch this.
+
+## 6. Tests
+
+The test classes are named after what they check. Useful ones to start with:
+
+| Test | Covers |
+|---|---|
+| `MoveTest`, `RulesTest`, `TurnOrderTest` | moving, capturing, Double Blocks and whose turn it is |
+| `GameStateTest` | what each phase allows |
+| `QuestionSquareTest`, `PushOpponentTest` | question and surprise squares |
+| `BoardTest`, `OuterBoardTest`, `BoardPanelTest` | the squares of each level and where they are drawn |
+| `SavedGameTest` | saving and loading a game |
+| `GameControllerTest`, `KeyboardTest` | the game screen's buttons and keys |
+
+Run them all before and after a change (`./run_tests.sh`). A change that breaks one of them changes a rule
+of the SRS, so check the requirement before changing the test.
