@@ -37,7 +37,7 @@ public class RulesView extends JPanel {
         {"Surprise squares", "Something random happens: a jump to the Final Home, a push for an opponent, back to the castle, "
                 + "3 steps back, a lost turn, or an extra turn with the UltraBoost die."},
         {"Keyboard", "R or Space rolls the dice, 1 to 4 moves that piece, and Enter or N passes when no piece can move. "
-                + "A to D answer a question, 1 to 3 choose an opponent to push, P pauses and Esc quits to the menu "
+                + "A to D answer a question, 1 to 3 choose an opponent to push, P pauses, M turns the sound on or off and Esc quits to the menu "
                 + "(it asks first). In the menu, the arrows and Enter choose an option; on other screens Esc goes back."},
     };
 

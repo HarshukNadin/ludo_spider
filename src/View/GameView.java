@@ -74,6 +74,8 @@ public class GameView extends JPanel {
     private final JTextArea log = new JTextArea();
     private final JButton quit = Theme.secondary("Quit to menu");
     private final JButton pause = Theme.secondary("Pause");
+    /** Turns the game sounds off and on; the choice is kept until the application closes (EI-UI-10). */
+    private final JButton mute = Theme.secondary(Sound.isMuted() ? "Sound on" : "Mute");
 
     /** Builds the screen; it shows a game once {@link #render} is called. */
     public GameView() {
@@ -87,15 +89,21 @@ public class GameView extends JPanel {
         side.setPreferredSize(new Dimension(340, 0));
 
         JPanel top = transparent(new BorderLayout());
-        JPanel topButtons = transparent(new GridLayout(1, 2, 6, 0));
-        for (JButton b : List.of(quit, pause)) {
+        JPanel topButtons = transparent(new GridLayout(1, 3, 6, 0));
+        mute.setToolTipText("Turn the sounds off or on (M)");
+        mute.getAccessibleContext().setAccessibleName("Sound on or off");
+        mute.addActionListener(e -> toggleSound());
+        board.onCapture(() -> Sound.play(Sound.Effect.CAPTURE));
+        for (JButton b : List.of(quit, pause, mute)) {
             b.setFont(Theme.SMALL);
             b.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
             topButtons.add(b);
         }
-        top.add(topButtons, BorderLayout.WEST);
-        top.add(difficulty, BorderLayout.EAST);
-        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
+        // Three buttons fill the row; the board's level goes on the line under them (EI-UI-10 added Mute).
+        top.add(topButtons, BorderLayout.CENTER);
+        difficulty.setBorder(BorderFactory.createEmptyBorder(4, 2, 0, 0));
+        top.add(difficulty, BorderLayout.SOUTH);
+        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
         side.add(top);
         side.add(Box.createVerticalStrut(10));
         side.add(buildTurnCard());
@@ -121,6 +129,7 @@ public class GameView extends JPanel {
         key("ENTER", next);
         key("N", next);
         key("P", pause);
+        key("M", mute);
         key("ESCAPE", quit);
         for (int i = 0; i < Player.PIECES; i++) {
             key(String.valueOf(i + 1), pieceButtons[i]);
@@ -520,6 +529,33 @@ public class GameView extends JPanel {
 
     /** @return true when the pause button can be used */
     public boolean isPauseEnabled() { return pause.isEnabled(); }
+
+    /** Mute, or Sound on when the sound is off (EI-UI-10). */
+    void toggleSound() {
+        Sound.setMuted(!Sound.isMuted());
+        mute.setText(Sound.isMuted() ? "Sound on" : "Mute");
+    }
+
+    /** @return the text on the sound button: Mute, or Sound on while the sound is off */
+    public String getMuteText() { return mute.getText(); }
+
+    /**
+     * Plays a game sound, unless the sound is off (EI-UI-10).
+     *
+     * @param effect which sound
+     */
+    public void playSound(Sound.Effect effect) { Sound.play(effect); }
+
+    /**
+     * Runs something once the pieces on the board stopped walking, so a question or the end screen
+     * opens after the piece arrived (EI-UI-10). If nothing walks, it runs right after the current event.
+     *
+     * @param r what to run
+     */
+    public void afterMoves(Runnable r) { board.whenStill(r); }
+
+    /** @return true when no piece is walking on the board */
+    public boolean areMovesDone() { return board.isStill(); }
 
     /** What the players chose when leaving a running game (FR-5.12, FR-5.15). */
     public enum LeaveChoice { SAVE, LEAVE, STAY }
