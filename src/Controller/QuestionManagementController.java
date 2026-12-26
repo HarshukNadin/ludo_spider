@@ -2,8 +2,10 @@ package Controller;
 
 import java.io.IOException;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.IntFunction;
 import javax.swing.Timer;
 
 import Model.AdminAuth;
@@ -11,6 +13,7 @@ import Model.Difficulty;
 import Model.Question;
 import Model.QuestionBank;
 import Model.QuestionRules;
+import Model.QuestionStats;
 import View.QuestionManagementView;
 
 /**
@@ -46,6 +49,7 @@ public class QuestionManagementController {
         sessionCheck = new Timer(15_000, e -> { if (!auth.isLoggedIn()) expire(); });
         view.onFilter(e -> { if (active()) refresh(); });
         view.onSearch(() -> { if (active()) refresh(); });
+        view.onOrder(e -> { if (active()) refresh(); });
         view.onAdd(e -> add());
         view.onEdit(e -> edit());
         view.onDelete(e -> delete());
@@ -62,6 +66,7 @@ public class QuestionManagementController {
         view.setAdmin(auth.getAdminName());
         view.setFilter(null);
         view.setSearch("");
+        view.setMostMissedFirst(false);
         view.closeEditor();
         refresh();
         view.showStatus(bank.getAll().size() + " questions");
@@ -84,7 +89,24 @@ public class QuestionManagementController {
         List<Question> shown = bank.getAll().stream()
                 .filter(q -> level == null || q.getDifficulty() == level)
                 .filter(q -> matches(q, words)).toList();
-        view.showQuestions(shown, bank.getAll().size());
+        if (view.isMostMissedFirst()) shown = mostMissedFirst(shown, bank::statsOf);
+        view.showQuestions(shown, bank.getAll().size(), bank::statsOf);
+    }
+
+    /**
+     * Most missed first (FR-6.14, CR-34): the questions answered correctly least often come first; with the
+     * same share, the one asked more often (more certain) comes first. Questions never asked come last, by ID.
+     *
+     * @param questions the questions to order
+     * @param stats     how each question did in games
+     * @return a new list in that order
+     */
+    static List<Question> mostMissedFirst(List<Question> questions, IntFunction<QuestionStats> stats) {
+        Comparator<Question> neverAskedLast = Comparator.comparing(q -> stats.apply(q.getId()).asked() == 0);
+        return questions.stream().sorted(neverAskedLast
+                .thenComparingInt(q -> stats.apply(q.getId()).percentCorrect())
+                .thenComparing(Comparator.comparingInt((Question q) -> stats.apply(q.getId()).asked()).reversed())
+                .thenComparingInt(Question::getId)).toList();
     }
 
     /**

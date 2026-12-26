@@ -9,6 +9,7 @@ import java.awt.Insets;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntFunction;
 import java.util.function.Predicate;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -25,18 +26,20 @@ import javax.swing.table.DefaultTableModel;
 
 import Model.Difficulty;
 import Model.Question;
+import Model.QuestionStats;
 
 /**
  * Question Management for the logged-in administrator (FR-6.04, FR-6.05): every question with all
- * its fields, a filter by level, and a form to add or edit a question.
+ * its fields and how it did in games (FR-6.14), a filter by level, and a form to add or edit a question.
  */
 public class QuestionManagementView extends JPanel {
     private static final long serialVersionUID = 1L;
     private static final String[] LEVELS = {"All levels", "Easy", "Medium", "Hard"};
     private static final String[] LETTERS = {"A", "B", "C", "D"};
+    private static final String[] ORDERS = {"By ID", "Most missed first"};
 
     private final DefaultTableModel table = new DefaultTableModel(
-            new String[] {"ID", "Level", "Topic", "Question", "A", "B", "C", "D", "Correct"}, 0) {
+            new String[] {"ID", "Level", "Topic", "Question", "A", "B", "C", "D", "Correct", "Asked", "Right"}, 0) {
         private static final long serialVersionUID = 1L;
 
         @Override
@@ -46,6 +49,8 @@ public class QuestionManagementView extends JPanel {
     private final JLabel admin = Theme.label(" ", Theme.BODY, Theme.MUTED);
     private final JLabel status = Theme.label(" ", Theme.BODY, Theme.MUTED);
     private final JComboBox<String> filter = new JComboBox<>(LEVELS);
+    /** By ID, or the questions answered wrongly most often first (FR-6.14). */
+    private final JComboBox<String> order = new JComboBox<>(ORDERS);
     private final JTextField search = new JTextField(16);
     private final JButton add = Theme.primary("Add question");
     private final JButton edit = Theme.secondary("Edit");
@@ -117,6 +122,13 @@ public class QuestionManagementView extends JPanel {
         search.setToolTipText("Words in the question, the answers or the topic");
         left.add(searchLabel);
         left.add(search);
+        JLabel orderLabel = Theme.label("Order", Theme.BODY_BOLD, Theme.MUTED);
+        orderLabel.setLabelFor(order);
+        order.setFont(Theme.BODY);
+        order.getAccessibleContext().setAccessibleName("Order of the questions");
+        order.setToolTipText("Most missed first: the questions answered correctly least often in games");
+        left.add(orderLabel);
+        left.add(order);
         left.add(status);
         JPanel buttons = row();
         buttons.add(add);
@@ -172,7 +184,7 @@ public class QuestionManagementView extends JPanel {
             }
         };
         grid.setDefaultRenderer(Object.class, padded);
-        int[] widths = {40, 70, 110, 380, 140, 140, 140, 140, 60};
+        int[] widths = {40, 70, 110, 320, 110, 110, 110, 110, 80, 70, 80};
         for (int i = 0; i < widths.length; i++) grid.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         grid.getSelectionModel().addListSelectionListener(e -> updateButtons());
         JScrollPane scroll = new JScrollPane(grid);
@@ -265,22 +277,53 @@ public class QuestionManagementView extends JPanel {
     }
 
     /**
-     * Shows the questions in the list.
+     * Shows the questions in the list, in the order given.
      *
      * @param questions the questions of the chosen level
      * @param total     how many questions the whole bank has
+     * @param stats     how each question did in games (FR-6.14)
      */
-    public void showQuestions(List<Question> questions, int total) {
+    public void showQuestions(List<Question> questions, int total, IntFunction<QuestionStats> stats) {
         table.setRowCount(0);
         for (Question q : questions) {
             List<String> a = q.getAnswers();
+            QuestionStats s = stats.apply(q.getId());
             table.addRow(new Object[] {q.getId(), q.getDifficulty().csvName(), q.getTopic(), q.getText(),
-                    a.get(0), a.get(1), a.get(2), a.get(3), LETTERS[q.getCorrectAnswer() - 1]});
+                    a.get(0), a.get(1), a.get(2), a.get(3), LETTERS[q.getCorrectAnswer() - 1], s.asked(), rightText(s)});
         }
         status.setForeground(Theme.MUTED);
         status.setText(getFilter() == null && getSearch().isEmpty() ? total + " questions" : questions.size() + " of " + total + " questions");
         updateButtons();
     }
+
+    /**
+     * @param s how a question did
+     * @return for example "7 (70%)", or "-" for a question never asked
+     */
+    static String rightText(QuestionStats s) {
+        return s.asked() == 0 ? "-" : s.correct() + " (" + s.percentCorrect() + "%)";
+    }
+
+    /** @return true when Order is Most missed first */
+    public boolean isMostMissedFirst() { return order.getSelectedIndex() == 1; }
+
+    /** @param mostMissed true for Most missed first, false for By ID; used by the tests */
+    public void setMostMissedFirst(boolean mostMissed) { order.setSelectedIndex(mostMissed ? 1 : 0); }
+
+    /** @param l runs when the Order changes */
+    public void onOrder(ActionListener l) { order.addActionListener(l); }
+
+    /**
+     * @param row a row of the list
+     * @return the text in its Right column; used by the tests
+     */
+    public String getRightText(int row) { return (String) table.getValueAt(row, 10); }
+
+    /**
+     * @param row a row of the list
+     * @return the question id in that row; used by the tests
+     */
+    public int getIdAt(int row) { return (Integer) table.getValueAt(row, 0); }
 
     /** @return the level chosen in the filter, or null for all levels */
     public Difficulty getFilter() {
