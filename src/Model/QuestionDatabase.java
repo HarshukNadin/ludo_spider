@@ -9,7 +9,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The question bank in an embedded SQLite database file, data/questions.db (CR-22, EI-SW-3).
@@ -26,6 +28,13 @@ public class QuestionDatabase {
             + "text TEXT NOT NULL UNIQUE, "
             + "answer1 TEXT NOT NULL, answer2 TEXT NOT NULL, answer3 TEXT NOT NULL, answer4 TEXT NOT NULL, "
             + "correct INTEGER NOT NULL CHECK (correct BETWEEN 1 AND 4))";
+    /** How each question did in games (FR-6.14, CR-34); one row per question that was asked at least once. */
+    private static final String CREATE_STATS = "CREATE TABLE IF NOT EXISTS question_stats ("
+            + "id INTEGER PRIMARY KEY, "
+            + "asked INTEGER NOT NULL CHECK (asked >= 0), "
+            + "correct INTEGER NOT NULL CHECK (correct BETWEEN 0 AND asked))";
+    private static final String RECORD = "INSERT INTO question_stats (id, asked, correct) VALUES (?, 1, ?) "
+            + "ON CONFLICT(id) DO UPDATE SET asked = asked + 1, correct = correct + excluded.correct";
     private static final String INSERT = "INSERT INTO questions "
             + "(id, difficulty, topic, text, answer1, answer2, answer3, answer4, correct) VALUES (?,?,?,?,?,?,?,?,?)";
     private static final String UPDATE = "UPDATE questions SET difficulty=?, topic=?, text=?, "
@@ -34,7 +43,8 @@ public class QuestionDatabase {
     private final Path file;
 
     /**
-     * Opens the database file and creates the questions table when it is not there yet.
+     * Opens the database file and creates the questions and statistics tables when they are not there yet.
+     * A database made by an older version simply gets the new statistics table.
      *
      * @param file the database file, data/questions.db
      * @throws IOException if the database cannot be opened
@@ -43,6 +53,7 @@ public class QuestionDatabase {
         this.file = file;
         try (Connection c = connect(); Statement s = c.createStatement()) {
             s.executeUpdate(CREATE);
+            s.executeUpdate(CREATE_STATS);
         } catch (SQLException e) {
             throw new IOException("Could not open the question database: " + e.getMessage(), e);
         }
@@ -160,6 +171,43 @@ public class QuestionDatabase {
             try (PreparedStatement p = c.prepareStatement("DELETE FROM questions WHERE id=?")) {
                 p.setInt(1, id);
                 if (p.executeUpdate() != 1) throw new SQLException("No question with id " + id);
+            }
+            // Its statistics go with it, in the same transaction.
+            try (PreparedStatement p = c.prepareStatement("DELETE FROM question_stats WHERE id=?")) {
+                p.setInt(1, id);
+                p.executeUpdate();
+            }
+        });
+    }
+
+    /**
+     * @return the statistics of every question that was asked at least once, by question id (FR-6.14)
+     * @throws IOException if the database cannot be read
+     */
+    public Map<Integer, QuestionStats> loadStats() throws IOException {
+        Map<Integer, QuestionStats> out = new HashMap<>();
+        try (Connection c = connect(); Statement s = c.createStatement();
+             ResultSet r = s.executeQuery("SELECT id, asked, correct FROM question_stats")) {
+            while (r.next()) out.put(r.getInt("id"), new QuestionStats(r.getInt("asked"), r.getInt("correct")));
+        } catch (SQLException | IllegalArgumentException e) {
+            throw new IOException("Could not read the question statistics: " + e.getMessage(), e);
+        }
+        return out;
+    }
+
+    /**
+     * Counts one answer to a question (FR-6.14).
+     *
+     * @param id    the question
+     * @param right true if it was answered correctly
+     * @throws IOException if it cannot be saved
+     */
+    public void recordAnswer(int id, boolean right) throws IOException {
+        inTransaction(c -> {
+            try (PreparedStatement p = c.prepareStatement(RECORD)) {
+                p.setInt(1, id);
+                p.setInt(2, right ? 1 : 0);
+                p.executeUpdate();
             }
         });
     }
