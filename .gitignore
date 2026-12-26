@@ -37,3 +37,6 @@ data/questions.db
 data/question_log.csv
 # a saved game (FR-5.15) is written when the players save and leave
 data/saved_game.txt
+
+# macOS Finder files
+.DS_Store
