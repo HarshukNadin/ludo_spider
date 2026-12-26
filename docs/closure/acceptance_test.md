@@ -1,0 +1,71 @@
+# Acceptance test after Iteration 3: CR-32 to CR-34 (T-0.9)
+
+Product owner: Bothyna Hakroush. SRS version 1.8 (PR #96) added three change requests after the
+Iteration 3 submission. This list checks them against the SRS, together with the two QA tasks of the
+same days (T-19.1 and T-19.2).
+
+How we ran it: like the Iteration 3 acceptance test. Each check is kept as a JUnit test, so the automatic
+check (GitHub Actions, T-19.2) runs it again on every pull request. Screens were checked at 1280 x 720, the
+smallest window the game supports; the figures are in `docs/closure/figures/`. Where a check needs a fixed
+roll or position, it is set in the Model, so the result does not depend on luck.
+
+Checks that only a person can do are marked **By hand**, with who does them. Until they are done they
+are **Open**, not Pass.
+
+## CR-32: save a game and resume it later (FR-5.15, T-20.1, PR #97)
+
+| ID | Check | SRS | How | Result |
+|---|---|---|---|---|
+| CR32-1 | Quit to menu, Esc and closing the window offer Save and leave, Leave without saving and Cancel | FR-5.12, FR-5.15 | `SaveAndLeaveTest`; Esc is Quit to menu (`KeyboardTest`); closing the window calls the same `confirmLeave` (code review, `AppController`) | Pass |
+| CR32-2 | Cancel keeps the players in the game; Leave without saving saves nothing | FR-5.12 | `SaveAndLeaveTest` | Pass |
+| CR32-3 | The save keeps the level, players, every piece, the special squares, the questions already asked, whose turn it is and the game time | FR-5.15 | `SavedGameTest` SG01 to SG03, SG06 | Pass |
+| CR32-4 | A game saved in the middle of a turn, or while paused, comes back at the start of that turn and running | FR-5.15 | `SavedGameTest` SG04, SG05 | Pass |
+| CR32-5 | Names in Hebrew or Arabic and names with commas come back the same | FR-5.15 | `SavedGameTest` SG07 | Pass |
+| CR32-6 | Resume game is in the main menu only while a game is saved, with its level, players and save time | FR-5.15 | Figure 1; `SavedGameTest` SG08 | Pass |
+| CR32-7 | Saving over an older save asks first; a failed save is reported and the players stay in the game | FR-5.15 | `SaveAndLeaveTest` | Pass |
+| CR32-8 | A damaged save file is reported with the reason, removed, and not used | FR-5.15 | `SavedGameTest` SG09 | Pass |
+| CR32-9 | A saved, unfinished game never goes into the history | FR-5.12, FR-5.15 | `SaveAndLeaveTest` | Pass |
+| CR32-10 | Save a game, close the application, open it again and resume: the board is the same | FR-5.15 | **By hand** on the final jar (Mahmoud, 30/12) | Open |
+
+## CR-34: question statistics for the administrator (FR-6.14, T-20.2, PR #98)
+
+| ID | Check | SRS | How | Result |
+|---|---|---|---|---|
+| CR34-1 | Every answer in a game counts once for its question; running out of time counts as wrong | FR-6.14, FR-4.10 | `QuestionStatsTest` QS02, QS08, QS09 | Pass |
+| CR34-2 | The counts stay after a restart; a database from the Iteration 3 version gets the new table by itself | FR-6.14, FR-6.08 | `QuestionStatsTest` QS03, QS05 | Pass |
+| CR34-3 | Deleting a question deletes its counts in the same transaction | FR-6.14 | `QuestionStatsTest` QS04 | Pass |
+| CR34-4 | A count that cannot be saved does not stop the game | FR-6.14 | `QuestionStatsTest` QS06 | Pass |
+| CR34-5 | Question management shows Asked and Right for every question; "-" when it was never asked | FR-6.14 | Figure 2; `QuestionStatsViewTest` | Pass |
+| CR34-6 | Most missed first puts the questions answered correctly least often on top, never-asked last, and works with Show and Search | FR-6.14 | Figure 2; `QuestionStatsViewTest` | Pass |
+
+## CR-33: animated moves and sound (EI-UI-10, T-20.3, PR #99)
+
+| ID | Check | SRS | How | Result |
+|---|---|---|---|---|
+| CR33-1 | A moved piece walks square by square; no move takes more than 2 s; a push back walks backwards | EI-UI-10 | Figure 3; `WalkTest`, `AnimatedMoveTest` | Pass |
+| CR33-2 | A captured piece goes back to its castle only when the other piece arrives | EI-UI-10 | `WalkTest` | Pass |
+| CR33-3 | The rules do not wait for the drawing: the Model has the new square at once | EI-UI-10 | `AnimatedMoveTest` | Pass |
+| CR33-4 | A question opens only after the piece has walked onto the Question square | EI-UI-10 | `QuestionAfterWalkTest` | Pass |
+| CR33-5 | Pause stops a walk where it is; Resume lets it go on | EI-UI-10, FR-5.11 | `AnimatedMoveTest` | Pass |
+| CR33-6 | Mute and the M key turn the sound off and on; How to play lists M | EI-UI-10, FR-5.14 | Figure 3; `AnimatedMoveTest` | Pass |
+| CR33-7 | Every sound is short, starts and ends quietly, and never holds up the game | EI-UI-10 | `SoundTest` | Pass |
+| CR33-8 | The sounds can be heard for the roll, a capture, a right and a wrong answer and a win, and Mute silences them | EI-UI-10 | **By hand** on the final jar with speakers (Nadin, 30/12) | Open |
+
+## QA beyond the requirements (T-19.1, T-19.2)
+
+| ID | Check | How | Result |
+|---|---|---|---|
+| QA-1 | On a computer set to Turkish, Medium games and questions load, and "ALI" and "Ali" count as the same name | `LocaleTest` (fails on the code before PR #94) | Pass |
+| QA-2 | Every pull request and every change on `main` builds the jar, runs all JUnit tests and runs PMD | `.github/workflows/ci.yml`; green on #94 to #99 | Pass |
+
+## Regression
+
+The checks of Iterations 1 to 3 were run again through their JUnit tests: all 355 tests pass on `main`
+(8ddb0e2), on the automatic check and on a Mac. The jar built from `main` with `build.sh` starts from
+another folder and creates `data/questions.db` from `data/questions.csv` on the first start.
+
+## Figures
+
+- Figure 1: the main menu with Resume game (`figures/fig1_resume_game.png`).
+- Figure 2: Question management, Most missed first, with the Asked and Right columns (`figures/fig2_question_stats.png`). The counts in this figure come from answers recorded by a test program, not from real players.
+- Figure 3: the game screen during a walk, with the Mute button, here showing Sound on (`figures/fig3_walk_and_mute.png`).
