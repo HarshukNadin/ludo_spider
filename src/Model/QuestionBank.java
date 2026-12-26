@@ -6,11 +6,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * The question bank. In the game it is kept in the question database, data/questions.db (CR-22).
@@ -22,7 +26,10 @@ public class QuestionBank {
     private final Path file;
     private final QuestionDatabase database;
     private final List<Question> questions = new ArrayList<>();
+    private static final Logger LOG = Logger.getLogger(QuestionBank.class.getName());
     private final Set<Integer> usedThisGame = new HashSet<>();
+    /** How each question did in games (FR-6.14); questions never asked are not in it. */
+    private final Map<Integer, QuestionStats> stats = new HashMap<>();
     private QuestionLog log;
 
     /** @param file a questions CSV file; changes stay in memory until {@link #save} */
@@ -67,8 +74,11 @@ public class QuestionBank {
     public void load() throws IOException {
         if (database != null) {
             List<Question> all = database.loadAll();
+            Map<Integer, QuestionStats> saved = database.loadStats();
             questions.clear();
             questions.addAll(all);
+            stats.clear();
+            stats.putAll(saved);
             return;
         }
         questions.clear();
@@ -115,6 +125,29 @@ public class QuestionBank {
         Question q = pool.get(random.nextInt(pool.size()));
         usedThisGame.add(q.getId());
         return Optional.of(q);
+    }
+
+    /**
+     * @param id a question id
+     * @return how that question did in games so far; {@link QuestionStats#NONE} if it was never asked (FR-6.14)
+     */
+    public QuestionStats statsOf(int id) { return stats.getOrDefault(id, QuestionStats.NONE); }
+
+    /**
+     * Counts one answer to a question (FR-6.14, CR-34). The count is saved in the database. If that fails,
+     * the game goes on: the count is kept until the application closes and the problem is written to the log.
+     *
+     * @param id    the question that was answered
+     * @param right true if the answer was right; false also when the time ran out (FR-4.10)
+     */
+    public void recordAnswer(int id, boolean right) {
+        stats.put(id, statsOf(id).plus(right));
+        if (database == null) return;
+        try {
+            database.recordAnswer(id, right);
+        } catch (IOException e) {
+            LOG.log(Level.WARNING, "The answer to question " + id + " could not be counted in the database", e);
+        }
     }
 
     /** Forgets which questions were asked, for a new game (FR-4.07). */
@@ -188,6 +221,7 @@ public class QuestionBank {
         mustKeepMinimum(old.get().getDifficulty());
         if (database != null) database.delete(id);
         questions.removeIf(q -> q.getId() == id);
+        stats.remove(id);
         logChange(admin, QuestionLog.Action.DELETE, old.get(), null);
         return true;
     }
