@@ -22,6 +22,8 @@ public class MainMenuView extends JPanel {
     private static final long serialVersionUID = 1L;
 
     private final JButton newGame = option("New game", "2 to 4 players on one computer", KeyEvent.VK_N, true);
+    /** Shown only while a game is saved (FR-5.15). */
+    private final JButton resume = option("Resume game", "", KeyEvent.VK_R, false);
     private final JButton history = option("Game history", "Winners, difficulty and time of past games", KeyEvent.VK_H, false);
     private final JButton stats = option("Player statistics", "Wins, top-3 places and fastest wins of each player", KeyEvent.VK_S, false);
     private final JButton rules = option("How to play", "The rules and the keyboard keys", KeyEvent.VK_P, false);
@@ -43,7 +45,8 @@ public class MainMenuView extends JPanel {
                 + "The questions are about development methods, requirements, reviews, architecture, testing and maintenance.</body></html>", Theme.BODY, Theme.MUTED));
         left.add(Box.createVerticalStrut(32));
         bindArrows();
-        for (JButton b : options()) {
+        resume.setVisible(false);
+        for (JButton b : allOptions()) {
             b.setAlignmentX(LEFT_ALIGNMENT);
             b.setMaximumSize(new Dimension(400, 64));
             left.add(b);
@@ -65,8 +68,12 @@ public class MainMenuView extends JPanel {
         add(art, BorderLayout.CENTER);
     }
 
-    /** The options in the order they are shown; the arrow keys walk through them (CR-29). */
-    private JButton[] options() { return new JButton[] {newGame, history, stats, rules, questions, exit}; }
+    private JButton[] allOptions() { return new JButton[] {newGame, resume, history, stats, rules, questions, exit}; }
+
+    /** The options that are shown, in order; the arrow keys walk through them (CR-29). */
+    private JButton[] options() {
+        return java.util.Arrays.stream(allOptions()).filter(JButton::isVisible).toArray(JButton[]::new);
+    }
 
     private void bindArrows() {
         getInputMap(WHEN_IN_FOCUSED_WINDOW).put(javax.swing.KeyStroke.getKeyStroke("ENTER"), "enter");
@@ -106,10 +113,14 @@ public class MainMenuView extends JPanel {
         return Math.floorMod(at + step, count);
     }
 
-    private static JButton option(String title, String hint, int key, boolean main) {
+    private static String html(String title, String hint, boolean main) {
         String hintColor = main ? "#4A5578" : "#A3AECB";
-        String html = "<html><div style='font-size:14pt'><b>" + title + "</b></div>"
+        return "<html><div style='font-size:14pt'><b>" + title + "</b></div>"
                 + "<div style='font-size:10pt; color:" + hintColor + "'>" + hint + "</div></html>";
+    }
+
+    private static JButton option(String title, String hint, int key, boolean main) {
+        String html = html(title, hint, main);
         JButton b = main ? Theme.primary(html) : Theme.secondary(html);
         b.setFont(Theme.BODY);
         b.setHorizontalAlignment(SwingConstants.LEFT);
@@ -120,6 +131,24 @@ public class MainMenuView extends JPanel {
 
     /** @param l runs when New game is chosen */
     public void onNewGame(ActionListener l) { newGame.addActionListener(l); }
+
+    /** @param l runs when Resume game is chosen */
+    public void onResume(ActionListener l) { resume.addActionListener(l); }
+
+    /**
+     * Shows or hides Resume game (FR-5.15).
+     *
+     * @param saved the saved game, for example "Medium, 3 players, saved 26/12/2026 18:40", or null if none is saved
+     */
+    public void setSavedGame(String saved) {
+        resume.setVisible(saved != null);
+        if (saved != null) resume.setText(html("Resume game", saved, false));
+        revalidate();
+        repaint();
+    }
+
+    /** @return true while Resume game is shown */
+    public boolean isResumeShown() { return resume.isVisible(); }
 
     /** @param l runs when Game history is chosen */
     public void onHistory(ActionListener l) { history.addActionListener(l); }

@@ -33,7 +33,8 @@ public class Game {
     private final Random random;
     private final List<GameListener> listeners = new ArrayList<>();
     private final List<Player> finishOrder = new ArrayList<>();
-    private final LocalDateTime startedAt = LocalDateTime.now();
+    /** Not final: a resumed game moves it back by the time already played (FR-5.15). */
+    private LocalDateTime startedAt = LocalDateTime.now();
     private LocalDateTime endedAt;
     /** When the current pause started, or null while the game runs. */
     private LocalDateTime pausedAt;
@@ -142,6 +143,40 @@ public class Game {
     }
     /** @return true while the game is paused */
     public boolean isPaused() { return state instanceof PausedState; }
+
+    // ---------- Save and resume (FR-5.15, CR-32); only SavedGame uses these ----------
+    /** @return the question bank of this game, or null */
+    QuestionBank getQuestionBank() { return questionBank; }
+    /** @return the place of the current player in {@link #getPlayers()} */
+    int getCurrentIndex() { return current; }
+    /** @return how many 6s the current player rolled in a row this turn */
+    int getSixesInRow() { return sixesInRow; }
+    /** @return true if the next roll uses the UltraBoost die (CR-07) */
+    boolean isUltraBoostNext() { return ultraBoostNext; }
+    /** @return what the game waits for, looking through a pause */
+    GamePhase getPhaseIgnoringPause() {
+        return state instanceof PausedState p ? p.getPrevious().getPhase() : state.getPhase();
+    }
+
+    /**
+     * Puts a saved game back: whose turn it is, the finishing order and the time played.
+     * The turn starts from the roll; the game must still be at its start.
+     *
+     * @param currentIndex   the player whose turn it is
+     * @param sixes          6s already rolled in this turn
+     * @param ultraBoost     true if the next roll uses the UltraBoost die
+     * @param finished       players who finished, first place first
+     * @param played         game time before the save
+     */
+    void restore(int currentIndex, int sixes, boolean ultraBoost, List<Player> finished, Duration played) {
+        current = currentIndex;
+        sixesInRow = sixes;
+        ultraBoostNext = ultraBoost;
+        finishOrder.clear();
+        finishOrder.addAll(finished);
+        startedAt = LocalDateTime.now().minus(played);
+        state = new WaitingForRollState();
+    }
 
     // ---------- Pause ----------
     /**

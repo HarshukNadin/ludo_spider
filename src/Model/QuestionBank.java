@@ -120,6 +120,19 @@ public class QuestionBank {
     /** Forgets which questions were asked, for a new game (FR-4.07). */
     public void resetUsed() { usedThisGame.clear(); }
 
+    /** @return the IDs asked in this game so far, so a saved game can keep them (FR-5.15) */
+    Set<Integer> getUsed() { return Set.copyOf(usedThisGame); }
+
+    /**
+     * Marks questions as already asked, when a saved game is resumed (FR-5.15, FR-4.07).
+     *
+     * @param ids question IDs; IDs no longer in the bank are ignored
+     */
+    void restoreUsed(java.util.Collection<Integer> ids) {
+        usedThisGame.clear();
+        for (Question q : questions) if (ids.contains(q.getId())) usedThisGame.add(q.getId());
+    }
+
     // Admin operations (SRS Feature 6). Access control is handled by the controller.
     // Each change is checked first (FR-6.06, FR-6.07). With a database, it is then saved, and the
     // bank in memory changes only if the save worked, so a failed save leaves both unchanged

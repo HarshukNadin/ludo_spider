@@ -521,15 +521,44 @@ public class GameView extends JPanel {
     /** @return true when the pause button can be used */
     public boolean isPauseEnabled() { return pause.isEnabled(); }
 
+    /** What the players chose when leaving a running game (FR-5.12, FR-5.15). */
+    public enum LeaveChoice { SAVE, LEAVE, STAY }
+
     /**
-     * Asks before leaving a game that is still running (FR-5.12).
+     * Asks before leaving a game that is still running (FR-5.12), and offers to save it for later (FR-5.15).
+     * Esc or closing the dialog means Cancel.
      *
-     * @return true if the players want to leave; the game is then not saved
+     * @return save and leave, leave without saving, or stay in the game
      */
-    public boolean confirmLeave() {
+    public LeaveChoice askLeave() {
+        String[] options = {"Save and leave", "Leave without saving", "Cancel"};
+        int answer = JOptionPane.showOptionDialog(this,
+                "<html>Leave this game? It has not ended, so it will not go into the history.<br>"
+                        + "Save it to finish it later with Resume game in the main menu.</html>",
+                "Leave the game", JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+        return answer == 0 ? LeaveChoice.SAVE : answer == 1 ? LeaveChoice.LEAVE : LeaveChoice.STAY;
+    }
+
+    /**
+     * Asks before a new save replaces the game that is already saved (FR-5.15).
+     *
+     * @param saved the saved game, as the main menu describes it
+     * @return true to replace it
+     */
+    public boolean confirmReplaceSave(String saved) {
         return JOptionPane.showConfirmDialog(this,
-                "Leave this game? It has not ended, so it will not be saved in the history.",
-                "Leave the game", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+                "Another game is already saved (" + saved + "). Replace it with this one?",
+                "Save the game", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+    }
+
+    /**
+     * Says that the game could not be saved; the players stay in the game.
+     *
+     * @param reason why the file could not be written
+     */
+    public void showSaveError(String reason) {
+        JOptionPane.showMessageDialog(this, "The game could not be saved: " + reason + "\nYou are still in the game.",
+                "Save the game", JOptionPane.ERROR_MESSAGE);
     }
 
     /** A rounded panel in one color, a little lighter at the top, with a soft shadow under it. */

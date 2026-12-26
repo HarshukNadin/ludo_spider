@@ -18,6 +18,7 @@ import Model.Piece;
 import Model.PieceState;
 import Model.Player;
 import Model.PlayerColor;
+import Model.SavedGame;
 import View.GameView;
 
 /** A single movable piece moves by itself (FR-3.14, CR-31). */
@@ -31,7 +32,7 @@ class GameControllerTest {
     void setUp() {
         red = new Player("Dana", PlayerColor.RED);
         game = new Game(Difficulty.EASY, List.of(red, new Player("Omar", PlayerColor.BLUE)), null, new Random(1));
-        controller = new GameController(null, new GameView(), new GameHistory(dir.resolve("history.csv")));
+        controller = new GameController(null, new GameView(), new GameHistory(dir.resolve("history.csv")), new SavedGame(dir.resolve("saved_game.txt")));
         controller.open(game);
     }
 
