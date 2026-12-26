@@ -12,6 +12,8 @@ java -jar spider_ludo.jar
 
 Double clicking the jar also works; the game finds `data/` next to it. A different data folder can be passed as the first argument.
 
+Or double click the run file: `run.bat` on Windows, `run.command` on macOS (on Linux: `./run.command`). It says so if Java is missing, and builds the jar first if it is not there yet.
+
 Build the jar from the source:
 
 ```bash
