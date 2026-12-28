@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Random;
 import java.util.Set;
 
+import Model.DiceResult;
 import Model.Difficulty;
 import Model.Game;
 import Model.Player;
@@ -63,6 +64,20 @@ class Board3DTest {
         assertEquals(8, spots.size());
         assertEquals(8, spots.stream().map(s -> s.x() + "," + s.y()).distinct().count());
         for (int i = 0; i < 8; i++) assertEquals(i, spots.get(i).id());
+    }
+
+    @Test
+    void theQueenIsToldWhoIsInTheCastle() {
+        BoardPanel b = new BoardPanel();
+        Game g = new Game(Difficulty.EASY, List.of(new Player("Ann", PlayerColor.RED), new Player("Ben", PlayerColor.YELLOW)),
+                new QuestionBank(dir.resolve("questions.csv")), new Random(1));
+        b.setGame(g);
+        assertTrue(b.spots3D().stream().allMatch(Board3D.Spot::castle));
+        g.roll(new DiceResult(6, 1));
+        g.move(g.getCurrentPlayer().getPiece(1));
+        b.setGame(g);
+        b.finishWalk();
+        assertEquals(1, b.spots3D().stream().filter(s -> !s.castle()).count(), "only the piece that left");
     }
 
     @Test
