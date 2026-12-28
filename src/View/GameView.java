@@ -94,6 +94,7 @@ public class GameView extends JPanel {
         mute.getAccessibleContext().setAccessibleName("Sound on or off");
         mute.addActionListener(e -> toggleSound());
         board.onCapture(() -> Sound.play(Sound.Effect.CAPTURE));
+        board.onDieClick(() -> roll.doClick(0));   // does nothing while the button is off
         for (JButton b : List.of(quit, pause, mute)) {
             b.setFont(Theme.SMALL);
             b.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
@@ -250,7 +251,7 @@ public class GameView extends JPanel {
             case PAUSED -> "The game is paused. Click Resume or press P to go on.";
         } + "</body></html>");
         shortcut.setText(switch (phase) {
-            case WAITING_FOR_ROLL -> "Shortcut: press R or Space.";
+            case WAITING_FOR_ROLL -> GameWindow.isReady() ? "Or click the die, or press R or Space." : "Shortcut: press R or Space.";
             case NO_MOVE -> "Shortcut: press Enter or Space.";
             case CHOOSING_PIECE -> movable.size() == 1 ? " " : "Shortcut: press the piece number, or click it.";
             default -> " ";

@@ -15,8 +15,10 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -75,6 +77,7 @@ public class SetupView extends JPanel {
     final JButton startBelow = Theme.primary("Start game");
     private final JButton back = Theme.secondary("Back to menu");
     private final JScrollPane scroll;
+    private final SetupBoard preview = new SetupBoard();
 
     /** Builds the screen with nothing chosen yet. */
     public SetupView() {
@@ -241,6 +244,13 @@ public class SetupView extends JPanel {
         JPanel card = new JPanel(new GridBagLayout()) {
             private static final long serialVersionUID = 1L;
 
+            /** A wide window gives its extra room to the 3D board, and the steps keep theirs. */
+            @Override
+            public Dimension getPreferredSize() {
+                int wide = SetupView.this.getWidth() - 96 - 745;
+                return new Dimension(preview.isIn3D() ? Math.max(320, Math.min(760, wide)) : 320, 0);
+            }
+
             @Override
             protected void paintComponent(Graphics g0) {
                 Graphics2D g = (Graphics2D) g0.create();
@@ -254,7 +264,6 @@ public class SetupView extends JPanel {
         };
         card.setOpaque(false);
         card.setBorder(BorderFactory.createEmptyBorder(20, 22, 22, 22));
-        card.setPreferredSize(new Dimension(320, 0));
 
         GridBagConstraints c = new GridBagConstraints();
         c.gridx = 0;
@@ -262,20 +271,33 @@ public class SetupView extends JPanel {
         c.weightx = 1;
         card.add(Theme.label("Your game", Theme.HEADING, Theme.TEXT), c);
 
-        BoardArt preview = new BoardArt();
         preview.setPreferredSize(new Dimension(240, 240));
         preview.setMinimumSize(new Dimension(200, 200));
-        c.insets = new Insets(4, 0, 8, 0);
+        preview.onCastle(this::giveColor);
+        // The 3D board gets all the room there is; the picture keeps its size.
+        c.insets = new Insets(8, 0, 8, 0);
+        if (preview.isIn3D()) {
+            c.weighty = 1;
+            c.fill = GridBagConstraints.BOTH;
+        }
         card.add(preview, c);
+        c.fill = GridBagConstraints.HORIZONTAL;
+        if (preview.isIn3D()) {
+            c.weighty = 0;
+            c.insets = new Insets(0, 0, 6, 0);
+            card.add(Theme.label("<html>Click a castle to give its color to the next player. Drag to look around.</html>", Theme.SMALL, Theme.MUTED), c);
+        }
 
         c.insets = new Insets(2, 0, 2, 0);
         card.add(summaryPlayers, c);
         card.add(summaryDifficulty, c);
         c.insets = new Insets(12, 0, 12, 0);
         card.add(message, c);
-        c.weighty = 1;
-        card.add(Box.createVerticalGlue(), c);
-        c.weighty = 0;
+        if (!preview.isIn3D()) {
+            c.weighty = 1;
+            card.add(Box.createVerticalGlue(), c);
+            c.weighty = 0;
+        }
         c.insets = new Insets(0, 0, 0, 0);
         card.add(start, c);
 
@@ -319,11 +341,24 @@ public class SetupView extends JPanel {
         updateSummary();
     }
 
+    /** A castle was clicked: the first player without a color gets it, if nobody has it yet. */
+    void giveColor(PlayerColor color) {
+        Integer n = getPlayerCount();
+        for (int i = 0; n != null && i < n; i++) {
+            if (getColor(i) != null) continue;
+            for (ColorSwatch s : swatches.get(i)) if (s.getColor() == color && s.isEnabled()) s.doClick(0);
+            return;
+        }
+    }
+
     private void updateSummary() {
         Integer n = getPlayerCount();
         Difficulty d = getDifficulty();
         summaryPlayers.setText(summaryLine("Players", n == null ? null : String.valueOf(n)));
         summaryDifficulty.setText(summaryLine("Difficulty", d == null ? null : title(d)));
+        Set<PlayerColor> chosen = EnumSet.noneOf(PlayerColor.class);
+        for (int i = 0; n != null && i < n; i++) if (getColor(i) != null) chosen.add(getColor(i));
+        preview.show(d, chosen);
     }
 
     private static String summaryLine(String what, String value) {

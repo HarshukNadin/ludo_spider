@@ -10,7 +10,6 @@ import java.util.List;
 
 import javafx.geometry.Point3D;
 import javafx.scene.shape.TriangleMesh;
-import javafx.scene.shape.VertexFormat;
 import javafx.scene.transform.Transform;
 
 /**
@@ -245,11 +244,16 @@ record ObjModel(float[] points, float[] normals, float[] skin, int[] faces) {
 
     /** @return the model as a JavaFX mesh */
     TriangleMesh mesh() {
-        TriangleMesh m = new TriangleMesh(VertexFormat.POINT_NORMAL_TEXCOORD);
+        // Without the normals: the light is the same everywhere, and JavaFX keeps big tables for a mesh that has them.
+        TriangleMesh m = new TriangleMesh();
         m.getPoints().setAll(points);
-        m.getNormals().setAll(normals);
         m.getTexCoords().setAll(skin);
-        m.getFaces().setAll(faces);
+        int[] f = new int[faces.length / 3 * 2];
+        for (int i = 0; i < faces.length / 3; i++) {
+            f[2 * i] = faces[3 * i];
+            f[2 * i + 1] = faces[3 * i + 2];
+        }
+        m.getFaces().setAll(f);
         return m;
     }
 }

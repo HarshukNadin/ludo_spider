@@ -1,5 +1,7 @@
 package View;
 
+import javafx.geometry.Point3D;
+
 /**
  * How things move on the 3D board (CR-35): the steps of eight legs, a body that springs, and falling and
  * bouncing. Only numbers, no drawing, so it can be tested without a screen.
@@ -98,5 +100,24 @@ final class Motion {
             if (Math.abs(value) < 0.001 && Math.abs(speed) < 0.02) stop();
             return true;
         }
+    }
+
+    /**
+     * The direction in which a camera sees a point of its picture.
+     *
+     * @param x,y          the point, from the top left corner
+     * @param width,height the size of the picture
+     * @param field        how much the camera sees from top to bottom, in degrees
+     * @return the direction, for a camera that looks along +z with y down
+     */
+    static Point3D through(double x, double y, double width, double height, double field) {
+        double t = Math.tan(Math.toRadians(field / 2)) / (height / 2);
+        return new Point3D((x - width / 2) * t, (y - height / 2) * t, 1);
+    }
+
+    /** @return where the line from the eye along the way meets the flat ground at this height, or null if it never does */
+    static Point3D meet(Point3D eye, Point3D way, double height) {
+        double k = (height - eye.getY()) / way.getY();
+        return Double.isFinite(k) && k > 0 ? eye.add(way.multiply(k)) : null;
     }
 }
