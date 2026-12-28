@@ -168,7 +168,9 @@ final class Board3D {
             }
             boolean busy = puffs.tick(play) | die.tick(play) | queen.tick(play) | view.tick(ms) | burst.tick(play);
             for (Spider s : spiders) busy |= s.tick(play);
-            if (!life.tick(ms) && !busy) {
+            busy |= life.tick(ms) | queen.settle(ms);
+            for (Spider s : spiders) busy |= s.settle(ms);
+            if (!busy) {
                 stop();
                 running = false;
             }
@@ -728,6 +730,24 @@ final class Board3D {
 
     private record Hop(double x, double z, double ms, boolean jump, boolean kicked) { }
 
+    /** How long a spider or the queen takes from one pose to the next. */
+    private static final double SOFT_MS = 170;
+
+    /** @return a copy that is drawn; it follows the angle of the pose softly */
+    private static Rotate drawn(Rotate pose, Motion.Blend blend) {
+        Rotate shown = new Rotate(pose.getAngle(), pose.getAxis());
+        blend.add(pose.angleProperty(), shown.angleProperty());
+        return shown;
+    }
+
+    private static Scale drawn(Scale pose, Motion.Blend blend) {
+        Scale shown = new Scale(1, 1, 1);
+        blend.add(pose.xProperty(), shown.xProperty());
+        blend.add(pose.yProperty(), shown.yProperty());
+        blend.add(pose.zProperty(), shown.zProperty());
+        return shown;
+    }
+
     /** One playing piece: it turns toward where it goes and walks on eight legs. */
     private final class Spider {
         private final int number;
@@ -739,6 +759,10 @@ final class Board3D {
         private final Scale shape = new Scale(1, 1, 1);
         private final Rotate lean = new Rotate(0, Rotate.X_AXIS), roll = new Rotate(0, Rotate.Z_AXIS);
         private final Motion.Spring bounce = new Motion.Spring(4.2, 0.26), nod = new Motion.Spring(3.2, 0.3);
+        /** What is drawn: the pose above, but with a soft way from one pose to the next. */
+        private final Motion.Blend blend = new Motion.Blend();
+        private final Translate liftNow = new Translate();
+        private boolean onLegs;
         private final Cylinder shadow = new Cylinder(0.33, 0.004, 24);
         private final List<MeshView> skins = new ArrayList<>();
         private final PhongMaterial open, shut;
@@ -754,6 +778,9 @@ final class Board3D {
         private double mood = -1, moodTurn, moodFrom;
         /** Waits for the queen's kick; what comes after it is kept in the way. */
         private boolean held;
+        /** How long it has waited for more squares, how fast it goes, and whether this square begins or ends the walk. */
+        private double gathered, pace = 1;
+        private boolean slowStart, slowEnd;
 
         private final java.awt.Color color;
         /** It is on the board, and not only made: on the setup screen most are not. */
@@ -767,7 +794,7 @@ final class Board3D {
             color = s.color;
             thread.setMaterial(paint(SILK));
             thread.setVisible(false);
-            thread.translateYProperty().bind(lift.yProperty().subtract(SKY / 2 + 0.55));
+            thread.translateYProperty().bind(liftNow.yProperty().subtract(SKY / 2 + 0.55));
             castle = s.castle;
             Color c = fx(s.color);
             PhongMaterial skin = materials.computeIfAbsent("spider " + c, k -> Cel.material(tones(c, false)));
@@ -784,17 +811,18 @@ final class Board3D {
                     Rotate sweep = new Rotate(0, Rotate.Y_AXIS), up = new Rotate(0, Rotate.Z_AXIS);
                     Group lower = new Group(view("lower", skin));
                     Rotate knee = new Rotate(0, Rotate.Z_AXIS);
-                    lower.getTransforms().addAll(new Translate(0.17, -0.13, 0), knee);
+                    lower.getTransforms().addAll(new Translate(0.17, -0.13, 0), drawn(knee, blend));
                     knees.add(knee);
                     Group l = new Group(view("upper", skin), lower);
-                    l.getTransforms().addAll(new Translate(h[0] * side, -0.17, h[1]), turn, sweep, up);
+                    l.getTransforms().addAll(new Translate(h[0] * side, -0.17, h[1]), turn, drawn(sweep, blend), drawn(up, blend));
                     swing.add(sweep);
                     raise.add(up);
                     legs.getChildren().add(l);
                 }
             }
             legs.setVisible(false);
-            body.getTransforms().addAll(lift, heading, roll, lean, shape, new Translate(0, -0.25, 0), tumble, new Translate(0, 0.25, 0), new Scale(1.55, 1.55, 1.55));
+            blend.add(lift.yProperty(), liftNow.yProperty());
+            body.getTransforms().addAll(liftNow, heading, drawn(roll, blend), drawn(lean, blend), drawn(shape, blend), new Translate(0, -0.25, 0), tumble, new Translate(0, 0.25, 0), new Scale(1.55, 1.55, 1.55));
             shadow.setMaterial(paint(SHADE));
             shadow.setTranslateY(-0.006);
             ring.setMaterial(paint(GOLD.brighter()));
@@ -813,7 +841,7 @@ final class Board3D {
             double w = label.getImage().getWidth(), h = label.getImage().getHeight();
             label.getTransforms().addAll(new Translate(0, -0.70, 0.30), new Rotate(-PITCH, Rotate.X_AXIS),
                     new Scale(0.0068, 0.0068, 0.0068), new Translate(-w / 2, -h / 2, 0));
-            label.translateYProperty().bind(lift.yProperty());   // or a hop would hide the number
+            label.translateYProperty().bind(liftNow.yProperty());   // or a hop would hide the number
             node.getChildren().addAll(shadow, ring, body, thread, label);
             node.getTransforms().add(at);
             node.setUserData(this);
@@ -831,6 +859,7 @@ final class Board3D {
 
         void setMovable(boolean m) {
             if (movable && !m && isWaiting()) rest();
+            if (m && !movable) blend.cut(SOFT_MS);
             movable = m;
             ring.setVisible(m);
         }
@@ -841,6 +870,7 @@ final class Board3D {
             down = -wait;
             lift.setY(-SKY);
             thread.setVisible(true);
+            blend.jump();
         }
 
         /** It slides down its thread, slower toward the end, with its legs spread, and lets go. */
@@ -864,6 +894,7 @@ final class Board3D {
             mood = 0;
             moodFrom = heading.getAngle();
             habit = 3;
+            blend.cut(SOFT_MS);
         }
 
         /** It turns to the mouse when that comes near. */
@@ -881,6 +912,7 @@ final class Board3D {
             moodTurn = turn;
             moodFrom = heading.getAngle();
             habit = (int) (3 * Math.random());
+            blend.cut(SOFT_MS);
         }
 
         /** The small movements between the turns: all blink and breathe, one that can be chosen hops, others look around, wave or stretch. */
@@ -979,9 +1011,16 @@ final class Board3D {
             }
         }
 
-        private void show(boolean walking) {
-            legs.setVisible(walking);
-            stillLegs.setVisible(!walking);
+        private void show(boolean walking) { onLegs = walking; }
+
+        /** Draws the pose of this moment. @return true while it still goes over to it */
+        boolean settle(double ms) {
+            blend.tick(ms);
+            // The joined legs only fit the resting pose.
+            boolean moving = onLegs || blend.isBusy();
+            legs.setVisible(moving);
+            stillLegs.setVisible(!moving);
+            return blend.isBusy();
         }
 
         /**
@@ -1017,6 +1056,7 @@ final class Board3D {
                 at.setX(x);
                 at.setZ(z);
                 rest();
+                blend.jump();
                 return;
             }
             boolean jump = far > 1.9;
@@ -1036,23 +1076,32 @@ final class Board3D {
                     cower(ms);
                     return true;
                 }
-                hop = way.poll();
-                if (hop == null) {
+                if (way.isEmpty()) {
                     if (swings) form(0);
                     if (swings) lean.setAngle(40 * nod.get());
                     return swings;
                 }
-                fromX = at.getX();
-                fromZ = at.getZ();
+                // The squares of a walk come one by one, not quite evenly. It waits for the second one before it
+                // goes, so there is always one in reserve and it never stops on the way.
+                Hop first = way.peek();
+                gathered += ms;
+                if (!first.jump && way.size() < 2 && gathered < 1.3 * first.ms) return true;
+                gathered = 0;
+                pace = 1;
                 done = 0;
-                mood = -1;
-                queen.watch(this);
-                fromTurn = heading.getAngle();
-                double turn = Math.toDegrees(Math.atan2(hop.x - fromX, hop.z - fromZ));
-                toTurn = fromTurn + Math.IEEEremainder(turn - fromTurn, 360);
+                blend.cut(first.kicked ? 0 : SOFT_MS);
+                next(true);
                 if (hop.kicked) bounce.push(-0.5);
             }
-            done += ms * (way.size() > 2 && !hop.kicked ? 1.6 : 1);
+            // With many squares in reserve it hurries, but it never changes its speed at once.
+            pace += ((way.size() > 2 && !hop.jump ? 1.5 : 1) - pace) * Math.min(1, ms / 150);
+            done += ms * pace;
+            while (done >= hop.ms && !hop.jump && !way.isEmpty() && !way.peek().jump) {
+                // The time that is left over belongs to the next square.
+                done -= hop.ms;
+                place(1);
+                next(false);
+            }
             double k = Math.min(1, done / hop.ms);
             if (hop.kicked) fly(k);
             else if (hop.jump) jump(k);
@@ -1071,12 +1120,28 @@ final class Board3D {
             return true;
         }
 
+        /** Takes the next square. @param stands true if it stood before */
+        private void next(boolean stands) {
+            Hop h = way.poll();
+            slowStart = stands && !h.jump;
+            slowEnd = !h.jump && way.isEmpty();
+            hop = slowStart || slowEnd ? new Hop(h.x, h.z, h.ms * Motion.GENTLE, false, h.kicked) : h;
+            fromX = at.getX();
+            fromZ = at.getZ();
+            mood = -1;
+            queen.watch(this);
+            fromTurn = heading.getAngle();
+            double turn = Math.toDegrees(Math.atan2(hop.x - fromX, hop.z - fromZ));
+            toTurn = fromTurn + Math.IEEEremainder(turn - fromTurn, 360);
+        }
+
         /** One square: the feet stand still on the board while the body goes over them. */
         private void walk(double k, double ms) {
-            double way = Math.hypot(hop.x - fromX, hop.z - fromZ), turn = toTurn - fromTurn;
-            place(k);
+            double turn = toTurn - fromTurn, wasX = at.getX(), wasZ = at.getZ();
+            place(slowStart && slowEnd ? Motion.soft(k) : slowStart ? Motion.start(k) : slowEnd ? 1 - Motion.start(1 - k) : k);
+            double way = Math.hypot(at.getX() - wasX, at.getZ() - wasZ);
             heading.setAngle(fromTurn + turn * Motion.soft(k / 0.7));
-            stride += Math.min(0.2, 0.62 * way * ms / hop.ms);
+            stride += Math.min(0.2, 0.62 * way);
             step(1, 1, false);
             lift.setY(-0.05 * Math.abs(Math.sin(2 * Math.PI * stride)));
             lean.setAngle(lean.getAngle() + (7 - lean.getAngle()) * Math.min(1, ms / 60));
@@ -1097,8 +1162,8 @@ final class Board3D {
                 form(0.32 * Motion.soft(k / crouch));
                 lean.setAngle(-8 * Motion.soft(k / crouch));
             } else {
-                form(-0.26 * (1 - t));
-                lean.setAngle(-20 + 38 * t);
+                form(0.32 - 0.58 * Motion.soft(6 * t) + 0.26 * t);
+                lean.setAngle(-8 - 12 * Motion.soft(8 * t) + 38 * t);
                 hang(Math.min(1, 5 * up));
             }
             if (k >= 1) puffs.at(hop.x, hop.z, 0.8);
@@ -1143,6 +1208,8 @@ final class Board3D {
         }
 
         private void rest() {
+            blend.cut(SOFT_MS);
+            gathered = 0;
             mood = -1;
             lift.setY(0);
             tumble.setAngle(0);
@@ -1180,7 +1247,8 @@ final class Board3D {
         private final Translate lift = new Translate();
         private final Scale shape = new Scale(1, 1, 1);
         private final Motion.Spring bounce = new Motion.Spring(2.7, 0.27);
-        private boolean landed;
+        private boolean landed, onLegs;
+        private final Motion.Blend blend = new Motion.Blend();
         private final Group legs = new Group(), stillLegs = new Group();
         private final Deque<Spider> waiting = new ArrayDeque<>();
         private Spider victim;
@@ -1206,17 +1274,17 @@ final class Board3D {
                     Rotate sweep = new Rotate(0, Rotate.Y_AXIS), up = new Rotate(0, Rotate.Z_AXIS);
                     Group lower = new Group(view("queen_lower", lowSkin), inked("queen_lower", 0.0065));
                     Rotate knee = new Rotate(0, Rotate.Z_AXIS);
-                    lower.getTransforms().addAll(new Translate(0.26, -0.215, 0), knee);
+                    lower.getTransforms().addAll(new Translate(0.26, -0.215, 0), drawn(knee, blend));
                     knees.add(knee);
                     Group l = new Group(view("queen_upper", upSkin), inked("queen_upper", 0.0065), lower);
                     l.getTransforms().addAll(new Translate(h[0] * side, -0.22, h[1]),
-                            new Rotate(-(side > 0 ? h[2] : 180 - h[2]), Rotate.Y_AXIS), sweep, up);
+                            new Rotate(-(side > 0 ? h[2] : 180 - h[2]), Rotate.Y_AXIS), drawn(sweep, blend), drawn(up, blend));
                     swing.add(sweep);
                     raise.add(up);
                     legs.getChildren().add(l);
                 }
             }
-            body.getTransforms().addAll(lift, shape, new Translate(0, 0, -0.2), rear, new Translate(0, 0, 0.2));
+            body.getTransforms().addAll(lift, drawn(shape, blend), new Translate(0, 0, -0.2), drawn(rear, blend), new Translate(0, 0, 0.2));
             node.getChildren().addAll(shade, body);
             node.getTransforms().addAll(at, heading, new Scale(SIZE, SIZE, SIZE));
             node.setMouseTransparent(true);   // she never gets in the way of choosing a spider
@@ -1232,6 +1300,7 @@ final class Board3D {
             watch = WATCH;
             heading.setAngle(WATCH);
             still();
+            blend.jump();
         }
 
         void kick(Spider s) {
@@ -1249,7 +1318,11 @@ final class Board3D {
             if (Math.abs(WATCH + turn - watch) > 9) watch = WATCH + turn;
         }
 
-        void threaten() { if (threat < 0) threat = 0; }
+        void threaten() {
+            if (threat >= 0) return;
+            threat = 0;
+            blend.cut(SOFT_MS);
+        }
 
         /** The small movements while she sits: breathing, turning to the spider that moves, a threat. */
         void live(double ms, double now) {
@@ -1263,8 +1336,11 @@ final class Board3D {
             }
             double left = Math.IEEEremainder(watch - heading.getAngle(), 360);
             if (Math.abs(left) > 1) {
-                heading.setAngle(heading.getAngle() + Math.signum(left) * Math.min(Math.abs(left), ms * 0.045));
-                stride += ms * 0.0021;
+                if (!onLegs || threat >= 0) blend.cut(SOFT_MS);
+                // Slower at the end of the turn; the feet go along with it.
+                double turn = Math.min(Math.abs(left), ms * Math.min(0.045, 0.006 + 0.003 * Math.abs(left)));
+                heading.setAngle(heading.getAngle() + Math.signum(left) * turn);
+                stride += 0.0467 * turn;
                 move(true);
                 step(0.6, Math.signum(left));
                 threat = -1;
@@ -1274,7 +1350,7 @@ final class Board3D {
                 move(true);
                 pose(0.62 * Math.sin(Math.PI * k) + 0.08 * Math.sin(k * 40) * Math.sin(Math.PI * k));
                 if (k >= 1) still();
-            } else if (legs.isVisible()) {
+            } else if (onLegs) {
                 still();
             }
         }
@@ -1297,8 +1373,16 @@ final class Board3D {
         }
 
         private void move(boolean on) {
-            legs.setVisible(on);
-            stillLegs.setVisible(!on);
+            onLegs = on;
+        }
+
+        /** Draws the pose of this moment. @return true while she still goes over to it */
+        boolean settle(double ms) {
+            blend.tick(ms);
+            boolean moving = onLegs || blend.isBusy();
+            legs.setVisible(moving);
+            stillLegs.setVisible(!moving);
+            return blend.isBusy();
         }
 
         boolean tick(double ms) {
@@ -1394,6 +1478,7 @@ final class Board3D {
                 raise.forEach(l -> l.setAngle(0));
                 swing.forEach(l -> l.setAngle(0));
                 knees.forEach(l -> l.setAngle(0));
+                blend.cut(90);
                 land(1);
             }
             heading.setAngle(kickTurn);
@@ -1445,6 +1530,7 @@ final class Board3D {
         }
 
         private void still() {
+            blend.cut(SOFT_MS);
             lift.setY(0);
             threat = -1;
             move(false);

@@ -197,8 +197,16 @@ public class BoardPanel extends JPanel {
         repaint();
         if (walking.isStill()) {
             walk.stop();
-            runWhenStill();
+            if (board3d == null) runWhenStill();
+            else arrival(2 * stepMs);
         }
+    }
+
+    /** The spiders keep squares in reserve, so on the 3D board they arrive a little later (Board3D). */
+    private void arrival(int ms) {
+        Timer t = new Timer(Speed.scaled(ms), e -> { if (walking.isStill()) runWhenStill(); });
+        t.setRepeats(false);
+        t.start();
     }
 
     /** @return true when every piece is drawn where the Model has it */
