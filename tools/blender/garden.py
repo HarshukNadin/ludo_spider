@@ -6,14 +6,12 @@ water, the moon on it and the falling petals.
 """
 import math
 
+import bpy
 from mathutils import Vector, noise
 
 import queen
 
 GROUND = -2.2
-NIGHT, STONE, LIGHT = (0.010, 0.004, 0.009), (0.040, 0.026, 0.040), (0.150, 0.110, 0.125)
-# The four flat colors of the stone, from dark to light, and up to which red value each is used.
-PALETTE = [(0.0, "1d1433"), (0.022, "30234f"), (0.060, "493668"), (0.105, "6b5488")]
 # x, y, height and radius of every rock. None is in front of the board, where it would hide squares.
 ROCKS = [(-11.6, 11.0, 3.4, 1.5), (-9.9, 13.6, 4.6, 1.5), (-12.0, 6.6, 2.2, 1.2), (-11.9, 2.4, 1.0, 0.9),
          (13.6, 14.2, 4.6, 1.7), (6.3, 14.6, 1.6, 1.0), (12.7, 4.6, 1.8, 1.1), (12.3, 0.6, 0.7, 0.9)]
@@ -22,9 +20,16 @@ STUMPS = [(-9.4, 9.4, 0.3, 0.95), (3.4, 10.6, -0.4, 0.9)]
 GATE_AT, GATE_TOP = (-4.4, 12.4), 2.6
 
 
+def facets(o):
+    """Hard edges between the faces, so that each gets one flat tone."""
+    for p in o.data.polygons:
+        p.use_smooth = False
+    return o
+
+
 def rock(x, y, top, radius, flat):
-    segments, rings = 15, 12
-    verts, faces, colors = [], [], []
+    segments, rings = 9, 7
+    verts, faces = [], []
     for r in range(rings + 1):
         t = r / rings
         z = GROUND + (top - GROUND) * t
@@ -39,13 +44,13 @@ def rock(x, y, top, radius, flat):
             rough = rough * 0.6 + 0.20 * ridge + 0.08 * crack - 0.12
             out = w * (1 + rough * (0.35 if flat and t > 0.9 else 1))
             verts.append(Vector((x + p.x * out + (0 if flat else 0.35 * math.sin(z * 0.7 + x)), y + p.y * out, z)))
-            colors.append(queen.mix(NIGHT, queen.mix(STONE, LIGHT, 0.25 + 1.6 * rough), queen.step(-2.4, 1.6, z)))
     for r in range(rings):
         for s in range(segments):
             a, b = r * segments + s, r * segments + (s + 1) % segments
             faces.append((a, b, b + segments, a + segments))
     faces.append(tuple(range(rings * segments, (rings + 1) * segments)))
-    return queen.new_mesh("rock", verts, faces, colors)
+    o = queen.new_mesh("rock", verts, faces, [queen.DARK] * len(verts))
+    return facets(o)
 
 
 def rocks():
@@ -89,7 +94,7 @@ def lantern():
     def shape(v, phi):
         r = math.sqrt(max(0, 1 - v ** 4)) * (1 + 0.045 * math.cos(v * 24))
         return 0.40 * r * math.sin(phi), 0.46 * v, 0.40 * r * math.cos(phi)
-    o = queen.lump((0, 0, 0), shape, lambda v, phi: queen.GOLD, 22, 30)
+    o = queen.lump((0, 0, 0), shape, lambda v, phi: queen.GOLD, 14, 18)
     for v in o.data.vertices:
         v.co = Vector((v.co.x, v.co.z, v.co.y - 0.72))
     return queen.join([o], "lantern")
@@ -100,3 +105,63 @@ def lantern_caps():
         return queen.limb([(0, 0, z), (0, 0, z + 0.09)], [r, r], lambda k: queen.DARK, 16, 1)
     return queen.join([disc(-0.33, 0.19), disc(-1.22, 0.19), queen.limb([(0, 0, -0.28), (0, 0, 0)], [0.015, 0.015], lambda k: queen.DARK, 5, 1),
                        queen.limb([(0, 0, -1.22), (0, 0, -1.5), (0, 0, -1.62)], [0.03, 0.045, 0.01], lambda k: queen.DARK, 7, 2)], "lantern_caps")
+
+
+# ---------- a cherry tree, standing at the origin; the game plants it twice ----------
+
+# Where the clouds of blossom are, and how big.
+CLOUDS = [((0.2, 0.2, 4.0), 1.25), ((1.35, 0.1, 3.5), 1.0), ((-1.15, 0.3, 3.45), 1.05), ((0.6, -0.75, 3.35), 0.9),
+          ((-0.5, -0.7, 3.2), 0.8), ((2.15, -0.25, 2.95), 0.65), ((-2.0, 0.0, 2.8), 0.62), ((0.3, 0.9, 3.5), 0.9)]
+
+
+def trunk():
+    def limb(points, radii):
+        return queen.limb(points, radii, lambda k: queen.DARK, 8, 4)
+    return queen.join([limb([(0.1, 0, GROUND), (-0.15, 0, -0.6), (0.25, 0.05, 1.0), (0.05, 0.1, 2.3), (0.2, 0.2, 3.6)], [0.52, 0.34, 0.27, 0.21, 0.08]),
+                       limb([(0.2, 0, 1.0), (0.9, 0, 1.9), (1.4, 0.1, 3.1)], [0.2, 0.14, 0.06]),
+                       limb([(0.1, 0.05, 1.6), (-0.7, 0.1, 2.3), (-1.4, 0.2, 3.0)], [0.18, 0.12, 0.05]),
+                       limb([(0.9, 0, 1.9), (1.7, -0.1, 2.3), (2.2, -0.2, 2.8)], [0.12, 0.08, 0.04])], "trunk")
+
+
+def puff(direction, size, seed):
+    """How far the edge of a cloud is: round bumps, as anime draws leaves."""
+    bumps = abs(noise.noise(direction * 2.3 + Vector((seed, 0, 0)))) + 0.5 * abs(noise.noise(direction * 4.6 + Vector((0, seed, 0))))
+    return size * (0.82 + 0.55 * bumps)
+
+
+def blossom():
+    parts = []
+    for n, (at, size) in enumerate(CLOUDS):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1)
+        o = bpy.context.object
+        for v in o.data.vertices:
+            d = v.co.normalized()
+            v.co = Vector(at) + d * puff(d, size, 3.1 * n) * (0.8 if d.z < -0.2 else 1)
+        for p in o.data.polygons:
+            p.use_smooth = True
+        parts.append(o)
+    return queen.join(parts, "blossom")
+
+
+def flowers():
+    """Single flowers with five petals on the side of the clouds that the players see."""
+    verts, faces = [], []
+    for n, (at, size) in enumerate(CLOUDS):
+        count = round(11 * size)
+        for i in range(count):
+            a, up = 2.399 * i + n, 0.98 - 0.95 * i / count
+            r = math.sqrt(1 - up * up)
+            d = Vector((r * math.cos(a), r * math.sin(a) * 0.9 - 0.25, up)).normalized()
+            middle = Vector(at) + d * (puff(d, size, 3.1 * n) + 0.05)
+            side = d.cross(Vector((0, 1, 0.3))).normalized()
+            other = d.cross(side)
+            first, big = len(verts), 0.12 + 0.05 * math.sin(5 * i + n)
+            verts.append(middle + d * 0.02)
+            for k in range(15):
+                far = big * (1.0, 0.92, 0.42)[k % 3] if k % 3 else big * 1.0
+                b = 2 * math.pi * k / 15 + a
+                verts.append(middle + (side * math.cos(b) + other * math.sin(b)) * far)
+            for k in range(15):
+                faces.append((first, first + 1 + k, first + 1 + (k + 1) % 15))
+    o = queen.new_mesh("flowers", verts, faces, [queen.DARK] * len(verts))
+    return o

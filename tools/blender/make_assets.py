@@ -135,15 +135,23 @@ def on_abdomen(v, phi, lift=1.02):
     return ABDOMEN_AT + Vector((n.x * ABDOMEN_R.x, n.y * ABDOMEN_R.y, n.z * ABDOMEN_R.z))
 
 
+def big(o, size=1.32):
+    """A big head on a small body, as manga draws something cute: everything on the head grows from the neck."""
+    neck = Vector((0, 0.05, 0.165))
+    for v in o.data.vertices:
+        v.co = neck + (v.co - neck) * size
+    return o
+
+
 def spider_body():
-    parts = [ball(ABDOMEN_AT, ABDOMEN_R, 28, 18), ball(HEAD_AT, HEAD_R, 24, 14),
+    parts = [ball(ABDOMEN_AT, ABDOMEN_R, 20, 12), big(ball(HEAD_AT, HEAD_R, 22, 13)),
              ball((0, -0.005, 0.195), (0.05, 0.06, 0.045), 12, 8),
              ball((0, -0.375, 0.215), (0.022, 0.035, 0.02), 8, 6)]            # the spinneret
     for s in (-1, 1):
-        parts.append(tube([(0.035 * s, 0.205, 0.175), (0.042 * s, 0.245, 0.14), (0.03 * s, 0.245, 0.085)],
-                          [0.027, 0.023, 0.005]))                              # fang
-        parts.append(tube([(0.07 * s, 0.195, 0.17), (0.095 * s, 0.255, 0.19), (0.085 * s, 0.30, 0.12)],
-                          [0.016, 0.015, 0.009], 6))                           # palp
+        parts.append(big(tube([(0.030 * s, 0.215, 0.165), (0.034 * s, 0.245, 0.14), (0.026 * s, 0.245, 0.10)],
+                              [0.020, 0.017, 0.004])))                              # fang
+        parts.append(tube([(0.10 * s, 0.215, 0.15), (0.125 * s, 0.30, 0.17), (0.105 * s, 0.35, 0.09)],
+                          [0.022, 0.021, 0.013], 6))                           # palp
     return join(parts, "spider_body")
 
 
@@ -170,36 +178,36 @@ def spider_eyes():
     """Two big anime eyes and two small ones above them, seen well from the board's camera."""
     parts = []
     for s in (-1, 1):
-        parts.append(ball((0.071 * s, 0.186, 0.270), (0.058, 0.046, 0.066), 18, 12))
+        parts.append(ball((0.074 * s, 0.176, 0.272), (0.066, 0.052, 0.072), 16, 10))
         parts.append(ball((0.042 * s, 0.105, 0.334), (0.020, 0.018, 0.016), 10, 6))
-    return join(parts, "spider_eyes")
+    return big(join(parts, "spider_eyes"))
 
 
 def spider_iris():
-    return join([ball((0.071 * s, 0.193, 0.254), (0.044, 0.0415, 0.041), 16, 10) for s in (-1, 1)], "spider_iris")
+    return big(join([ball((0.074 * s, 0.1865, 0.258), (0.053, 0.0475, 0.050), 14, 9) for s in (-1, 1)], "spider_iris"))
 
 
 def spider_shine():
     parts = []
     for s in (-1, 1):
-        parts.append(ball((0.071 * s + 0.018, 0.214, 0.302), (0.018, 0.014, 0.019), 10, 7))
-        parts.append(ball((0.071 * s - 0.016, 0.229, 0.252), (0.009, 0.007, 0.010), 8, 6))
-    return join(parts, "spider_shine")
+        parts.append(ball((0.074 * s + 0.020, 0.205, 0.308), (0.023, 0.017, 0.023), 10, 7))
+        parts.append(ball((0.074 * s - 0.018, 0.225, 0.252), (0.012, 0.009, 0.012), 8, 6))
+    return big(join(parts, "spider_shine"))
 
 
 def spider_blush():
-    return join([ball((0.124 * s, 0.186, 0.204), (0.026, 0.020, 0.013), 10, 6) for s in (-1, 1)], "spider_blush")
+    return big(join([ball((0.122 * s, 0.186, 0.200), (0.027, 0.022, 0.013), 10, 6) for s in (-1, 1)], "spider_blush"))
 
 
 def leg_upper():
     """Hip to knee, the hip at the origin."""
-    return tube([(0, 0, 0), KNEE * 0.5 + Vector((0, 0, 0.025)), KNEE], [0.022, 0.024, 0.019])
+    return tube([(0, 0, 0), KNEE * 0.5 + Vector((0, 0, 0.025)), KNEE], [0.028, 0.031, 0.026])
 
 
 def leg_lower():
     """Knee to foot, the knee at the origin, so the game can bend it."""
     return tube([(0, 0, 0), FOOT * 0.3 + Vector((0.035, 0, 0)), FOOT * 0.7 + Vector((0.025, 0, 0)), FOOT],
-                [0.019, 0.017, 0.011, 0.004])
+                [0.026, 0.026, 0.019, 0.006])
 
 
 # ---------- the queen (queen.py) wears this ----------
@@ -207,13 +215,13 @@ def leg_lower():
 def queen_crown():
     """A band with seven points, a pearl on each."""
     parts, n, at = [], 7, Vector((0, 0.115, 0.335))
-    parts.append(ring(0.068, 0.008, 0, 28, 6))
-    parts.append(ring(0.071, 0.006, 0.022, 28, 6))
+    parts.append(ring(0.068, 0.008, 0, 20, 4))
+    parts.append(ring(0.071, 0.006, 0.022, 20, 4))
     for i in range(n):
         a = 2 * math.pi * i / n + math.pi / 2
         c, s = math.cos(a), math.sin(a)
         parts.append(tube([(0.069 * c, 0.069 * s, 0), (0.075 * c, 0.075 * s, 0.045), (0.085 * c, 0.085 * s, 0.095)], [0.019, 0.013, 0.003], 6))
-        parts.append(ball((0.086 * c, 0.086 * s, 0.1), (0.01, 0.01, 0.01), 8, 6))
+        parts.append(ball((0.086 * c, 0.086 * s, 0.1), (0.01, 0.01, 0.01), 6, 4))
     o = join(parts, "queen_crown")
     for v in o.data.vertices:
         v.co += at
@@ -239,7 +247,7 @@ def tile():
 
 def egg_sac():
     """Question square: an egg sac on a silk pad, held by threads."""
-    sac = ball((0, 0, 0.2), (0.17, 0.17, 0.19), 24, 16)
+    sac = ball((0, 0, 0.2), (0.17, 0.17, 0.19), 16, 10)
     for v in sac.data.vertices:   # small bumps: the eggs inside
         a = math.atan2(v.co.y, v.co.x)
         k = 1 + 0.045 * math.sin(6 * a) * math.sin(v.co.z * 34)
@@ -260,7 +268,7 @@ def egg_silk():
 
 def dewdrop():
     """Surprise square: a dew drop."""
-    o = ball((0, 0, 0.17), (0.17, 0.17, 0.17), 24, 16)
+    o = ball((0, 0, 0.17), (0.17, 0.17, 0.17), 16, 10)
     for v in o.data.vertices:
         k = max(0.0, (v.co.z - 0.17) / 0.17)
         v.co.x *= 1 - 0.55 * k * k
@@ -270,11 +278,22 @@ def dewdrop():
 
 
 def web(radius, spokes, turns, thick, name, bends=4):
-    """An orb web: straight spokes, and threads that sag toward the middle between them."""
-    parts = []
+    """An orb web: straight spokes, and threads that sag toward the middle between them. It is flat, as it is only seen from above."""
+    verts, faces = [], []
+
+    def thread(pts, wide):
+        for k, p in enumerate(pts):
+            a, b = pts[max(k - 1, 0)], pts[min(k + 1, len(pts) - 1)]
+            d = (b - a).normalized()
+            side = Vector((-d.y, d.x, 0)) * wide
+            verts.extend((p + side, p - side))
+            if k:
+                n = len(verts)
+                faces.append((n - 4, n - 3, n - 1, n - 2))
+
     for i in range(spokes):
         a = 2 * math.pi * i / spokes
-        parts.append(tube([(0, 0, thick), (radius * math.cos(a), radius * math.sin(a), thick)], [thick, thick], 3))
+        thread([Vector((0, 0, thick)), Vector((radius * math.cos(a), radius * math.sin(a), thick))], thick)
     for t in range(1, turns + 1):
         r = radius * t / (turns + 0.35)
         for i in range(spokes):
@@ -283,14 +302,17 @@ def web(radius, spokes, turns, thick, name, bends=4):
             for j in range(bends + 1):
                 k = j / bends
                 sag = r * (1 - 0.16 * 4 * k * (1 - k))
-                pts.append((sag * math.cos(a + (b - a) * k), sag * math.sin(a + (b - a) * k), thick))
-            parts.append(tube(pts, [thick * 0.7] * len(pts), 3))
-    return join(parts, name)
+                pts.append(Vector((sag * math.cos(a + (b - a) * k), sag * math.sin(a + (b - a) * k), thick)))
+            thread(pts, thick * 0.75)
+    o = mesh(name, verts, faces)
+    if o.data.polygons[0].normal.z < 0:
+        o.data.flip_normals()
+    return o
 
 
 def nest():
     """A castle's wall: three strands of silk wound around each other."""
-    parts, n = [], 66
+    parts, n = [], 44
     for k in range(3):
         pts = []
         for i in range(n + 1):
@@ -298,7 +320,7 @@ def nest():
             twist = 9 * a + 2 * math.pi * k / 3
             r = 2.08 + 0.09 * math.cos(twist)
             pts.append((r * math.cos(a), r * math.sin(a), 0.14 + 0.08 * math.sin(twist)))
-        parts.append(tube(pts, [0.085] * (n + 1), 5))
+        parts.append(tube(pts, [0.09] * (n + 1), 4))
     return join(parts, "nest")
 
 
@@ -323,7 +345,7 @@ def die_pips():
         w = n.cross(u)
         flat = [0.022 if abs(c) > 0.5 else 0.085 for c in n]
         for a, b in SPOTS[face]:
-            parts.append(ball(n * 0.5 + u * a + w * b, flat, 10, 6))
+            parts.append(ball(n * 0.5 + u * a + w * b, flat, 10, 4))
     return join(parts, "die_pips")
 
 
@@ -334,6 +356,7 @@ MODELS = {
     "spider_iris": spider_iris, "spider_shine": spider_shine, "spider_blush": spider_blush,
     "leg_upper": leg_upper, "leg_lower": leg_lower,
     "queen_crown": queen_crown, "gate": garden.gate, "gate_cap": garden.gate_cap,
+    "rocks": garden.rocks, "trunk": garden.trunk, "blossom": garden.blossom, "flowers": garden.flowers,
     "lantern": garden.lantern, "lantern_caps": garden.lantern_caps,
     "tile": tile, "egg_sac": egg_sac, "egg_silk": egg_silk, "dewdrop": dewdrop, "nest": nest,
     "web_small": lambda: web(0.40, 8, 3, 0.012, "web_small"),
@@ -442,11 +465,16 @@ def on_hips(hips, height, build):
     return legs
 
 
+def sock(code):
+    """The lower legs are darker, as Board3D draws them."""
+    return "".join(f"{round(0.72 * int(code[i:i + 2], 16) + 0.28 * int('2a1038'[i:i + 2], 16)):02x}" for i in (0, 2, 4))
+
+
 def little_spider(at, code, turn, size=1.0):
     skin = cel(code)
     parts = [drawn(spider_body(), skin, 0.012), drawn(spider_marking(), cel("fff1d6", flat=True)), drawn(spider_eyes(), cel("23102c", flat=True)),
              drawn(spider_iris(), cel("ffb648", flat=True)), drawn(spider_shine(), cel("ffffff", flat=True)), drawn(spider_blush(), cel("ff9aa0", flat=True))]
-    parts += on_hips(HIPS, 0.17, lambda: ((drawn(leg_upper(), skin, 0.010), (0, 0, 0)), (drawn(leg_lower(), skin, 0.010), KNEE)))
+    parts += on_hips(HIPS, 0.17, lambda: ((drawn(leg_upper(), skin, 0.010), (0, 0, 0)), (drawn(leg_lower(), cel(sock(code)), 0.010), KNEE)))
     group(parts, at, turn, size)
 
 
@@ -503,10 +531,6 @@ def hero(path, queen_parts):
 
 for model in MODELS:
     export(model)
-clear()
-stones = garden.rocks()
-queen.flat_skin(stones, 512, OUT, garden.PALETTE)
-write("rocks", stones, True)
 clear()
 queen_parts = queen.make(OUT)
 for part, obj in queen_parts.items():

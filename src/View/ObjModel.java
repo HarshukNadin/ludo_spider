@@ -107,7 +107,7 @@ record ObjModel(float[] points, float[] normals, float[] skin, int[] faces) {
     /**
      * Like {@link #repeated}, but every copy can also be turned.
      *
-     * @param places where every copy goes; only moves and turns
+     * @param places where every copy goes, and how big it is
      * @return the copies together
      */
     ObjModel posed(List<Transform> places) {
@@ -118,7 +118,7 @@ record ObjModel(float[] points, float[] normals, float[] skin, int[] faces) {
             for (int i = 0; i < points.length; i += 3)
                 put(t.transform(points[i], points[i + 1], points[i + 2]), p, c * points.length + i);
             for (int i = 0; i < normals.length; i += 3)
-                put(t.deltaTransform(normals[i], normals[i + 1], normals[i + 2]), n, c * normals.length + i);
+                put(t.deltaTransform(normals[i], normals[i + 1], normals[i + 2]).normalize(), n, c * normals.length + i);
             for (int i = 0; i < faces.length; i++)
                 f[c * faces.length + i] = faces[i] + switch (i % 3) {
                     case 0 -> c * points.length / 3;
@@ -171,6 +171,20 @@ record ObjModel(float[] points, float[] normals, float[] skin, int[] faces) {
                 f[i + 6 + k] = faces[i + 3 + k];
             }
         return new ObjModel(p, normals, skin, f);
+    }
+
+    /** @return the faces that are completely within this distance from the middle, to both sides */
+    ObjModel within(double limit) {
+        int[] f = new int[faces.length];
+        int used = 0;
+        for (int i = 0; i < faces.length; i += 9) {
+            boolean inside = true;
+            for (int k = 0; k < 9; k += 3) inside &= Math.abs(points[3 * faces[i + k]]) <= limit && Math.abs(points[3 * faces[i + k] + 2]) <= limit;
+            if (!inside) continue;
+            System.arraycopy(faces, i, f, used, 9);
+            used += 9;
+        }
+        return new ObjModel(points, normals, skin, java.util.Arrays.copyOf(f, used));
     }
 
     /** @return the models as one */
