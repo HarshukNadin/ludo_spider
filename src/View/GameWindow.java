@@ -1,0 +1,128 @@
+package View;
+
+import java.awt.Component;
+import java.awt.Rectangle;
+import java.awt.Window;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.logging.Level;
+import java.util.logging.Logger;
+import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.SwingUtilities;
+
+import javafx.application.ConditionalFeature;
+import javafx.application.Platform;
+import javafx.embed.swing.SwingNode;
+import javafx.scene.Scene;
+import javafx.scene.SubScene;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
+import javafx.stage.Stage;
+
+/**
+ * The JavaFX window of the game (CR-35). All Swing screens are inside it, and the 3D board lies on top of
+ * the place the game screen keeps for it. Drawing the board straight into a JavaFX window needs less than
+ * half the processor time of a JavaFX panel inside a Swing window, which copies every picture.
+ * If JavaFX or 3D is not available, {@link #start} returns false and the game uses the Swing window and
+ * the flat board.
+ */
+final class GameWindow {
+    private static final Logger LOG = Logger.getLogger(GameWindow.class.getName());
+    private static final Pane LAYER = new Pane();
+    private static boolean ready;
+    private static JComponent root;
+
+    private GameWindow() { }
+
+    /**
+     * Starts JavaFX. Called once, before any screen is made.
+     *
+     * @return true if the 3D window can be used
+     */
+    static boolean start() {
+        if ("2d".equals(System.getProperty("spider.board"))) return false;
+        // Up to 120 pictures a second (NFR of CR-35); a slower screen shows as many as it can.
+        if (System.getProperty("javafx.animation.pulse") == null) System.setProperty("javafx.animation.pulse", "120");
+        try {
+            CountDownLatch up = new CountDownLatch(1);
+            Platform.startup(up::countDown);
+            ready = up.await(15, TimeUnit.SECONDS) && Platform.isSupported(ConditionalFeature.SCENE3D);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException | LinkageError e) {
+            LOG.log(Level.INFO, "no JavaFX on this computer, using the flat board", e);
+        }
+        return ready;
+    }
+
+    /** @return true if the game runs in the 3D window */
+    static boolean isReady() { return ready; }
+
+    /**
+     * Shows the window.
+     *
+     * @param screens the panel with all Swing screens
+     * @param title   the window's title
+     * @param onClose runs on the Swing thread when the close button is clicked; the window stays open
+     */
+    static void show(JComponent screens, String title, Runnable onClose) {
+        root = screens;
+        Platform.runLater(() -> {
+            Platform.setImplicitExit(false);
+            SwingNode swing = new SwingNode();
+            LAYER.setPickOnBounds(false);
+            Stage stage = new Stage();
+            stage.setTitle(title);
+            stage.setScene(new Scene(new StackPane(swing, LAYER), 1280, 800, true));
+            stage.setMinWidth(1000);
+            stage.setMinHeight(720);
+            stage.setOnCloseRequest(e -> {
+                e.consume();
+                SwingUtilities.invokeLater(() -> { if (!isBlocked()) onClose.run(); });
+            });
+            stage.show();
+            swing.requestFocus();
+            SwingUtilities.invokeLater(() -> swing.setContent(screens));
+        });
+    }
+
+    /** @return true while a pop-up waits for an answer; the board and the close button then do nothing */
+    static boolean isBlocked() {
+        for (Window w : Window.getWindows()) if (w instanceof JDialog d && d.isModal() && d.isShowing()) return true;
+        return false;
+    }
+
+    /**
+     * Keeps a 3D scene exactly over a Swing component, and hides it when the component is not on the screen.
+     *
+     * @param area  the component that keeps the place
+     * @param scene the scene to show there
+     */
+    static void cover(JComponent area, SubScene scene) {
+        scene.setVisible(false);
+        Platform.runLater(() -> LAYER.getChildren().add(scene));
+        area.addHierarchyListener(e -> follow(area, scene));
+        area.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) { follow(area, scene); }
+
+            @Override
+            public void componentMoved(ComponentEvent e) { follow(area, scene); }
+        });
+    }
+
+    private static void follow(Component area, SubScene scene) {
+        boolean shown = root != null && area.isShowing() && area.getWidth() > 0;
+        Rectangle r = shown ? SwingUtilities.convertRectangle(area.getParent(), area.getBounds(), root) : new Rectangle();
+        Platform.runLater(() -> {
+            scene.setVisible(shown);
+            if (!shown) return;
+            scene.relocate(r.x, r.y);
+            scene.setWidth(r.width);
+            scene.setHeight(r.height);
+        });
+    }
+}
