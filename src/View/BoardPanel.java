@@ -15,17 +15,21 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.function.IntConsumer;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 
 import Model.Board;
+import Model.DiceResult;
 import Model.Difficulty;
 import Model.Game;
 import Model.GamePhase;
@@ -43,6 +47,7 @@ import Model.SquareType;
  * middle of its arm to the center, and the castles sit in the four corners.
  * On Medium a ring of 64 squares goes around it, and on Hard a second ring of 72 squares around
  * that (FR-2.03, FR-2.04). Cells are counted on the 15 x 15 grid, so ring cells can be -1, -2, 15 or 16.
+ * In the 3D window (CR-35) {@link Board3D} draws the board, and this panel tells it what to draw.
  */
 public class BoardPanel extends JPanel {
     private static final long serialVersionUID = 1L;
@@ -67,6 +72,10 @@ public class BoardPanel extends JPanel {
     private final List<Runnable> whenStill = new ArrayList<>();
     private Runnable onCapture = () -> { };
     private IntConsumer pieceClick;
+    /** The 3D board, or null when this panel draws the flat one. */
+    private transient Board3D board3d;
+    /** The last roll that was shown, so every roll throws the 3D die once. */
+    private transient DiceResult shownRoll;
     /** Cell size and board origin from the last paint, used to find the square under the mouse. */
     private int cellSize, originX, originY;
 
@@ -89,6 +98,29 @@ public class BoardPanel extends JPanel {
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
+        if (GameWindow.isReady()) start3D();
+    }
+
+    private void start3D() {
+        try {
+            Board3D b = new Board3D();
+            b.onPick(n -> SwingUtilities.invokeLater(() -> pick3D(n)));
+            GameWindow.cover(this, b.scene());
+            board3d = b;
+        } catch (IOException | RuntimeException e) {
+            Logger.getLogger(BoardPanel.class.getName()).log(Level.WARNING, "no 3D board, drawing the flat one", e);
+        }
+    }
+
+    /** A click on a glowing spider; the game may have moved on since, so it is checked again. */
+    private void pick3D(int number) {
+        if (GameWindow.isBlocked() || pieceClick == null || game.getPhase() != GamePhase.CHOOSING_PIECE) return;
+        for (Piece p : game.legalMoves()) {
+            if (p.getNumber() == number) {
+                pieceClick.accept(number);
+                return;
+            }
+        }
     }
 
     /**
@@ -133,11 +165,13 @@ public class BoardPanel extends JPanel {
             List<Piece> all = new ArrayList<>();
             for (Player pl : game.getPlayers()) all.addAll(pl.getPieces());
             walking.reset(all);
+            shownRoll = game.getLastRoll();
         }
         // A roll moves nothing, so a walk still going from the last move ends at once:
         // the glowing pieces that can be clicked are then drawn where they really are.
         if (game.getPhase() == GamePhase.CHOOSING_PIECE) walking.finish();
         walk.setDelay(Walk.delayFor(walking.longestWalk()));
+        if (board3d != null) show3D(!same);
         // Pause stops a walk at the square it reached (EI-UI-10, FR-5.11).
         if (game.isPaused()) walk.stop();
         else if (!walking.isStill()) walk.start();
@@ -148,6 +182,7 @@ public class BoardPanel extends JPanel {
     /** One tick of the walk. */
     private void step() {
         if (walking.step()) onCapture.run();
+        if (board3d != null) show3D(false);
         repaint();
         if (walking.isStill()) {
             walk.stop();
@@ -186,6 +221,7 @@ public class BoardPanel extends JPanel {
     void finishWalk() {
         walking.finish();
         walk.stop();
+        if (board3d != null) show3D(false);
         repaint();
         runWhenStill();
     }
@@ -195,6 +231,87 @@ public class BoardPanel extends JPanel {
      * @return the progress the piece is drawn at right now
      */
     int shownProgress(Piece piece) { return walking.shown(piece); }
+
+    // ---------- What the 3D board draws (CR-35) ----------
+
+    private void show3D(boolean newGame) {
+        Board3D b = board3d;
+        if (newGame) {
+            List<Board3D.Cell> cells = cells3D();
+            List<Board3D.Castle> castles = new ArrayList<>();
+            for (PlayerColor pc : PlayerColor.values()) {
+                Point o = castleCorner(pc);
+                castles.add(new Board3D.Castle(o.x + 3, o.y + 3, Colors.of(pc)));
+            }
+            int rings = game.getBoard().getRoutes().size() - 1;
+            Board3D.later(() -> b.build(cells, castles, rings));
+        }
+        List<Board3D.Spot> spots = spots3D();
+        Color active = game.getPhase() == GamePhase.GAME_OVER ? null : Colors.of(game.getCurrentPlayer().getColor());
+        int ms = walk.getDelay();
+        Board3D.later(() -> b.show(spots, active, ms, newGame));
+        DiceResult roll = game.getLastRoll();
+        if (roll != null && roll != shownRoll) {
+            shownRoll = roll;
+            Board3D.later(() -> b.roll(roll.normal()));
+        }
+    }
+
+    /** Every square of the board with its color and mark. */
+    List<Board3D.Cell> cells3D() {
+        List<Board3D.Cell> cells = new ArrayList<>();
+        for (Route r : game.getBoard().getRoutes()) {
+            for (Square sq : r.getSquares()) {
+                Point p = cellOf(sq);
+                PlayerColor start = startOwner(sq), arrow = arrowOwner(sq);
+                Color tile = start == null ? null : Theme.mix(Colors.of(start), Color.WHITE, 0.25f);
+                double turn = 0;
+                if (arrow != null) {
+                    Point to = afterArrow(sq, arrow);
+                    turn = Math.toDegrees(Math.atan2(to.y - p.y, to.x - p.x));
+                }
+                cells.add(switch (sq.getType()) {
+                    case PROTECTION -> new Board3D.Cell(p.x, p.y, tile, Board3D.Mark.WEB, null, 0);
+                    case QUESTION -> new Board3D.Cell(p.x, p.y, tile, Board3D.Mark.EGG, questionColor(sq.getQuestionLevel()), 0);
+                    case SURPRISE -> new Board3D.Cell(p.x, p.y, tile, Board3D.Mark.DEW, SURPRISE, 0);
+                    case ARROW -> arrow == null ? new Board3D.Cell(p.x, p.y, tile, Board3D.Mark.NONE, null, 0)
+                            : new Board3D.Cell(p.x, p.y, tile, Board3D.Mark.ARROW, Colors.of(arrow), turn);
+                    default -> new Board3D.Cell(p.x, p.y, tile, Board3D.Mark.NONE, null, 0);
+                });
+            }
+        }
+        for (PlayerColor pc : PlayerColor.values()) {
+            for (int k = 0; k < Board.HOME_PATH_LENGTH - 1; k++) {
+                Point p = homeCell(pc, k);
+                cells.add(new Board3D.Cell(p.x, p.y, Theme.mix(Colors.of(pc), Color.WHITE, 0.25f), Board3D.Mark.NONE, null, 0));
+            }
+        }
+        // The Final Home is the 3 x 3 squares in the middle, under the golden web.
+        for (int x = 6; x <= 8; x++)
+            for (int y = 6; y <= 8; y++) cells.add(new Board3D.Cell(x, y, homeColor(x, y), Board3D.Mark.NONE, null, 0));
+        return cells;
+    }
+
+    private static Color homeColor(int x, int y) {
+        for (PlayerColor pc : PlayerColor.values()) {
+            Point last = homeCell(pc, Board.HOME_PATH_LENGTH - 1);
+            if (last.x == x && last.y == y) return Theme.mix(Colors.of(pc), Color.WHITE, 0.1f);
+        }
+        return null;
+    }
+
+    /** Where every spider is drawn now. */
+    List<Board3D.Spot> spots3D() {
+        List<Board3D.Spot> spots = new ArrayList<>();
+        List<Piece> movable = game.getPhase() == GamePhase.CHOOSING_PIECE ? game.legalMoves() : List.of();
+        for (Player pl : game.getPlayers()) {
+            for (Piece pc : pl.getPieces()) {
+                Point2D.Double at = placeAt(pl, pc.getNumber(), shownProgress(pc));
+                spots.add(new Board3D.Spot(spots.size(), pc.getNumber(), Colors.of(pl.getColor()), at.x, at.y, movable.contains(pc)));
+            }
+        }
+        return spots;
+    }
 
     private static Point[] buildPath() {
         List<Point> p = new ArrayList<>();
@@ -266,7 +383,7 @@ public class BoardPanel extends JPanel {
     @Override
     protected void paintComponent(Graphics g0) {
         super.paintComponent(g0);
-        if (game == null) return;
+        if (game == null || board3d != null) return;
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -522,7 +639,7 @@ public class BoardPanel extends JPanel {
     }
 
     private static void piece(Graphics2D g, int cx, int cy, int c, Color col, int number, boolean movable) {
-        // A pawn standing on its square (3D look, CR-30); its number stays on the head for the keys 1 to 4.
-        Depth.pawn(g, cx, cy, c * 1.04, col, number, movable);
+        // A spider standing on its square (CR-35); its number is on its back for the keys 1 to 4.
+        Depth.spider(g, cx, cy, c * 1.04, col, number, movable);
     }
 }
