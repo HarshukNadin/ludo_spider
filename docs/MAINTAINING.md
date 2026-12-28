@@ -58,6 +58,10 @@ Files the game makes in `data/` while it runs (git ignores them): `questions.db`
 | `View.Cel` | The anime colors: every color has a shadow, a middle and a light tone. `ObjModel.outline` makes the ink lines. |
 | `View.Motion` | How feet step, bodies spring and things bounce, as plain numbers (`MotionTest`). |
 | `View.ObjModel` | Reads the 3D models and joins copies into one. |
+| `View.Drawing`, `Flat` | `Drawing` joins many models, colors and ink lines into one mesh with one picture, so the scene has few parts. `Flat` makes flat shapes such as webs and arrows. |
+| `View.SetupBoard` | The 3D board on the setup screen. The setup and the game share one `Board3D`; `BoardPanel` keeps track of whose board it shows. |
+| `View.Speed`, `SoundButton` | The speed of the game and the Mute button. Both keep their choice until the application closes. |
+| `Model.ComputerPlayer` | Which piece the computer moves (every legal move gets a worth), how often its answers are right, and whom it pushes. `GameController.computerActs` plays its turn step by step. |
 | `View.Walk` | Where each piece is drawn while it walks to its new square (the Model has already moved it). |
 
 ## 4. How one turn runs
@@ -92,6 +96,11 @@ Files the game makes in `data/` while it runs (git ignores them): `questions.db`
 - **The number of parts costs more than their size.** 16 spiders with 16 leg parts each used twice the
   processor time, so a standing spider is drawn with its legs joined (`Board3D.still`). The board is redrawn
   only while something moves. The limits are in PERF-6.
+- **Measure the memory with `footprint -p <pid>`** or Activity Monitor on a Mac, not with `ps`: `ps` leaves out the
+  memory of the graphics card. JavaFX keeps 16 copies of a window in which something moves, so `Main` turns off the
+  Retina resolution (`-Dprism.allowhidpi=false`), unless the game is started with `-Dspider.sharp=true`.
+- **New animations follow the speed.** In `Board3D` everything that belongs to a move gets `play` milliseconds, which
+  run faster or slower; the garden and the camera get real ones. Timers use `Speed.scaled`.
 - **To change a model or a sound,** change its script and run it; do not edit the files in `models/` or `sounds/`:
   `blender -b --factory-startup -P tools/blender/make_assets.py -- src/View/models` (made with Blender 5.3.1) and
   `python3 tools/sound/make_sounds.py src/View/sounds` (needs numpy and scipy). `queen.py` and `garden.py` in
