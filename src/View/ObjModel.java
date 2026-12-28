@@ -8,8 +8,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
+import javafx.geometry.Point3D;
 import javafx.scene.shape.TriangleMesh;
 import javafx.scene.shape.VertexFormat;
+import javafx.scene.transform.Transform;
 
 /**
  * A 3D model read from an OBJ file made by tools/blender/make_assets.py (CR-35).
@@ -17,9 +19,10 @@ import javafx.scene.shape.VertexFormat;
  *
  * @param points  x, y, z of every corner
  * @param normals x, y, z of every normal
- * @param faces   for every corner of every triangle: point, normal, and 0 for the texture
+ * @param skin    x and y in the skin picture; one 0, 0 for a model without a picture
+ * @param faces   for every corner of every triangle: point, normal, place in the picture
  */
-record ObjModel(float[] points, float[] normals, int[] faces) {
+record ObjModel(float[] points, float[] normals, float[] skin, int[] faces) {
 
     /**
      * @param name a model in the models folder, without ".obj"
@@ -34,7 +37,7 @@ record ObjModel(float[] points, float[] normals, int[] faces) {
     }
 
     static ObjModel parse(BufferedReader in) throws IOException {
-        List<Float> points = new ArrayList<>(), normals = new ArrayList<>();
+        List<Float> points = new ArrayList<>(), normals = new ArrayList<>(), skin = new ArrayList<>();
         List<Integer> faces = new ArrayList<>();
         try {
             for (String line = in.readLine(); line != null; line = in.readLine()) {
@@ -42,13 +45,17 @@ record ObjModel(float[] points, float[] normals, int[] faces) {
                 switch (t[0]) {
                     case "v" -> turned(t, points);
                     case "vn" -> turned(t, normals);
+                    case "vt" -> {
+                        skin.add(Float.parseFloat(t[1]));
+                        skin.add(1 - Float.parseFloat(t[2]));   // pictures count from the top
+                    }
                     case "f" -> {
                         if (t.length != 4) throw new IOException("only triangles are supported: " + line);
                         for (int i = 1; i <= 3; i++) {
                             String[] corner = t[i].split("/");
                             faces.add(Integer.parseInt(corner[0]) - 1);
                             faces.add(Integer.parseInt(corner[2]) - 1);
-                            faces.add(0);
+                            faces.add(corner[1].isEmpty() ? 0 : Integer.parseInt(corner[1]) - 1);
                         }
                     }
                     default -> { }
@@ -57,7 +64,8 @@ record ObjModel(float[] points, float[] normals, int[] faces) {
         } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
             throw new IOException("the 3D model is damaged", e);
         }
-        return new ObjModel(floats(points), floats(normals), faces.stream().mapToInt(Integer::intValue).toArray());
+        if (skin.isEmpty()) skin.addAll(List.of(0f, 0f));
+        return new ObjModel(floats(points), floats(normals), floats(skin), faces.stream().mapToInt(Integer::intValue).toArray());
     }
 
     private static void turned(String[] t, List<Float> to) {
@@ -93,7 +101,38 @@ record ObjModel(float[] points, float[] normals, int[] faces) {
             for (int i = 0; i < faces.length; i++)
                 f[n * faces.length + i] = i % 3 == 0 ? faces[i] + n * points.length / 3 : faces[i];
         }
-        return new ObjModel(p, normals, f);
+        return new ObjModel(p, normals, skin, f);
+    }
+
+    /**
+     * Like {@link #repeated}, but every copy can also be turned.
+     *
+     * @param places where every copy goes; only moves and turns
+     * @return the copies together
+     */
+    ObjModel posed(List<Transform> places) {
+        float[] p = new float[points.length * places.size()], n = new float[normals.length * places.size()];
+        int[] f = new int[faces.length * places.size()];
+        for (int c = 0; c < places.size(); c++) {
+            Transform t = places.get(c);
+            for (int i = 0; i < points.length; i += 3)
+                put(t.transform(points[i], points[i + 1], points[i + 2]), p, c * points.length + i);
+            for (int i = 0; i < normals.length; i += 3)
+                put(t.deltaTransform(normals[i], normals[i + 1], normals[i + 2]), n, c * normals.length + i);
+            for (int i = 0; i < faces.length; i++)
+                f[c * faces.length + i] = faces[i] + switch (i % 3) {
+                    case 0 -> c * points.length / 3;
+                    case 1 -> c * normals.length / 3;
+                    default -> 0;
+                };
+        }
+        return new ObjModel(p, n, skin, f);
+    }
+
+    private static void put(Point3D from, float[] to, int at) {
+        to[at] = (float) from.getX();
+        to[at + 1] = (float) from.getY();
+        to[at + 2] = (float) from.getZ();
     }
 
     /** @return the model as a JavaFX mesh */
@@ -101,7 +140,7 @@ record ObjModel(float[] points, float[] normals, int[] faces) {
         TriangleMesh m = new TriangleMesh(VertexFormat.POINT_NORMAL_TEXCOORD);
         m.getPoints().setAll(points);
         m.getNormals().setAll(normals);
-        m.getTexCoords().setAll(0, 0);
+        m.getTexCoords().setAll(skin);
         m.getFaces().setAll(faces);
         return m;
     }

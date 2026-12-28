@@ -9,6 +9,9 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import javafx.scene.transform.Rotate;
+import javafx.scene.transform.Translate;
+
 /** Reading the Blender models (CR-35). */
 class ObjModelTest {
     private static ObjModel parse(String text) throws IOException {
@@ -32,6 +35,25 @@ class ObjModelTest {
         assertEquals(17, m.points()[11]);
         assertEquals(3, m.faces()[9], "the copy uses its own corners");
         assertEquals(0, m.faces()[10], "but the same normals");
+    }
+
+    @Test
+    void posedMovesAndTurnsEveryCopy() throws IOException {
+        ObjModel m = parse("v 1 0 0\nv 0 0 0\nv 0 1 0\nvn 1 0 0\nf 1//1 2//1 3//1\n")
+                .posed(List.of(new Translate(5, 0, 0), new Rotate(90, Rotate.Z_AXIS)));
+        assertEquals(6, m.points()[0], 1e-5);
+        assertArrayEquals(new float[] {0, 1, 0}, java.util.Arrays.copyOfRange(m.points(), 9, 12), 1e-5f);
+        assertArrayEquals(new float[] {1, 0, 0, 0, 1, 0}, m.normals(), 1e-5f, "a move does not change a direction, a turn does");
+        assertEquals(3, m.faces()[9]);
+        assertEquals(1, m.faces()[10], "every copy has its own directions");
+    }
+
+    @Test
+    void aSkinPictureIsReadFromTheTop() throws IOException {
+        ObjModel m = parse("v 0 0 0\nv 1 0 0\nv 0 1 0\nvt 0.25 0.25\nvt 1 0\nvt 0 1\nvn 0 0 1\nf 1/1/1 2/2/1 3/3/1\n");
+        assertArrayEquals(new float[] {0.25f, 0.75f, 1, 1, 0, 0}, m.skin());
+        assertArrayEquals(new int[] {0, 0, 0, 1, 0, 1, 2, 0, 2}, m.faces());
+        assertArrayEquals(new float[] {0, 0}, parse(TRIANGLE).skin(), "a plain model still needs one place");
     }
 
     @Test
