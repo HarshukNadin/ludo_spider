@@ -2,7 +2,7 @@
 
 This guide is for a developer who joins the project, for example the group that receives our code in
 the Swap exercise. It says where things are and how a turn runs through the code. The rules themselves
-are in the SRS (`docs/SRS_Spider.docx`, version 1.8); the requirement IDs below (FR-x.xx) point there.
+are in the SRS (`docs/SRS_Spider.docx`, version 1.9); the requirement IDs below (FR-x.xx) point there.
 
 Questions about the code: write to our contact person, who is listed in the Swap sheet.
 
@@ -16,18 +16,20 @@ Questions about the code: write to our contact person, who is listed in the Swap
 
 Java 17 or newer. The jar looks for `data/` next to it; another folder can be given as the first argument.
 In Eclipse: import as a Java project, mark `src` and `test` as source folders, add JUnit 5 and
-`lib/sqlite-jdbc-3.42.0.0.jar` to the build path, and run `Main` with the project folder as working directory.
+all jars in `lib/` to the build path, and run `Main` with the project folder as working directory.
 
 Every pull request runs the same build and tests on GitHub, plus PMD (rules and the reasons for each in
-`config/pmd-rules.xml`). There are 355 tests; all of them pass on `main`.
+`config/pmd-rules.xml`). There are 367 tests.
 
 ## 2. Where things are (MVC)
 
 ```
 src/Main.java          finds data/ and starts AppController
 src/Model/             the rules and the files; no Swing at all
-src/View/              Swing screens; they draw what the Model says and report clicks
+src/View/              Swing screens and the 3D board; they draw what the Model says and report clicks
+                       models/ (3D models, OBJ) and sounds/ (WAV) are packed into the jar
 src/Controller/        connects the two: one controller per screen, AppController switches screens
+tools/                 scripts that make the models (Blender) and the sounds (Python)
 test/                  JUnit 5, in the same packages as the code they test
 data/                  questions.csv (the starting questions), game_history.csv (course format)
 ```
@@ -51,6 +53,9 @@ Files the game makes in `data/` while it runs (git ignores them): `questions.db`
 | `Model.SavedGame` | Saves a running game to a file and loads it back. |
 | `Controller.GameController` | Buttons and keys of the game screen call `Game`; game events update the screen and open dialogs. |
 | `View.GameView`, `BoardPanel` | The game screen and the board drawing. `BoardPanel` maps every square to a cell of a 15 x 15 grid. |
+| `View.GameWindow` | The JavaFX window. All Swing screens are inside it, and the 3D board lies over the place of `BoardPanel`. If JavaFX or 3D is missing, `start` returns false and the game uses the Swing window and the flat board. |
+| `View.Board3D` | The 3D scene: squares, spiders, the die and the queen. `BoardPanel` tells it what to show (`cells3D`, `spots3D`); it knows nothing about the rules. |
+| `View.ObjModel` | Reads the 3D models and joins copies into one. |
 | `View.Walk` | Where each piece is drawn while it walks to its new square (the Model has already moved it). |
 
 ## 4. How one turn runs
@@ -79,6 +84,15 @@ Files the game makes in `data/` while it runs (git ignores them): `questions.db`
 - **Moves on the screen are drawn as walks.** `Walk` walks a piece through every progress between its old
   and new one. A move that should look like a jump needs its own rule there (leaving the castle already
   has one).
+- **Swing and JavaFX have one thread each.** Change Swing parts on the Swing thread and the 3D scene on the
+  JavaFX thread (`Board3D.later`). Never make a JavaFX object in a static field of a class that is loaded before
+  `GameWindow.start` has worked: without the 3D libraries that stops the game.
+- **The number of parts costs more than their size.** 16 spiders with 16 leg parts each used twice the
+  processor time, so a standing spider is drawn with its legs joined (`Board3D.still`). The board is redrawn
+  only while something moves. The limits are in PERF-6.
+- **To change a model or a sound,** change its script and run it; do not edit the files in `models/` or `sounds/`:
+  `blender -b --factory-startup -P tools/blender/make_assets.py -- src/View/models` (made with Blender 5.3.1) and
+  `python3 tools/sound/make_sounds.py src/View/sounds` (needs numpy and scipy).
 - **Random things take a `Random`.** Pass a seeded `Random` in tests, and use `game.roll(new DiceResult(n, m))`
   to choose the dice.
 - **Saved games have a version.** `SavedGame.VERSION` is written in the file; change it if the file format
@@ -96,6 +110,7 @@ The test classes are named after what they check. Useful ones to start with:
 | `GameStateTest` | what each phase allows |
 | `QuestionSquareTest`, `PushOpponentTest` | question and surprise squares |
 | `BoardTest`, `OuterBoardTest`, `BoardPanelTest` | the squares of each level and where they are drawn |
+| `Board3DTest`, `ObjModelTest` | what the 3D board is told to draw, and reading the models |
 | `SavedGameTest` | saving and loading a game |
 | `GameControllerTest`, `KeyboardTest` | the game screen's buttons and keys |
 
