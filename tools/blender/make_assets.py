@@ -184,6 +184,97 @@ def leg_lower():
                 [0.019, 0.017, 0.011, 0.004])
 
 
+# ---------- the queen: she kicks captured spiders home ----------
+
+QUEEN_ABDOMEN, QUEEN_R = Vector((0, -0.27, 0.31)), Vector((0.2, 0.28, 0.19))
+QUEEN_KNEE, QUEEN_FOOT = Vector((0.24, 0, 0.2)), Vector((0.23, 0, -0.42))
+QUEEN_HIPS = [(0.085, 0.18, 58), (0.105, 0.13, 20), (0.105, 0.075, -18), (0.085, 0.02, -54)]
+
+
+def on_queen(v, phi, lift=1.015):
+    r = math.sqrt(max(0.0, 1 - v * v))
+    offset = Vector((r * math.sin(phi) * QUEEN_R.x, v * QUEEN_R.y, r * math.cos(phi) * QUEEN_R.z))
+    return QUEEN_ABDOMEN + offset * lift
+
+
+def queen_body():
+    """Heavier than the others, with a row of thorns on each side of the abdomen and long fangs."""
+    parts = [ball(QUEEN_ABDOMEN, QUEEN_R, 36, 22), ball((0, 0.1, 0.23), (0.135, 0.15, 0.095), 28, 16),
+             ball((0, -0.03, 0.235), (0.06, 0.08, 0.055), 14, 8)]
+    for s in (-1, 1):
+        for v in (0.55, 0.2, -0.15, -0.5):
+            foot, out = on_queen(v, s * 0.95, 0.97), on_queen(v, s * 0.95, 1.0) - QUEEN_ABDOMEN
+            parts.append(tube([foot, foot + out.normalized() * 0.04, foot + out.normalized() * 0.075 + Vector((0, -0.02, 0.012))],
+                              [0.022, 0.013, 0.002], 6))
+        parts.append(tube([(0.042 * s, 0.215, 0.215), (0.052 * s, 0.275, 0.165), (0.03 * s, 0.27, 0.075)], [0.032, 0.028, 0.004]))
+        parts.append(tube([(0.08 * s, 0.205, 0.21), (0.115 * s, 0.29, 0.235), (0.1 * s, 0.345, 0.14)], [0.018, 0.017, 0.009], 6))
+    return join(parts, "queen_body")
+
+
+def queen_marking():
+    """A golden hourglass with a chevron in front of it and one behind."""
+    def patch(rows):
+        n, verts, faces = 12, [], []
+        for v, half in rows:
+            verts += [on_queen(v, half * (2 * i / n - 1)) for i in range(n + 1)]
+        for r in range(len(rows) - 1):
+            for i in range(n):
+                a = r * (n + 1) + i
+                faces.append((a, a + n + 1, a + n + 2, a + 1))
+        o = mesh("patch", verts, faces)
+        if o.data.polygons[0].normal.z < 0:
+            o.data.flip_normals()
+        return o
+
+    parts = [patch([(0.34, 0.40), (0.24, 0.27), (0.12, 0.11), (0.05, 0.06), (-0.02, 0.11), (-0.14, 0.29), (-0.26, 0.44)])]
+    for v0 in (0.66, -0.42):
+        verts, faces, n = [], [], 16
+        for i in range(n + 1):
+            u = 2 * i / n - 1
+            w = 0.1 * (1 - 0.7 * abs(u))
+            verts += [on_queen(v0 - 0.22 * abs(u) + w / 2, u * 0.75), on_queen(v0 - 0.22 * abs(u) - w / 2, u * 0.75)]
+        faces = [(2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2) for i in range(n)]
+        o = mesh("chevron", verts, faces)
+        if o.data.polygons[0].normal.z < 0:
+            o.data.flip_normals()
+        parts.append(o)
+    return join(parts, "queen_marking")
+
+
+def queen_eyes():
+    parts = []
+    for s in (-1, 1):
+        for at, r in (((0.045 * s, 0.225, 0.268), 0.036), ((0.098 * s, 0.185, 0.27), 0.022),
+                      ((0.1 * s, 0.135, 0.295), 0.016)):
+            parts.append(ball(at, (r, r, r), 14, 8))
+    return join(parts, "queen_eyes")
+
+
+def queen_crown():
+    """A band with seven points, a pearl on each."""
+    parts, n, at = [], 7, Vector((0, 0.1, 0.318))
+    parts.append(ring(0.082, 0.011, 0, 28, 6))
+    parts.append(ring(0.087, 0.008, 0.028, 28, 6))
+    for i in range(n):
+        a = 2 * math.pi * i / n + math.pi / 2
+        c, s = math.cos(a), math.sin(a)
+        parts.append(tube([(0.084 * c, 0.084 * s, 0), (0.09 * c, 0.09 * s, 0.05), (0.102 * c, 0.102 * s, 0.105)], [0.024, 0.017, 0.004], 6))
+        parts.append(ball((0.103 * c, 0.103 * s, 0.112), (0.013, 0.013, 0.013), 8, 6))
+    o = join(parts, "queen_crown")
+    for v in o.data.vertices:
+        v.co += at
+    return o
+
+
+def queen_upper():
+    return tube([(0, 0, 0), QUEEN_KNEE * 0.5 + Vector((0, 0, 0.035)), QUEEN_KNEE], [0.028, 0.032, 0.024])
+
+
+def queen_lower():
+    return tube([(0, 0, 0), QUEEN_FOOT * 0.3 + Vector((0.05, 0, 0)), QUEEN_FOOT * 0.7 + Vector((0.035, 0, 0)), QUEEN_FOOT],
+                [0.024, 0.022, 0.014, 0.004])
+
+
 # ---------- the board ----------
 
 def tile():
@@ -288,6 +379,8 @@ def die_pips():
 MODELS = {
     "spider_body": spider_body, "spider_marking": spider_marking, "spider_eyes": spider_eyes,
     "leg_upper": leg_upper, "leg_lower": leg_lower,
+    "queen_body": queen_body, "queen_marking": queen_marking, "queen_eyes": queen_eyes, "queen_crown": queen_crown,
+    "queen_upper": queen_upper, "queen_lower": queen_lower,
     "tile": tile, "egg_sac": egg_sac, "egg_silk": egg_silk, "dewdrop": dewdrop, "nest": nest,
     "web_small": lambda: web(0.40, 8, 3, 0.012, "web_small"),
     "web_large": lambda: web(12.0, 24, 13, 0.03, "web_large"),
@@ -353,6 +446,27 @@ def standing_spider(at, color, silk, black, turn=0.0):
     root.rotation_euler.z = turn
 
 
+def standing_queen(at, turn, size):
+    root = bpy.data.objects.new("queen", None)
+    bpy.context.collection.objects.link(root)
+    dark, gold = material("queen", (58, 14, 34), 0.25), material("queen gold", (222, 178, 84), 0.3, 0.7)
+    parts = [place(queen_body(), (0, 0, 0), dark), place(queen_marking(), (0, 0, 0), gold),
+             place(queen_eyes(), (0, 0, 0), material("ruby", (200, 24, 40), 0.05)), place(queen_crown(), (0, 0, 0), gold)]
+    for side in (-1, 1):
+        for x, y, yaw in QUEEN_HIPS:
+            hip = bpy.data.objects.new("hip", None)
+            bpy.context.collection.objects.link(hip)
+            hip.location = (x * side, y, 0.22)
+            hip.rotation_euler.z = math.radians(yaw if side > 0 else 180 - yaw)
+            hip.parent = root
+            for part, pos in ((queen_upper(), (0, 0, 0)), (queen_lower(), QUEEN_KNEE)):
+                place(part, pos, dark)
+                part.parent = hip
+    for p in parts:
+        p.parent = root
+    root.location, root.rotation_euler.z, root.scale = at, turn, (size, size, size)
+
+
 def shoot(path, eye, target, lens, size, samples=48):
     bpy.ops.object.camera_add(location=eye)
     cam = bpy.context.object
@@ -387,6 +501,7 @@ def preview(path):
     for i in range(4):
         for j in range(2):
             place(tile(), (i - 1.5, 0.5 - j, 0), stone)
+    standing_queen((0, 2.6, 0), math.pi * 1.06, 2.9)
     for i, turn in enumerate((math.pi, math.pi * 0.8, math.pi * 1.25, 0)):
         standing_spider((i - 1.5, 0.5, 0), colors[i], silk, black, turn)
     place(egg_sac(), (-1.5, -0.5, 0), colors[1])
@@ -396,7 +511,7 @@ def preview(path):
     for part, mat in ((die_body(), silk), (die_pips(), black)):
         part.scale = (0.55, 0.55, 0.55)
         place(part, (1.5, -0.5, 0.28), mat, 0.5)
-    shoot(path, (0, -4.6, 4.4), (0, 0, 0.05), 50, (1200, 760))
+    shoot(path, (0, -5.4, 5.6), (0, 0.9, 0.2), 42, (1200, 900))
 
 
 def hero(path):
