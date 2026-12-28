@@ -85,7 +85,7 @@ final class GameWindow {
             layer.setPickOnBounds(false);
             Stage stage = new Stage();
             stage.setTitle(title);
-            stage.setScene(new Scene(new StackPane(swing, layer), 1280, 800, true));
+            stage.setScene(new Scene(new StackPane(swing, layer), 1280, 800));
             stage.setMinWidth(1180);   // the players' rows on the setup screen need this
             stage.setMinHeight(720);
             stage.setOnCloseRequest(e -> {

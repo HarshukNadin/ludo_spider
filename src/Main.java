@@ -52,6 +52,9 @@ public class Main {
             if (!Files.isRegularFile(self)) return false;   // started from Eclipse, not from the jar
             List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString()));
             command.addAll(LIGHT);
+            // On a Retina display JavaFX keeps 16 copies of the window; in full resolution they alone take 250 MB.
+            boolean mac = System.getProperty("os.name", "").startsWith("Mac");
+            if (mac && !Boolean.getBoolean("spider.sharp")) command.add("-Dprism.allowhidpi=false");
             for (String key : System.getProperties().stringPropertyNames())
                 if (key.startsWith("spider.")) command.add("-D" + key + "=" + System.getProperty(key));
             command.addAll(List.of("-cp", self.toString(), "Main"));
