@@ -159,13 +159,15 @@ final class Board3D {
         public void handle(long now) {
             double ms = last == 0 ? 0 : Math.min(100, (now - last) / 1e6);
             last = now;
+            // What belongs to a move follows the speed of the game; the garden and the camera do not.
+            double play = ms / Speed.current().factor();
             if (frozen > 0) {
-                frozen -= ms;
-                burst.tick(ms);
+                frozen -= play;
+                burst.tick(play);
                 return;
             }
-            boolean busy = puffs.tick(ms) | die.tick(ms) | queen.tick(ms) | view.tick(ms) | burst.tick(ms);
-            for (Spider s : spiders) busy |= s.tick(ms);
+            boolean busy = puffs.tick(play) | die.tick(play) | queen.tick(play) | view.tick(ms) | burst.tick(play);
+            for (Spider s : spiders) busy |= s.tick(play);
             if (!life.tick(ms) && !busy) {
                 stop();
                 running = false;

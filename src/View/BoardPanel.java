@@ -68,6 +68,8 @@ public class BoardPanel extends JPanel {
     // ---------- Walking square by square (EI-UI-10, CR-33) ----------
     /** Where each piece is drawn; it walks one step per tick toward the Model's progress. */
     private final Walk<Piece> walking = new Walk<>(Piece::getProgress);
+    /** Time of one step at the normal speed. */
+    private int stepMs = Walk.STEP_MS;
     private final Timer walk = new Timer(Walk.STEP_MS, e -> step());
     private final List<Runnable> whenStill = new ArrayList<>();
     private Runnable onCapture = () -> { };
@@ -177,7 +179,9 @@ public class BoardPanel extends JPanel {
         // A roll moves nothing, so a walk still going from the last move ends at once:
         // the glowing pieces that can be clicked are then drawn where they really are.
         if (game.getPhase() == GamePhase.CHOOSING_PIECE) walking.finish();
-        walk.setDelay(Walk.delayFor(walking.longestWalk()));
+        stepMs = Walk.delayFor(walking.longestWalk());
+        walk.setDelay(Speed.scaled(stepMs));
+        walk.setInitialDelay(walk.getDelay());
         if (board3d != null) show3D(!same);
         // Pause stops a walk at the square it reached (EI-UI-10, FR-5.11).
         if (game.isPaused()) walk.stop();
@@ -267,7 +271,7 @@ public class BoardPanel extends JPanel {
         }
         List<Board3D.Spot> spots = spots3D();
         Color active = game.getPhase() == GamePhase.GAME_OVER ? null : Colors.of(game.getCurrentPlayer().getColor());
-        int ms = walk.getDelay();
+        int ms = stepMs;   // the 3D board follows the speed itself
         boolean awake = game.getPhase() != GamePhase.PAUSED, rolls = game.getPhase() == GamePhase.WAITING_FOR_ROLL && !game.getCurrentPlayer().isComputer();
         Board3D.later(() -> {
             b.show(spots, active, ms, newGame);

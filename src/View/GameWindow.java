@@ -78,6 +78,7 @@ final class GameWindow {
      */
     static void show(JComponent screens, String title, Runnable onClose) {
         root = screens;
+        screens.setMinimumSize(new java.awt.Dimension(1, 1));   // the window decides, or the screens hang over its edge
         Platform.runLater(() -> {
             Platform.setImplicitExit(false);
             SwingNode swing = new SwingNode();
@@ -85,7 +86,7 @@ final class GameWindow {
             Stage stage = new Stage();
             stage.setTitle(title);
             stage.setScene(new Scene(new StackPane(swing, layer), 1280, 800, true));
-            stage.setMinWidth(1000);
+            stage.setMinWidth(1180);   // the players' rows on the setup screen need this
             stage.setMinHeight(720);
             stage.setOnCloseRequest(e -> {
                 e.consume();

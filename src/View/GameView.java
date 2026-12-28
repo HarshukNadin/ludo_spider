@@ -51,6 +51,9 @@ import Model.Question;
 public class GameView extends JPanel {
     private static final long serialVersionUID = 1L;
 
+    /** When the blow is in capture.wav; the queen on the 3D board hits at the same time. */
+    private static final int BLOW_MS = 700;
+
     private final BoardPanel board = new BoardPanel();
     private final JLabel difficulty = Theme.label(" ", Theme.SMALL, Theme.MUTED);
 
@@ -68,7 +71,6 @@ public class GameView extends JPanel {
     private final JButton[] pieceButtons = new JButton[Player.PIECES];
     private final JPanel pieceRow = transparent(new GridLayout(1, Player.PIECES, 6, 0));
     private final JLabel shortcut = Theme.label(" ", Theme.SMALL, Color.WHITE);
-    private final List<JLabel> turnTexts = List.of(turnOf, turnName, turnColor, times, move, instruction, shortcut);
 
     private final JPanel playerRows = transparent(null);
     private final JTextArea log = new JTextArea();
@@ -76,6 +78,12 @@ public class GameView extends JPanel {
     private final JButton pause = Theme.secondary("Pause");
     /** Turns the game sounds off and on; the choice is kept until the application closes (EI-UI-10). */
     private final JButton mute = Theme.secondary(Sound.isMuted() ? "Sound on" : "Mute");
+
+    /** Changes how fast the game goes; also kept until the application closes (CR-37). */
+    private final JButton speed = Theme.secondary(" ");
+    /** Stands where the buttons are while the computer plays, so nothing jumps. */
+    private final JLabel computerPlays = Theme.label("•  •  •", Theme.HEADING, Color.WHITE);
+    private final List<JLabel> turnTexts = List.of(turnOf, turnName, turnColor, times, move, instruction, shortcut, computerPlays);
 
     /** Builds the screen; it shows a game once {@link #render} is called. */
     public GameView() {
@@ -93,7 +101,7 @@ public class GameView extends JPanel {
         mute.setToolTipText("Turn the sounds off or on (M)");
         mute.getAccessibleContext().setAccessibleName("Sound on or off");
         mute.addActionListener(e -> toggleSound());
-        board.onCapture(() -> Sound.play(Sound.Effect.CAPTURE));
+        board.onCapture(() -> Sound.playFor(Sound.Effect.CAPTURE, BLOW_MS));
         board.onDieClick(() -> roll.doClick(0));   // does nothing while the button is off
         for (JButton b : List.of(quit, pause, mute)) {
             b.setFont(Theme.SMALL);
@@ -103,8 +111,20 @@ public class GameView extends JPanel {
         // Three buttons fill the row; the board's level goes on the line under them (EI-UI-10 added Mute).
         top.add(topButtons, BorderLayout.CENTER);
         difficulty.setBorder(BorderFactory.createEmptyBorder(4, 2, 0, 0));
-        top.add(difficulty, BorderLayout.SOUTH);
-        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
+        speed.setFont(Theme.SMALL);
+        speed.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+        speed.setToolTipText("Slow, normal, fast or very fast (S)");
+        speed.addActionListener(e -> {
+            Speed.set(Speed.current().next());
+            showSpeed();
+        });
+        showSpeed();
+        JPanel second = transparent(new BorderLayout());
+        second.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        second.add(difficulty, BorderLayout.WEST);
+        second.add(speed, BorderLayout.EAST);
+        top.add(second, BorderLayout.SOUTH);
+        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
         side.add(top);
         side.add(Box.createVerticalStrut(10));
         side.add(buildTurnCard());
@@ -131,6 +151,7 @@ public class GameView extends JPanel {
         key("N", next);
         key("P", pause);
         key("M", mute);
+        key("S", speed);
         key("ESCAPE", quit);
         for (int i = 0; i < Player.PIECES; i++) {
             key(String.valueOf(i + 1), pieceButtons[i]);
@@ -168,12 +189,15 @@ public class GameView extends JPanel {
         }
         turnCard.add(roll);
         turnCard.add(next);
+        turnCard.add(computerPlays);
         turnCard.add(pieceRow);
         turnCard.add(Box.createVerticalStrut(8));
         turnCard.add(shortcut);
         for (Component c : turnCard.getComponents()) ((JComponent) c).setAlignmentX(LEFT_ALIGNMENT);
         roll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
         next.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+        computerPlays.setPreferredSize(roll.getPreferredSize());
+        computerPlays.setMaximumSize(roll.getPreferredSize());
         pieceRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         dice.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
         turnCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 330));
@@ -250,7 +274,7 @@ public class GameView extends JPanel {
             case GAME_OVER -> "Back to the menu to play again.";
             case PAUSED -> "The game is paused. Click Resume or press P to go on.";
         } + "</body></html>");
-        shortcut.setText(robot && !over && phase != GamePhase.PAUSED ? "Press P to pause the game." : switch (phase) {
+        shortcut.setText(robot && !over && phase != GamePhase.PAUSED ? "Press P to pause, or S for another speed." : switch (phase) {
             case WAITING_FOR_ROLL -> GameWindow.isReady() ? "Or click the die, or press R or Space." : "Shortcut: press R or Space.";
             case NO_MOVE -> "Shortcut: press Enter or Space.";
             case CHOOSING_PIECE -> movable.size() == 1 ? " " : "Shortcut: press the piece number, or click it.";
@@ -259,9 +283,11 @@ public class GameView extends JPanel {
         // Pause stops the game time and every action until Resume (FR-5.11).
         pause.setText(phase == GamePhase.PAUSED ? "Resume" : "Pause");
         pause.setEnabled(!over && (robot || phase != GamePhase.ANSWERING_QUESTION));
-        roll.setVisible(phase != GamePhase.CHOOSING_PIECE && phase != GamePhase.NO_MOVE);
-        next.setVisible(phase == GamePhase.NO_MOVE);
-        pieceRow.setVisible(phase == GamePhase.CHOOSING_PIECE);
+        boolean watching = robot && !over;
+        computerPlays.setVisible(watching);
+        roll.setVisible(!watching && phase != GamePhase.CHOOSING_PIECE && phase != GamePhase.NO_MOVE);
+        next.setVisible(!watching && phase == GamePhase.NO_MOVE);
+        pieceRow.setVisible(!watching && phase == GamePhase.CHOOSING_PIECE);
         roll.setEnabled(phase == GamePhase.WAITING_FOR_ROLL && !robot);
         next.setEnabled(!robot);
         for (int i = 0; i < Player.PIECES; i++) {
@@ -285,7 +311,7 @@ public class GameView extends JPanel {
             boolean active = pl == game.getCurrentPlayer() && game.getPhase() != GamePhase.GAME_OVER;
             PlayerRow row = new PlayerRow(Colors.of(pl.getColor()), active);
             row.add(new Dot(Colors.of(pl.getColor()), active), BorderLayout.WEST);
-            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b>" + (pl.isComputer() ? " <span style='font-size:9pt; color:#CDB3B0'>computer</span>" : "") + "<br><span style='font-size:9pt; color:#CDB3B0'>"
+            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b>" + (pl.isComputer() && !pl.getName().startsWith("Computer") ? " <span style='font-size:9pt; color:#CDB3B0'>computer</span>" : "") + "<br><span style='font-size:9pt; color:#CDB3B0'>"
                     + castle + " in castle, " + onBoard + " on board, " + home + " home</span></html>",
                     Theme.SMALL, Theme.TEXT), BorderLayout.CENTER);
             // The four pieces at a glance: faded in the castle, full color on the board, a gold ring when home.
@@ -531,6 +557,14 @@ public class GameView extends JPanel {
 
     /** @return true when the pause button can be used */
     public boolean isPauseEnabled() { return pause.isEnabled(); }
+
+    private void showSpeed() {
+        speed.setText("Speed: " + Speed.current().shown());
+        speed.getAccessibleContext().setAccessibleName(speed.getText());
+    }
+
+    /** @return the text on the speed button, for example Speed: Fast */
+    public String getSpeedText() { return speed.getText(); }
 
     /** Mute, or Sound on when the sound is off (EI-UI-10). */
     void toggleSound() {

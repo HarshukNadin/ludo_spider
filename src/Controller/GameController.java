@@ -16,6 +16,7 @@ import Model.Question;
 import Model.SavedGame;
 import View.GameView;
 import View.Sound;
+import View.Speed;
 
 /** Turns button clicks into Model calls, and redraws the View when the Model changes. */
 public class GameController {
@@ -140,6 +141,7 @@ public class GameController {
     private void letComputerPlay() {
         computerTurn.stop();
         if (game == null || !game.getCurrentPlayer().isComputer() || game.isPaused() || game.getPhase() == GamePhase.GAME_OVER) return;
+        computerTurn.setInitialDelay(Speed.scaled(THINK_DELAY));
         computerTurn.start();
     }
 
@@ -181,7 +183,10 @@ public class GameController {
         // Every change cancels a waiting automatic move, so it never moves for a later turn.
         autoMove.stop();
         boolean person = !g.getCurrentPlayer().isComputer();
-        if (g == game && person && onlyMove(g) != null) autoMove.start();
+        if (g == game && person && onlyMove(g) != null) {
+            autoMove.setInitialDelay(Speed.scaled(AUTO_MOVE_DELAY));
+            autoMove.start();
+        }
         if (g == game) letComputerPlay();
         switch (event.type()) {
             case ROLLED, NO_MOVE -> view.playSound(Sound.Effect.ROLL);
