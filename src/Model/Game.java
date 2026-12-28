@@ -365,12 +365,14 @@ public class Game {
         // Count the answer for the administrator's question statistics (FR-6.14, CR-34).
         // The computer does not read the question, so its answers would only spoil the numbers (CR-36).
         if (questionBank != null && !getCurrentPlayer().isComputer()) questionBank.recordAnswer(pendingQuestion.getId(), right);
+        int from = questionPiece.getProgress();
         Integer to = walk(questionPiece, right ? steps : -steps);
         if (to != null) questionPiece.setProgress(to);
         String wrong = answer == TIME_UP ? "Time is up. " : "Wrong answer. ";
         StringBuilder msg = new StringBuilder(right ? "Correct! " : wrong + "The right answer was " + rightAnswer(pendingQuestion) + ". ");
-        msg.append("Piece ").append(questionPiece.getNumber()).append(right ? " moves " + steps + " forward." : " moves " + steps + " back.");
-        captureAt(questionPiece, msg);
+        msg.append("Piece ").append(questionPiece.getNumber())
+                .append(told(questionPiece, from, steps, to, right ? " forward." : " back."));
+        if (to != null) captureAt(questionPiece, msg);
         pendingQuestion = null;
         questionPiece = null;
         endMove(msg.toString());
@@ -416,12 +418,16 @@ public class Game {
             case GO_TO_FINAL_HOME -> piece.setProgress(piece.getOwner().getFinalIndex());
             case BACK_TO_CASTLE -> piece.sendToCastle();
             case THREE_STEPS_BACK -> {
+                int from = piece.getProgress();
                 Integer to = walk(piece, -3);
-                if (to != null) piece.setProgress(to);
-                // Moving back follows the normal rules, so it can capture (FR-4.06).
-                StringBuilder captured = new StringBuilder();
-                captureAt(piece, captured);
-                return s.getMessage() + captured;
+                StringBuilder more = new StringBuilder();
+                if (to == null || from - to < 3) more.append(" It").append(told(piece, from, 3, to, " back."));
+                if (to != null) {
+                    piece.setProgress(to);
+                    // Moving back follows the normal rules, so it can capture (FR-4.06).
+                    captureAt(piece, more);
+                }
+                return s.getMessage() + more;
             }
             case SKIP_NEXT_TURN -> piece.getOwner().setSkipNextTurn(true);
             case ULTRABOOST_ROLL -> ultraBoostNext = true;
@@ -496,10 +502,12 @@ public class Game {
                 .append(" pushes ").append(opponent.getName()).append(": the die shows ").append(die)
                 .append(", so piece ").append(target.getNumber()).append(" goes back ").append(steps)
                 .append(steps == 1 ? " square." : " squares.");
+        int from = target.getProgress();
         Integer to = walk(target, -steps);
         if (to == null) {
             msg.append(" A Double Block stops it, so it stays.");
         } else {
+            if (from - to < steps) msg.append(" It").append(told(target, from, steps, to, " back."));
             target.setProgress(to);
             captureAt(target, msg);
         }
@@ -526,6 +534,24 @@ public class Game {
         return pos == piece.getProgress() && steps != 0 ? null : pos;
     }
 
+    /**
+     * What a piece really did, because it can be stopped before it has made all its steps.
+     *
+     * @param piece the piece
+     * @param from  its progress before
+     * @param steps the steps it should make
+     * @param to    where it stopped, or null if it could not move
+     * @param way   " forward." or " back."
+     */
+    private static String told(Piece piece, int from, int steps, Integer to, String way) {
+        int made = to == null ? 0 : Math.abs(to - from);
+        if (made == steps) return " moves " + steps + way;
+        String why = to != null && to == 0 ? "its start square"
+                : from + steps > piece.getOwner().getFinalIndex() && " forward.".equals(way) ? "the Final Home, which needs an exact number"
+                : "a Double Block";
+        return made == 0 ? " stays, stopped by " + why + "." : " moves only " + made + way.replace(".", "") + ", stopped by " + why + ".";
+    }
+
     private boolean blockedByOpponent(Player mover, int progress) {
         Square square = board.squareAt(mover.getColor(), progress);
         if (square == null) return false;
@@ -542,10 +568,15 @@ public class Game {
 
     private void captureAt(Piece piece, StringBuilder msg) {
         Square square = piece.getSquare();
-        if (square == null || square.getType().isSafe()) return;
+        if (square == null) return;
         for (Player other : players) {
             if (other == piece.getOwner()) continue;
             List<Piece> there = piecesAt(other, square);
+            if (square.getType().isSafe()) {
+                // Two players on one square look like a mistake, so the players are told why (FR-4.02).
+                if (!there.isEmpty()) msg.append(" This square is safe, so ").append(other.getName()).append("'s piece stays.");
+                continue;
+            }
             if (there.size() == 1) {
                 there.get(0).sendToCastle();
                 msg.append(" Captured ").append(other.getName()).append("'s piece!");

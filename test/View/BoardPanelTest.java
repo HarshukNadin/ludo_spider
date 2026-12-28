@@ -144,4 +144,16 @@ class BoardPanelTest {
             }
         }
     }
+
+    @Test
+    void differentSquaresAreNeverDrawnInTheSamePlace() {
+        for (Model.Difficulty d : Model.Difficulty.values()) {
+            Model.Board b = Model.BoardFactory.createBoard(d, new java.util.Random(1));
+            java.util.Map<java.awt.Point, Object> at = new java.util.HashMap<>();
+            for (Model.Route r : b.getRoutes()) for (Model.Square s : r.getSquares())
+                org.junit.jupiter.api.Assertions.assertNull(at.put(BoardPanel.cellOf(s), s), d + " " + BoardPanel.cellOf(s));
+            for (Model.PlayerColor c : Model.PlayerColor.values()) for (int k = 0; k < Model.Board.HOME_PATH_LENGTH - 1; k++)
+                org.junit.jupiter.api.Assertions.assertNull(at.put(BoardPanel.homeCell(c, k), c), d + " home " + c + k);
+        }
+    }
 }
