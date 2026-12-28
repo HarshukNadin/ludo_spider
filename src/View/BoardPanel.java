@@ -253,6 +253,15 @@ public class BoardPanel extends JPanel {
 
     // ---------- What the 3D board draws (CR-35) ----------
 
+    /** @return true if the board is the 3D one, where the camera can come closer */
+    public boolean canZoom() { return board3d != null; }
+
+    /** @param step 1 closer, -1 farther, 0 back to the whole board */
+    public void zoom(int step) {
+        Board3D b = board3d;
+        if (b != null) Board3D.later(() -> b.zoom(step));
+    }
+
     /** @param r runs when the die on the 3D board is clicked while it waits for a roll */
     public void onDieClick(Runnable r) { onDie = r; }
 

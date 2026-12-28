@@ -79,6 +79,8 @@ public class GameView extends JPanel {
     /** Turns the game sounds off and on; the choice is kept until the application closes (EI-UI-10). */
     private final SoundButton mute = new SoundButton();
 
+    /** Bring the camera closer to the 3D board or farther away (EI-UI-12). */
+    private final JButton closer = Theme.secondary("+"), farther = Theme.secondary("\u2212");
     /** Changes how fast the game goes; also kept until the application closes (CR-37). */
     private final JButton speed = Theme.secondary(" ");
     /** Stands where the buttons are while the computer plays, so nothing jumps. */
@@ -119,7 +121,21 @@ public class GameView extends JPanel {
         JPanel second = transparent(new BorderLayout());
         second.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
         second.add(difficulty, BorderLayout.WEST);
-        second.add(speed, BorderLayout.EAST);
+        JPanel tools = transparent(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        for (JButton b : List.of(farther, closer)) {
+            b.setFont(Theme.BODY_BOLD);
+            b.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
+            b.setVisible(board.canZoom());
+            tools.add(b);
+        }
+        closer.setToolTipText("Closer to the board (+, or the mouse wheel)");
+        closer.getAccessibleContext().setAccessibleName("Zoom in");
+        closer.addActionListener(e -> board.zoom(1));
+        farther.setToolTipText("Farther away (-); 0 shows the whole board again");
+        farther.getAccessibleContext().setAccessibleName("Zoom out");
+        farther.addActionListener(e -> board.zoom(-1));
+        tools.add(speed);
+        second.add(tools, BorderLayout.EAST);
         top.add(second, BorderLayout.SOUTH);
         top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
         side.add(top);
@@ -149,11 +165,24 @@ public class GameView extends JPanel {
         key("P", pause);
         key("M", mute);
         key("S", speed);
+        for (String s : List.of("typed +", "typed =")) key(s, closer);
+        key("typed -", farther);
+        bindWholeBoard();
         key("ESCAPE", quit);
         for (int i = 0; i < Player.PIECES; i++) {
             key(String.valueOf(i + 1), pieceButtons[i]);
             key("NUMPAD" + (i + 1), pieceButtons[i]);
         }
+    }
+
+    private void bindWholeBoard() {
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(javax.swing.KeyStroke.getKeyStroke("typed 0"), "whole board");
+        getActionMap().put("whole board", new javax.swing.AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) { board.zoom(0); }
+        });
     }
 
     private void key(String stroke, JButton... buttons) { Theme.bindKey(this, stroke, buttons); }

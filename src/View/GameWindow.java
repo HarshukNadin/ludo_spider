@@ -34,8 +34,10 @@ final class GameWindow {
     /** Lies over the Swing screens. Made in {@link #start}, because without JavaFX it cannot even be created. */
     private static Pane layer;
     private static final int EDGE = 30;
+    /** How much finer; with 2 a maximized window needs more than 500 MB (PERF-6). */
+    private static final double FINE = 1.4;
     private static boolean ready;
-    /** Everything is drawn twice as fine as the window shows it. */
+    /** Everything is drawn finer than the window shows it. */
     private static volatile boolean fine;
     private static JComponent root;
     /** The one 3D board of the program and the component it lies over now: a second one would cost twice the memory. */
@@ -98,14 +100,15 @@ final class GameWindow {
                 SwingUtilities.invokeLater(() -> { if (!isBlocked()) onClose.run(); });
             });
             stage.show();
-            // Where the window has normal resolution, everything is drawn twice as fine and made smaller at the end:
+            // Where the window has normal resolution, everything is drawn finer and made smaller at the end:
             // smooth edges for one bigger picture, and not for all the copies of the window that JavaFX keeps.
-            if (stage.getOutputScaleX() < 1.5) {
-                fine = true;
-                stage.setRenderScaleX(2);
-                stage.setRenderScaleY(2);
-            }
+            fine = stage.getOutputScaleX() < 1.5;
             swing.requestFocus();
+            if (fine) {
+                // Never changed later: JavaFX would keep the old pictures too.
+                stage.setRenderScaleX(FINE);
+                stage.setRenderScaleY(FINE);
+            }
             SwingUtilities.invokeLater(() -> swing.setContent(screens));
         });
     }
@@ -118,7 +121,7 @@ final class GameWindow {
         if (board == null) {
             Board3D b = new Board3D();
             b.scene().setVisible(false);
-            Platform.runLater(() -> layer.getChildren().add(b.scene()));
+            Platform.runLater(() -> layer.getChildren().addAll(b.scene(), b.drama()));
             board = b;
         }
         return board;

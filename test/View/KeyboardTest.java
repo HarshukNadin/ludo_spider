@@ -107,4 +107,14 @@ class KeyboardTest {
         for (String[] rule : RulesView.RULES) if (rule[0].equals("Keyboard")) found = rule[1].contains("Esc");
         assertTrue(found);
     }
+
+    @Test
+    void theZoomKeysAreBoundAndDoNothingOnTheFlatBoard() {
+        GameView view = new GameView();
+        for (String k : new String[] {"typed +", "typed -", "typed 0"}) {
+            Object name = view.getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW).get(KeyStroke.getKeyStroke(k));
+            assertNotNull(name, k);
+            view.getActionMap().get(name).actionPerformed(null);
+        }
+    }
 }

@@ -100,6 +100,8 @@ final class Board3D {
     private static final double HIT_MS = 70;
     /** The queen lands after LEAP_MS and hits after KICK_MS; capture.wav has its blow at the same moment. */
     private static final long LEAP_MS = 480, KICK_MS = 700;
+    /** From here to the blow the attack is slow, and by how much, so that it still comes after KICK_MS. */
+    private static final double SLOW_FROM = 560, SLOW = (KICK_MS - SLOW_FROM) / (KICK_MS - SLOW_FROM / 1.25);
     /** A kicked spider touches the ground at these times, after flying this high, with this part of its way left. */
     private static final double[] FLY_TIMES = {0.68, 0.89, 1}, FLY_HEIGHTS = {3.6, 0.55, 0.13}, FLY_LEFT = {0.13, 0.03, 0};
     /** The same for the die, with the turn it still has to make. */
@@ -136,6 +138,7 @@ final class Board3D {
     private final View view = new View();
     private final Life life = new Life();
     private final SubScene scene;
+    private final Drama drama;
     private double half = 7.5;
     private IntConsumer onPick = n -> { };
     private Runnable onDie = () -> { };
@@ -168,9 +171,10 @@ final class Board3D {
             if (frozen > 0) {
                 frozen -= play;
                 burst.tick(play);
+                drama.tick(ms);
                 return;
             }
-            boolean busy = puffs.tick(play) | die.tick(play) | queen.tick(play) | view.tick(ms) | burst.tick(play);
+            boolean busy = drama.tick(ms) | puffs.tick(play) | die.tick(play) | queen.tick(play) | view.tick(ms) | burst.tick(play);
             for (Spider s : spiders) busy |= s.tick(play);
             busy |= life.tick(ms) | queen.settle(ms);
             for (Spider s : spiders) busy |= s.settle(ms);
@@ -207,6 +211,7 @@ final class Board3D {
         Group all = new Group(new AmbientLight(Color.WHITE), board, die.node, queen.node, pieces, puffs.node, life.petals, life.halos, burst.node);
         scene = new SubScene(all, 600, 600, true, GameWindow.isFine() ? SceneAntialiasing.DISABLED : SceneAntialiasing.BALANCED);
         scene.setFill(Color.TRANSPARENT);
+        drama = new Drama(scene);
         camera.setFieldOfView(FIELD);
         camera.setNearClip(1);
         camera.setFarClip(200);
@@ -240,7 +245,8 @@ final class Board3D {
             pressY = e.getY();
         });
         scene.setOnMouseReleased(e -> scene.setCursor(Cursor.DEFAULT));
-        scene.setOnScroll(e -> view.zoom(e.getDeltaY()));
+        scene.setOnScroll(e -> view.zoom(Math.exp(-0.0022 * e.getDeltaY()), Motion.meet(eye(), way(e.getX(), e.getY()), 0)));
+        scene.setOnZoom(e -> view.zoom(1 / e.getZoomFactor(), Motion.meet(eye(), way(e.getX(), e.getY()), 0)));
         scene.setOnMouseExited(e -> {
             view.lean(0, 0);
             life.mouse = null;
@@ -249,6 +255,19 @@ final class Board3D {
     }
 
     SubScene scene() { return scene; }
+
+    /** @return what is drawn flat over the scene */
+    Node drama() { return drama.node(); }
+
+    /**
+     * One step closer or farther, for the buttons and keys (EI-UI-12).
+     *
+     * @param step 1 closer, -1 farther, 0 back to the whole board
+     */
+    void zoom(int step) {
+        if (step == 0) view.home();
+        else view.zoom(step > 0 ? 0.78 : 1 / 0.78, null);
+    }
 
     /** @param l gets the number of a glowing spider when it is clicked */
     void onPick(IntConsumer l) { onPick = l; }
@@ -262,8 +281,10 @@ final class Board3D {
     private Point3D eye() { return camera.getLocalToSceneTransform().transform(0, 0, 0); }
 
     /** The direction from the camera to what is under the mouse. */
-    private Point3D way(MouseEvent e) {
-        return camera.getLocalToSceneTransform().deltaTransform(Motion.through(e.getX(), e.getY(), scene.getWidth(), scene.getHeight(), FIELD)).normalize();
+    private Point3D way(MouseEvent e) { return way(e.getX(), e.getY()); }
+
+    private Point3D way(double x, double y) {
+        return camera.getLocalToSceneTransform().deltaTransform(Motion.through(x, y, scene.getWidth(), scene.getHeight(), FIELD)).normalize();
     }
 
     private Thing thingAt(Point3D eye, Point3D way) {
@@ -784,7 +805,7 @@ final class Board3D {
         private final Deque<Hop> way = new ArrayDeque<>();
         private Hop hop;
         private double fromX, fromZ, fromTurn, toTurn, done, stride, goalX, goalZ;
-        private boolean movable, castle, home;
+        private boolean movable, castle, home, arriving;
         private final Scale size = new Scale(1, 1, 1);
         private ImageView label;
         /** The small movement it makes while it waits: how long it has lasted, or -1. */
@@ -877,6 +898,17 @@ final class Board3D {
             ring.setVisible(m);
         }
 
+        private void celebrate() {
+            arriving = false;
+            boolean all = spiders.stream().filter(s -> s.color.equals(color)).allMatch(s -> s.home && !s.arriving);
+            drama.say(all ? "WINNER!" : "HOME!", fx(color), all ? 1700 : 850);
+            view.glance(at.getX(), at.getZ());
+            burst.lines(at.getX(), at.getZ());
+            life.storm(all ? 2.2 : 1);
+            // Its brothers and sisters that are home already jump too.
+            for (Spider s : spiders) if (s.home && s.color.equals(color)) s.greet();
+        }
+
         /** In the Final Home it gets smaller, and its number is not needed any more. */
         private void setHome(boolean h) {
             if (home == h) return;
@@ -886,6 +918,7 @@ final class Board3D {
             size.setY(big);
             size.setZ(big);
             label.setVisible(!h);
+            if (h && !Double.isNaN(goalX)) arriving = true;
             blend.cut(SOFT_MS);
         }
 
@@ -1078,6 +1111,7 @@ final class Board3D {
                 tumble.setAngle(0);
                 bounce.stop();
                 nod.stop();
+                arriving = false;
                 at.setX(x);
                 at.setZ(z);
                 rest();
@@ -1137,6 +1171,7 @@ final class Board3D {
                 if (castle || home) heading.setAngle(heading.getAngle() + Math.IEEEremainder(180 - heading.getAngle(), 360));
                 if (way.isEmpty()) {
                     rest();
+                    if (arriving) celebrate();
                     // It stops with its weight still going forward.
                     bounce.push(walked ? 0.13 : 0.26);
                     nod.push(walked ? 0.30 : 0.12);
@@ -1155,6 +1190,7 @@ final class Board3D {
             fromZ = at.getZ();
             mood = -1;
             queen.watch(this);
+            if (!h.kicked) view.accompany(h.x, h.z);
             fromTurn = heading.getAngle();
             double turn = Math.toDegrees(Math.atan2(hop.x - fromX, hop.z - fromZ));
             toTurn = fromTurn + Math.IEEEremainder(turn - fromTurn, 360);
@@ -1318,6 +1354,7 @@ final class Board3D {
         /** Puts her on her place behind the board at once. */
         void sit() {
             waiting.clear();
+            drama.stop();
             victim = null;
             away = false;
             at.setX(half + OUT_X);
@@ -1420,7 +1457,8 @@ final class Board3D {
                 else victim = null;
                 return true;
             }
-            done += ms;
+            // The last moment before the blow is slow; what comes before is faster, so the sound still fits.
+            done += ms * (victim == null || done >= KICK_MS ? 1 : done < SLOW_FROM ? 1.25 : SLOW);
             if (victim != null) {
                 attack();
                 return true;
@@ -1445,6 +1483,7 @@ final class Board3D {
             struck = false;
             landed = false;
             view.follow(s.at.getX(), s.at.getZ());
+            drama.tension(true);
         }
 
         private void start(double x, double z) {
@@ -1523,6 +1562,7 @@ final class Board3D {
                 bounce.push(-0.14);
                 victim.held = false;
                 frozen = HIT_MS;
+                drama.flash();
                 return;
             }
             double after = Math.min(1, (done - KICK_MS) / 300);
@@ -1532,6 +1572,7 @@ final class Board3D {
                 Spider next = waiting.peek();
                 if (next == null) {
                     view.release();
+                    drama.tension(false);
                     start(half + OUT_X, half + OUT_Z);
                 }
                 else away = false;
@@ -1573,9 +1614,12 @@ final class Board3D {
 
     /** The camera leans with the mouse, goes nearer when the queen attacks, and shakes when she kicks. */
     private final class View {
+        private static final double NEAREST = 0.32, FARTHEST = 1.2, GLANCE_MS = 1100;
         private double far = 30, leanX, leanY, toLeanX, toLeanY, near = 1, toNear = 1, x, z, toX, toZ, shake;
         /** Where the player dragged the camera to: around the table, up or down, and how close. */
         private double around, toAround, high, toHigh, close = 1, toClose = 1;
+        /** What it looks at when it is close, and how long a short look still takes. */
+        private double panX, panZ, toPanX, toPanZ, glance;
 
         void orbit(double dx, double dy) {
             toAround = Math.max(-75, Math.min(75, toAround + 0.28 * dx));
@@ -1583,9 +1627,36 @@ final class Board3D {
             wake();
         }
 
-        void zoom(double by) {
-            toClose = Math.max(0.5, Math.min(1.2, toClose * Math.exp(-0.0022 * by)));
+        /**
+         * @param by below 1 to come closer
+         * @param to the point of the board that stays under the mouse, or null for the middle of the picture
+         */
+        void zoom(double by, Point3D to) {
+            double was = toClose;
+            toClose = Math.max(NEAREST, Math.min(FARTHEST, toClose * by));
+            if (to != null) {
+                double part = 1 - toClose / was, mx = to.getX() - LOOK_X, mz = to.getZ() - LOOK_Z;
+                panTo(toPanX + (mx - toPanX) * part, toPanZ + (mz - toPanZ) * part);
+            } else panTo(toPanX, toPanZ);
+            glance = 0;
             wake();
+        }
+
+        /** The closer the camera is, the farther it may go from the middle; from far away the board is in the middle. */
+        private void panTo(double px, double pz) {
+            double most = half * Math.max(0, Math.min(1, 1.35 * (1 - toClose)));
+            toPanX = Math.max(-most, Math.min(most, px));
+            toPanZ = Math.max(-most, Math.min(most, pz));
+        }
+
+        /** A player who came closer sees the spider that moves. */
+        void accompany(double wx, double wz) { if (toClose < 0.85) panTo(wx, wz); }
+
+        /** Comes closer for a moment, by itself. */
+        void glance(double wx, double wz) {
+            if (preview || queen.victim != null || queen.away) return;
+            follow(wx, wz);
+            glance = GLANCE_MS;
         }
 
         /** Back to where the whole board can be seen. */
@@ -1593,6 +1664,7 @@ final class Board3D {
             toAround = 0;
             toHigh = 0;
             toClose = 1;
+            panTo(0, 0);
             wake();
         }
 
@@ -1607,6 +1679,8 @@ final class Board3D {
             toX = 0.25 * wx;
             toZ = 0.25 * wz;
             toNear = 0.84;
+            glance = 0;
+            accompany(wx, wz);
         }
 
         void release() {
@@ -1619,7 +1693,11 @@ final class Board3D {
         void shake(double hard) { shake = Math.max(shake, hard); }
 
         boolean tick(double ms) {
-            double gap = Math.abs(toLeanX - leanX) + Math.abs(toLeanY - leanY) + Math.abs(toNear - near) + Math.abs(toX - x) + Math.abs(toZ - z)
+            if (glance > 0) {
+                glance -= ms;
+                if (glance <= 0) release();
+            }
+            double gap = glance + Math.abs(toPanX - panX) + Math.abs(toPanZ - panZ) + Math.abs(toLeanX - leanX) + Math.abs(toLeanY - leanY) + Math.abs(toNear - near) + Math.abs(toX - x) + Math.abs(toZ - z)
                     + Math.abs(toAround - around) + Math.abs(toHigh - high) + Math.abs(toClose - close);
             if (gap < 0.004 && shake == 0 && !(preview && life.quiet < SLEEP_MS)) return false;
             double k = 1 - Math.exp(-ms / 170);
@@ -1631,6 +1709,8 @@ final class Board3D {
             around += (toAround - around) * k;
             high += (toHigh - high) * k;
             close += (toClose - close) * k;
+            panX += (toPanX - panX) * k;
+            panZ += (toPanZ - panZ) * k;
             shake = shake < 0.02 ? 0 : shake * Math.exp(-ms / 110);
             place();
             return true;
@@ -1639,8 +1719,8 @@ final class Board3D {
         void place() {
             yaw.setAngle(-6 * leanX + around + (preview ? 13 * Math.sin(life.now * 0.00035) : 0));
             pitch.setAngle(-PITCH + 4 * leanY - high + 0.7 * shake * Math.sin(shake * 37));
-            look.setX(LOOK_X + x + 0.13 * shake * Math.sin(shake * 53));
-            look.setZ(LOOK_Z + z);
+            look.setX(LOOK_X + x + panX + 0.13 * shake * Math.sin(shake * 53));
+            look.setZ(LOOK_Z + z + panZ);
             back.setZ(-far * near * close);
         }
     }
@@ -1658,6 +1738,7 @@ final class Board3D {
         /** Lines from the edges of the picture to the blow, and the sound as manga writes it. */
         private final Group focus = new Group(), word = new Group(), node = new Group(star, focus, word);
         private double done = LAST;
+        private boolean blow;
 
         Burst() {
             star.getTransforms().addAll(turn, size);
@@ -1710,6 +1791,14 @@ final class Board3D {
             at.setZ(z - 0.9);
             turn.setAngle(360 * Math.random());
             done = 0;
+            blow = true;
+        }
+
+        /** Only the lines, for something that is worth a look. */
+        void lines(double x, double z) {
+            if (done < LAST && blow) return;
+            at(x, z);
+            blow = false;
         }
 
         boolean tick(double ms) {
@@ -1718,7 +1807,8 @@ final class Board3D {
             double k = Math.min(1, done / STAR), size = k < 0.35 ? 0.4 + 2.1 * k / 0.35 : 2.5 * (1 - 0.9 * (k - 0.35) / 0.65);
             this.size.setX(size);
             this.size.setY(size);
-            star.setVisible(k < 1);
+            star.setVisible(blow && k < 1);
+            word.setVisible(blow);
             // Drawn anew a few times in a second, as by hand.
             flicker.setAngle(9 * ((int) (done / 55) % 3));
             focus.setVisible(done < 250);
@@ -2039,6 +2129,16 @@ final class Board3D {
             }
         }
 
+        /** A gust that takes all petals up and around the middle of the board. */
+        void storm(double hard) {
+            for (int i = 0; i < PETALS; i++) {
+                double px = places.get(i).getX(), pz = places.get(i).getZ(), far = Math.max(2, Math.hypot(px, pz));
+                blownX[i] += hard * 0.016 * (-pz - 0.5 * px) / far;
+                blownZ[i] += hard * 0.016 * (px - 0.5 * pz) / far;
+                places.get(i).setY(places.get(i).getY() - hard * 1.2 * Math.random());
+            }
+        }
+
         private void fall(double ms) {
             double calm = Math.exp(-ms / 420);
             for (int i = 0; i < PETALS; i++) {
@@ -2175,8 +2275,11 @@ final class Board3D {
             done = ROLL_MS;
         }
 
+        private boolean six;
+
         void roll(int value) {
             cube.getTransforms().setAll(faceUp(value));
+            six = value == 6;
             node.setVisible(true);
             slant.setAngle(18);
             ring.setVisible(false);
@@ -2187,6 +2290,10 @@ final class Board3D {
         boolean tick(double ms) {
             if (done >= ROLL_MS) return false;
             done = Math.min(ROLL_MS, done + ms);
+            if (done >= ROLL_MS && six) {
+                drama.say("SIX!", Color.web("#ffd36b"), 620);
+                burst.lines(at.getX(), at.getZ());
+            }
             double k = done / ROLL_MS;
             Motion.Fall f = Motion.fall(k, DIE_TIMES, DIE_HEIGHTS, DIE_LEFT, false);
             at.setX(4.6 * f.left());

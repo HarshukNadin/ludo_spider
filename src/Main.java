@@ -15,7 +15,7 @@ import View.MainFrame;
 /** Starts Spider Ludo. */
 public class Main {
     /** A small heap, the garbage collector and compiler that need the least memory, less graphics memory, and no second copy of the Swing screens in it. */
-    private static final List<String> LIGHT = List.of("-Xmx120m", "-Xmn24m", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10",
+    private static final List<String> LIGHT = List.of("-Xmx124m", "-Xmn18m", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10",
             "-XX:MaxHeapFreeRatio=20", "-XX:TieredStopAtLevel=1", "-Dprism.maxvram=96m",
             "-Dswing.volatileImageBufferEnabled=false");
     private static final Logger LOG = Logger.getLogger(Main.class.getName());
