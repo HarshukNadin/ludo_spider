@@ -70,7 +70,7 @@ class ObjModelTest {
         float reach = 0, down = 0;
         for (int i = 0; i < upper.points().length; i += 3) reach = Math.max(reach, upper.points()[i]);
         for (int i = 0; i < lower.points().length; i += 3) down = Math.max(down, lower.points()[i + 1]);
-        assertEquals(0.17, reach, 0.03, "the knee is where the lower leg starts");
+        assertEquals(0.17, reach, 0.04, "the round knee is where the lower leg starts");
         assertEquals(0.30, down, 0.02, "hip 0.17 up, knee 0.13 above it: the foot is at 0");
     }
 

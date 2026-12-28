@@ -699,7 +699,7 @@ public class GameView extends JPanel {
         PieceStrip(Color color, List<PieceState> states) {
             this.color = color;
             this.states = states;
-            setPreferredSize(new Dimension(4 * 20 + 4, 30));
+            setPreferredSize(new Dimension(4 * 24 + 4, 32));
             long home = states.stream().filter(s -> s == PieceState.FINISHED).count();
             setToolTipText(home + " of 4 pieces home");
         }
@@ -708,17 +708,18 @@ public class GameView extends JPanel {
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            int y = getHeight() / 2 + 2;
+            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);   // no rounding to whole pixels
+            int y = getHeight() / 2 + 1;
             for (int i = 0; i < states.size(); i++) {
-                int x = 12 + i * 20;
+                int x = 14 + i * 24;
                 PieceState s = states.get(i);
                 if (s == PieceState.FINISHED) {
                     g.setColor(GOLD);
                     g.setStroke(new java.awt.BasicStroke(2f));
-                    g.drawOval(x - 9, y + 1, 18, 7);
+                    g.drawOval(x - 11, y + 2, 22, 8);
                 }
-                Color c = s == PieceState.IN_CASTLE ? Theme.mix(color, Theme.PANEL, 0.62f) : color;
-                Depth.spider(g, x, y, 18, c, 0, false);
+                Color c = s == PieceState.IN_CASTLE ? Theme.mix(color, Theme.PANEL, 0.38f) : color;
+                Depth.spider(g, x, y, 24, c, 0, false);
             }
             g.dispose();
         }

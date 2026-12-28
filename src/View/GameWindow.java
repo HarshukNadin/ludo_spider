@@ -35,6 +35,8 @@ final class GameWindow {
     private static Pane layer;
     private static final int EDGE = 30;
     private static boolean ready;
+    /** Everything is drawn twice as fine as the window shows it. */
+    private static volatile boolean fine;
     private static JComponent root;
     /** The one 3D board of the program and the component it lies over now: a second one would cost twice the memory. */
     private static Board3D board;
@@ -66,6 +68,9 @@ final class GameWindow {
         return ready;
     }
 
+    /** @return true if edges get smooth because the whole picture is made smaller at the end */
+    static boolean isFine() { return fine; }
+
     /** @return true if the game runs in the 3D window */
     static boolean isReady() { return ready; }
 
@@ -93,6 +98,13 @@ final class GameWindow {
                 SwingUtilities.invokeLater(() -> { if (!isBlocked()) onClose.run(); });
             });
             stage.show();
+            // Where the window has normal resolution, everything is drawn twice as fine and made smaller at the end:
+            // smooth edges for one bigger picture, and not for all the copies of the window that JavaFX keeps.
+            if (stage.getOutputScaleX() < 1.5) {
+                fine = true;
+                stage.setRenderScaleX(2);
+                stage.setRenderScaleY(2);
+            }
             swing.requestFocus();
             SwingUtilities.invokeLater(() -> swing.setContent(screens));
         });

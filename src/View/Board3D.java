@@ -185,7 +185,7 @@ final class Board3D {
      * @throws IOException if a model is missing or damaged
      */
     Board3D() throws IOException {
-        for (String m : List.of("spider_body", "spider_marking", "spider_eyes", "spider_iris", "spider_shine", "spider_blush",
+        for (String m : List.of("spider_body", "spider_face", "spider_marking", "spider_eyes", "spider_iris", "spider_shine", "spider_blush",
                 "leg_upper", "leg_lower", "tile", "egg_sac", "egg_silk", "dewdrop", "web_small", "web_large", "nest",
                 "die_body", "die_pips", "queen_body", "queen_eyes", "queen_shine", "queen_crown", "queen_upper", "queen_lower",
                 "rocks", "trunk", "blossom", "flowers", "snow", "cracks", "fall", "pine_wood", "pine_leaves", "reeds", "bark", "blossom_light", "blossom_shade", "flower_hearts", "island", "grass", "koi", "koi_patch", "koi_tail", "gate", "gate_cap", "lantern", "lantern_caps"))
@@ -201,7 +201,7 @@ final class Board3D {
         queen = new Queen();
         // Anime has no soft light: every color is drawn as it is, and the shadows are part of the pictures.
         Group all = new Group(new AmbientLight(Color.WHITE), board, die.node, queen.node, pieces, puffs.node, life.petals, life.halos, burst.node);
-        scene = new SubScene(all, 600, 600, true, SceneAntialiasing.BALANCED);
+        scene = new SubScene(all, 600, 600, true, GameWindow.isFine() ? SceneAntialiasing.DISABLED : SceneAntialiasing.BALANCED);
         scene.setFill(Color.TRANSPARENT);
         camera.setFieldOfView(FIELD);
         camera.setNearClip(1);
@@ -399,7 +399,7 @@ final class Board3D {
         still.flat(models.get("web_small"), GOLD.interpolate(WINE, 0.25), new Translate(half + Queen.OUT_X, 0.1, half + Queen.OUT_Z), new Rotate(22.5, Rotate.Y_AXIS), new Scale(9.5, 3.5, 9.5));
         still.flat(models.get("web_small"), GOLD, new Translate(0, -0.01, 0), new Scale(3.6, 1.6, 3.6));
         Node moving = garden(still);
-        MeshView all = still.view();
+        Group all = still.views(9000);
         all.setMouseTransparent(true);
         board.getChildren().addAll(all, moving);
         for (Cell c : cells) if (c.mark != Mark.NONE && c.mark != Mark.WEB) board.getChildren().add(mark(c));
@@ -667,19 +667,25 @@ final class Board3D {
         // The lines of the picture after the parts of the body: lower legs, ink, and the light rim around the ink.
         int lines = parts.size() + 3;
         for (int i = 0; i < parts.size(); i++) body.add(models.get(parts.get(i)).cel(i, lines));
-        ObjModel upper = models.get("leg_upper"), lower = models.get("leg_lower"), trunk = models.get("spider_body");
+        ObjModel upper = models.get("leg_upper"), lower = models.get("leg_lower"), round = models.get("spider_body"),
+                trunk = ObjModel.join(List.of(round, models.get("spider_face")));
         ObjModel uppers = upper.posed(hips(HIPS, 0.17, 0, 0)), lowers = lower.posed(hips(HIPS, 0.17, 0.17, -0.13));
+        body.add(models.get("spider_face").cel(0, lines));
         ObjModel colors = ObjModel.join(body);
-        meshes.put("spider", rimmed(colors, trunk, lines));
+        meshes.put("spider", rimmed(colors, trunk, round, lines));
         meshes.put("spider_still", rimmed(ObjModel.join(List.of(colors, uppers.cel(0, lines), lowers.cel(lines - 3, lines))),
-                ObjModel.join(List.of(trunk, uppers, lowers)), lines));
-        meshes.put("upper", rimmed(upper.cel(0, lines), upper, lines));
-        meshes.put("lower", rimmed(lower.cel(lines - 3, lines), lower, lines));
+                ObjModel.join(List.of(trunk, uppers, lowers)), round, lines));
+        meshes.put("upper", inked(upper.cel(0, lines), upper, lines));
+        meshes.put("lower", inked(lower.cel(lines - 3, lines), lower, lines));
     }
 
-    /** A colored part with its ink line, and a thin light line around that, like a sticker: so it stands out on every square. */
-    private static TriangleMesh rimmed(ObjModel colored, ObjModel shape, int lines) {
-        return ObjModel.join(List.of(colored, shape.outline(0.015).cel(lines - 2, lines), shape.outline(0.031).cel(lines - 1, lines))).mesh();
+    /** A colored part with its ink line, and a thin light line around the body, like a sticker: so it stands out on every square. The legs have no light line; between them it was only noise. */
+    private static TriangleMesh rimmed(ObjModel colored, ObjModel shape, ObjModel rim, int lines) {
+        return ObjModel.join(List.of(colored, shape.outline(0.014).cel(lines - 2, lines), rim.outline(0.030).cel(lines - 1, lines))).mesh();
+    }
+
+    private static TriangleMesh inked(ObjModel colored, ObjModel shape, int lines) {
+        return ObjModel.join(List.of(colored, shape.outline(0.014).cel(lines - 2, lines))).mesh();
     }
 
     /** A model in the three tones of one color. */
@@ -822,7 +828,7 @@ final class Board3D {
             }
             legs.setVisible(false);
             blend.add(lift.yProperty(), liftNow.yProperty());
-            body.getTransforms().addAll(liftNow, heading, drawn(roll, blend), drawn(lean, blend), drawn(shape, blend), new Translate(0, -0.25, 0), tumble, new Translate(0, 0.25, 0), new Scale(1.55, 1.55, 1.55));
+            body.getTransforms().addAll(liftNow, heading, drawn(roll, blend), drawn(lean, blend), drawn(shape, blend), new Translate(0, -0.25, 0), tumble, new Translate(0, 0.25, 0), new Scale(1.56, 1.56, 1.56));
             shadow.setMaterial(paint(SHADE));
             shadow.setTranslateY(-0.006);
             ring.setMaterial(paint(GOLD.brighter()));
@@ -839,7 +845,7 @@ final class Board3D {
             clear.setFill(Color.TRANSPARENT);
             ImageView label = new ImageView(numbers.computeIfAbsent(number, n -> t.snapshot(clear, null)));
             double w = label.getImage().getWidth(), h = label.getImage().getHeight();
-            label.getTransforms().addAll(new Translate(0, -0.70, 0.30), new Rotate(-PITCH, Rotate.X_AXIS),
+            label.getTransforms().addAll(new Translate(0, -0.80, 0.34), new Rotate(-PITCH, Rotate.X_AXIS),
                     new Scale(0.0068, 0.0068, 0.0068), new Translate(-w / 2, -h / 2, 0));
             label.translateYProperty().bind(liftNow.yProperty());   // or a hop would hide the number
             node.getChildren().addAll(shadow, ring, body, thread, label);
@@ -854,7 +860,7 @@ final class Board3D {
             return List.of(new Cel.Tone(c, false), new Cel.Tone(SILK, true), new Cel.Tone(asleep ? lid : Color.web("#23102c"), true),
                     new Cel.Tone(asleep ? lid : Color.web("#ffb648"), true), new Cel.Tone(asleep ? lid : Color.WHITE, true),
                     new Cel.Tone(Color.web("#ff9aa0"), true),
-                    new Cel.Tone(c.interpolate(Color.web("#2a1038"), 0.28), false), new Cel.Tone(INK, true), new Cel.Tone(Color.web("#fff6e6"), true));
+                    new Cel.Tone(c.interpolate(Color.web("#2a1038"), 0.16), false), new Cel.Tone(INK, true), new Cel.Tone(Color.web("#fff6e6"), true));
         }
 
         void setMovable(boolean m) {
