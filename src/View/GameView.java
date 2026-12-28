@@ -240,7 +240,7 @@ public class GameView extends JPanel {
         move.setText(rolled ? "Move " + game.getLastRoll().total() : " ");
 
         List<Piece> movable = phase == GamePhase.CHOOSING_PIECE ? game.legalMoves() : List.of();
-        instruction.setText("<html><body style='width:250px'>" + switch (phase) {
+        instruction.setText("<html><body style='width:225px'>" + switch (phase) {
             case WAITING_FOR_ROLL -> "Roll the dice to start your turn.";
             case CHOOSING_PIECE -> movable.size() == 1 ? "Only one piece can move, so it moves by itself." : "Choose one of the " + movable.size() + " glowing pieces.";
             case NO_MOVE -> game.getNoMoveReason() + " The turn passes.";
