@@ -17,7 +17,6 @@ import javafx.scene.Cursor;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.PerspectiveCamera;
-import javafx.scene.PointLight;
 import javafx.scene.SceneAntialiasing;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.SubScene;
@@ -84,7 +83,8 @@ final class Board3D {
 
     /** Camera angle down onto the board, in degrees. */
     private static final double PITCH = 47, FIELD = 32;
-    private static final Color SILK = Color.web("#f3ead6"), GOLD = Color.web("#d9ae57"), WINE = Color.web("#4a1626"), WOOD = Color.web("#2a0d17");
+    private static final Color SILK = Color.web("#f3ead6"), GOLD = Color.web("#f0be5c"), WINE = Color.web("#5c1a36"), INK = Color.web("#1a0a1e"),
+            NIGHT = Color.web("#1a1338"), MOON = Color.web("#fff0c8"), SHADE = Color.rgb(20, 6, 30, 0.38);
     private static final double[][] HIPS = {{0.075, 0.165, 52}, {0.095, 0.125, 18}, {0.095, 0.08, -16}, {0.075, 0.035, -50}};
     /** What the camera looks at: a little right of the middle, so the queen fits too. */
     private static final double LOOK_X = 0.7, LOOK_Z = 0.8;
@@ -95,15 +95,20 @@ final class Board3D {
     private static final long LEAP_MS = 480, KICK_MS = 700;
     /** How far from the captured spider she lands. */
     private static final double REACH = 3.1;
-    /** Where the candles stand in the cave, as STUMPS in tools/blender/cave.py: x, z and height. */
-    private static final double[][] CANDLES = {{-9.4, 9.4, 0.9}, {-6.6, 10.6, 1.5}, {-4.0, 10.4, 0.6}};
+    /** Where paper lanterns hang or stand, as in tools/blender/garden.py: x, z, height of the top, and 1 if it swings. */
+    private static final double[][] LANTERNS = {{-5.5, 12.4, 1.5, 1}, {-3.3, 12.4, 1.5, 1}, {-9.4, 9.4, 1.9, 0}, {3.4, 10.6, 1.2, 0}};
+    /** Height of the water. */
+    private static final double WATER = 2.0;
     /** The small movements between the turns are drawn this often, and end when nobody has done anything for a while. */
     private static final double LIFE_MS = 33, SLEEP_MS = 120_000;
 
+    private final Map<String, ObjModel> models = new HashMap<>();
     private final Map<String, TriangleMesh> meshes = new HashMap<>();
     private final Map<String, PhongMaterial> materials = new HashMap<>();
     private final Map<Integer, WritableImage> numbers = new HashMap<>();
+    private final WritableImage glowPicture = glow();
     private final Group board = new Group(), pieces = new Group();
+    private final Burst burst = new Burst();
     private final Map<Long, Node> marks = new HashMap<>();
     private final List<MeshView> glows = new ArrayList<>();
     private final List<Spider> spiders = new ArrayList<>();
@@ -131,7 +136,7 @@ final class Board3D {
         public void handle(long now) {
             double ms = last == 0 ? 0 : Math.min(100, (now - last) / 1e6);
             last = now;
-            boolean busy = die.tick(ms) | queen.tick(ms) | view.tick(ms);
+            boolean busy = die.tick(ms) | queen.tick(ms) | view.tick(ms) | burst.tick(ms);
             for (Spider s : spiders) busy |= s.tick(ms);
             if (!life.tick(ms) && !busy) {
                 stop();
@@ -147,33 +152,22 @@ final class Board3D {
      * @throws IOException if a model is missing or damaged
      */
     Board3D() throws IOException {
-        for (String m : List.of("spider_body", "spider_marking", "spider_eyes", "leg_upper", "leg_lower", "tile", "egg_sac",
-                "egg_silk", "dewdrop", "web_small", "web_large", "nest", "die_body", "die_pips",
-                "queen_body", "queen_body_hair", "queen_eyes", "queen_crown", "queen_upper", "queen_upper_hair", "queen_lower",
-                "queen_lower_hair", "cave", "ground", "candle", "flame"))
-            meshes.put(m, ObjModel.load(m).mesh());
-        still("leg_upper", HIPS, 0.17, 0, 0);
-        still("leg_lower", HIPS, 0.17, 0.17, -0.13);
-        for (String part : List.of("queen_upper", "queen_upper_hair")) still(part, Queen.LEGS, 0.22, 0, 0);
-        for (String part : List.of("queen_lower", "queen_lower_hair")) still(part, Queen.LEGS, 0.22, 0.26, -0.215);
+        for (String m : List.of("spider_body", "spider_marking", "spider_eyes", "spider_iris", "spider_shine", "spider_blush",
+                "leg_upper", "leg_lower", "tile", "egg_sac", "egg_silk", "dewdrop", "web_small", "web_large", "nest",
+                "die_body", "die_pips", "queen_body", "queen_eyes", "queen_shine", "queen_crown", "queen_upper", "queen_lower",
+                "rocks", "gate", "gate_cap", "lantern", "lantern_caps"))
+            models.put(m, ObjModel.load(m));
+        spiderModels();
+        for (String part : List.of("queen_upper", "queen_lower")) {
+            boolean lower = part.endsWith("lower");
+            ObjModel still = models.get(part).posed(hips(Queen.LEGS, 0.22, lower ? 0.26 : 0, lower ? -0.215 : 0));
+            meshes.put(part + "_still", still.mesh());
+            meshes.put(part + "_still_ink", still.outline(0.0065).mesh());
+        }
         die = new Die();
         queen = new Queen();
-        PointLight sun = new PointLight(Color.web("#b3aea0"));
-        sun.getTransforms().add(new Translate(-9, -20, -10));
-        PointLight fill = new PointLight(Color.web("#383a40"));
-        for (PointLight l : List.of(sun, fill)) l.getExclusionScope().addAll(life.flameGroup, life.motes);
-        fill.getTransforms().add(new Translate(14, -12, 8));
-        // Her own light, so the dark queen stands out from the dark room; it falls on nothing else.
-        PointLight glow = new PointLight(Color.web("#b8a48e"));
-        glow.getScope().add(queen.node);
-        queen.follow(glow);
-        life.light.getScope().addAll(board, pieces, die.node);
-        // Flames and dust shine by themselves: only this light falls on them, and it shows their plain color.
-        AmbientLight shine = new AmbientLight(Color.WHITE);
-        shine.getScope().addAll(life.flameGroup, life.motes);
-        AmbientLight dim = new AmbientLight(Color.web("#4c4a48"));
-        dim.getScope().addAll(board, die.node, queen.node, pieces);
-        Group all = new Group(glow, life.light, shine, life.flameGroup, life.motes, dim, sun, fill, board, die.node, queen.node, pieces);
+        // Anime has no soft light: every color is drawn as it is, and the shadows are part of the pictures.
+        Group all = new Group(new AmbientLight(Color.WHITE), board, die.node, queen.node, pieces, burst.node, life.petals, life.halos);
         scene = new SubScene(all, 600, 600, true, SceneAntialiasing.BALANCED);
         scene.setFill(Color.TRANSPARENT);
         camera.setFieldOfView(FIELD);
@@ -248,15 +242,13 @@ final class Board3D {
         queen.sit();
 
         double size = 2 * half + 1.0;
-        javafx.scene.shape.Box table = new javafx.scene.shape.Box(size, 0.9, size + APRON);
-        table.setTranslateY(0.72);
-        table.setTranslateZ(-APRON / 2);
-        table.setMaterial(paint(WINE, 0.35));
-        javafx.scene.shape.Box edge = new javafx.scene.shape.Box(size + 0.35, 0.3, size + APRON + 0.35);
-        edge.setTranslateY(1.1);
-        edge.setTranslateZ(-APRON / 2);
-        edge.setMaterial(paint(GOLD.interpolate(WOOD, 0.45), 0.5));
-        MeshView web = view("web_large", paint(GOLD.interpolate(WINE, 0.35), 0.3));
+        MeshView table = solid(ObjModel.box(size, 0.9, size + APRON), WINE), edge = solid(ObjModel.box(size + 0.4, 0.34, size + APRON + 0.4), GOLD),
+                foot = solid(ObjModel.box(1.7 * half, 1.6, 1.7 * half), WINE.interpolate(NIGHT, 0.5));
+        table.getTransforms().add(new Translate(0, 0.72, -APRON / 2));
+        edge.getTransforms().add(new Translate(0, 1.12, -APRON / 2));
+        foot.getTransforms().add(new Translate(0, 2, 0));
+        board.getChildren().add(foot);
+        MeshView web = view("web_large", paint(GOLD.interpolate(WINE, 0.35)));
         double fit = half * 1.36 / 12;
         web.getTransforms().addAll(new Translate(0, 0.25, 0), new Scale(fit, 1, fit));
         // The web ends at the table's edge: the corners reach it, the rest is under the squares.
@@ -268,60 +260,90 @@ final class Board3D {
             tiles.computeIfAbsent(c.color == null ? java.awt.Color.WHITE : c.color, k -> new ArrayList<>())
                     .add(new double[] {worldX(c.x + 0.5), worldZ(c.y + 0.5)});
         }
-        try {
-            ObjModel tile = ObjModel.load("tile");
-            for (Map.Entry<java.awt.Color, List<double[]>> e : tiles.entrySet()) {
-                MeshView v = new MeshView(tile.repeated(e.getValue()).mesh());
-                v.setMaterial(paint(e.getKey().equals(java.awt.Color.WHITE) ? SILK : fx(e.getKey()), 0.15));
-                board.getChildren().add(v);
-            }
-        } catch (IOException e) {
-            throw new IllegalStateException(e);   // the constructor has loaded it already
-        }
+        for (Map.Entry<java.awt.Color, List<double[]>> e : tiles.entrySet())
+            board.getChildren().add(solid(models.get("tile").repeated(e.getValue()), e.getKey().equals(java.awt.Color.WHITE) ? SILK : fx(e.getKey())));
         for (Cell c : cells) if (c.mark != Mark.NONE) board.getChildren().add(mark(c));
         for (Castle c : castles) castle(c);
 
         // The queen's own web, tied to the back right corner of the table.
-        MeshView lair = view("web_small", paint(GOLD.interpolate(WINE, 0.25), 0.4));
+        MeshView lair = view("web_small", paint(GOLD.interpolate(WINE, 0.25)));
         lair.getTransforms().addAll(new Translate(half + Queen.OUT_X, 0.1, half + Queen.OUT_Z), new Rotate(22.5, Rotate.Y_AXIS), new Scale(9.5, 3.5, 9.5));
         board.getChildren().add(lair);
 
-        MeshView home = view("web_small", paint(GOLD, 0.6));
+        MeshView home = view("web_small", paint(GOLD));
         home.getTransforms().addAll(new Translate(0, -0.01, 0), new Scale(3.6, 1.6, 3.6));
         board.getChildren().add(home);
-        cave();
+        garden();
         aim();
     }
 
-    /** The rocks, a web hanging between two of them, and the candles. */
-    private void cave() {
+    /** The moonlit water around the board, with rocks, a shrine gate and paper lanterns. */
+    private void garden() {
         double s = half / 7.5;
-        MeshView rocks = view("cave", skin("cave"));
-        rocks.getTransforms().add(new Scale(s, s, s));
-        MeshView hanging = view("web_small", paint(GOLD.interpolate(WINE, 0.3), 0.5));
-        hanging.getTransforms().addAll(new Scale(s, s, s), new Translate(-5.4, -2.6, 12.9), new Rotate(90, Rotate.X_AXIS), new Scale(7.5, 5, 7.5));
-        MeshView ground = view("ground", skin("ground"));
-        ground.getTransforms().add(new Scale(s, s, s));
-        // What the table stands on.
-        javafx.scene.shape.Box foot = new javafx.scene.shape.Box(1.6 * half, 2.4, 1.6 * half);
-        foot.setTranslateY(2.3);
-        foot.setMaterial(paint(WOOD, 0.1));
-        board.getChildren().addAll(ground, foot, rocks, hanging);
-        life.flames.clear();
-        life.flameGroup.getChildren().clear();
-        for (double[] c : CANDLES) {
-            Translate at = new Translate(c[0] * s, -c[2] * s, c[1] * s);
-            MeshView wax = view("candle", paint(SILK, 0.3)), flame = view("flame", life.fire);
-            Scale size = new Scale(1.5, 1.5, 1.5);
-            wax.getTransforms().addAll(at, new Scale(1.5, 1.5, 1.5));
-            flame.getTransforms().addAll(at, new Translate(0, -1.3, 0), size);
-            life.flames.add(size);
-            board.getChildren().add(wax);
-            life.flameGroup.getChildren().add(flame);
+        Group g = new Group();
+        g.getTransforms().add(new Scale(s, s, s));
+        Cylinder water = new Cylinder(70, 0.01, 48);
+        water.setMaterial(paint(NIGHT));
+        water.setTranslateY(WATER);
+        g.getChildren().add(water);
+        // The moon on the water, with rings of light around it and a few darker places on it.
+        double mx = 2.6, mz = 14.6;
+        double[][] rings = {{6.6, 0.10}, {5.3, 0.22}, {4.1, 1}};
+        for (int i = 0; i < rings.length; i++) g.getChildren().add(onWater(mx, mz, rings[i][0], 0.02 * (i + 1), NIGHT.interpolate(MOON, rings[i][1])));
+        for (double[] c : new double[][] {{-1.6, 0.9, 0.7}, {1.7, -0.6, 0.55}, {0.4, 2.3, 0.4}, {-0.7, -2.2, 0.45}})
+            g.getChildren().add(onWater(mx + c[0], mz + c[1], c[2], 0.08, Color.web("#f6dca6")));
+        // Waves cross the moon and glitter around it.
+        life.waves.clear();
+        for (int i = 0; i < 9; i++) {
+            boolean across = i < 4;
+            MeshView w = new MeshView(ObjModel.box(across ? 5.2 - i : 1.6 + 0.3 * (i % 3), 0.004, across ? 0.16 : 0.09).mesh());
+            w.setMaterial(paint(across ? NIGHT : MOON.interpolate(NIGHT, 0.45)));
+            Translate at = new Translate(mx + (across ? 0.6 * (i % 2) : (i % 2 == 0 ? -1 : 1) * (6.5 + i)), WATER - 0.1, across ? mz - 1.7 - 0.72 * i : mz - 8 + 2.2 * (i - 4));
+            w.getTransforms().add(at);
+            life.waves.add(at);
+            g.getChildren().add(w);
         }
-        life.light.getTransforms().setAll(new Translate(-6.6 * s, -4 * s, 9 * s));
-        life.motes.setScaleX(s);
-        life.motes.setScaleZ(s);
+        MeshView rocks = view("rocks", skin("rocks"));
+        g.getChildren().addAll(rocks, inked("rocks", 0.07));
+        g.getChildren().addAll(cel("gate", Color.web("#c8313f")), inked("gate", 0.045), cel("gate_cap", Color.web("#3a1a46")), inked("gate_cap", 0.045));
+        life.swings.clear();
+        life.halos.getChildren().clear();
+        for (double[] l : LANTERNS) {
+            Rotate swing = new Rotate(0, Rotate.Z_AXIS);
+            Group lantern = new Group(cel("lantern", Color.web("#ffc866")), inked("lantern", 0.035), cel("lantern_caps", Color.web("#3a1a46")));
+            lantern.getTransforms().addAll(new Translate(l[0], -l[2], l[1]), swing);
+            if (l[3] > 0) life.swings.add(swing);
+            g.getChildren().add(lantern);
+            life.halos.getChildren().add(halo(l[0] * s, (-l[2] + 0.72) * s, l[1] * s, 1.9 * s));
+        }
+        board.getChildren().add(g);
+        life.scatter(s);
+    }
+
+    private Node onWater(double x, double z, double radius, double above, Color c) {
+        Cylinder d = new Cylinder(radius, 0.002, 64);
+        d.setMaterial(paint(c));
+        d.getTransforms().add(new Translate(x, WATER - above, z));
+        return d;
+    }
+
+    /** The glow around a lantern: a picture that looks at the camera. */
+    private Node halo(double x, double y, double z, double size) {
+        ImageView v = new ImageView(glowPicture);
+        v.getTransforms().addAll(new Translate(x, y, z), new Rotate(-PITCH, Rotate.X_AXIS), new Scale(size / 32, size / 32, size / 32),
+                new Translate(-32, -32, -40));
+        v.setMouseTransparent(true);
+        return v;
+    }
+
+    private static WritableImage glow() {
+        WritableImage im = new WritableImage(64, 64);
+        for (int y = 0; y < 64; y++)
+            for (int x = 0; x < 64; x++) {
+                double r = Math.hypot(x - 31.5, y - 31.5) / 32;
+                im.getPixelWriter().setColor(x, y, Color.web("#ffb347", r > 1 ? 0 : 0.42 * (1 - r) * (1 - r)));
+            }
+        return im;
     }
 
     /** The big web only shows in the four corners, so its threads outside the table are left out. */
@@ -346,9 +368,9 @@ final class Board3D {
     private Node mark(Cell c) {
         Group g = new Group();
         switch (c.mark) {
-            case WEB -> g.getChildren().add(view("web_small", paint(GOLD.interpolate(WINE, 0.35), 0.5)));
-            case EGG -> g.getChildren().addAll(view("egg_sac", paint(fx(c.tint), 0.5)), view("egg_silk", paint(GOLD, 0.4)));
-            case DEW -> g.getChildren().add(view("dewdrop", paint(fx(c.tint), 1)));
+            case WEB -> g.getChildren().add(view("web_small", paint(GOLD.interpolate(WINE, 0.35))));
+            case EGG -> g.getChildren().addAll(cel("egg_sac", fx(c.tint)), inked("egg_sac", 0.018), view("egg_silk", paint(GOLD)));
+            case DEW -> g.getChildren().addAll(cel("dewdrop", fx(c.tint)), inked("dewdrop", 0.018));
             default -> g.getChildren().add(arrow(fx(c.tint), c.turn));
         }
         g.getTransforms().add(new Translate(worldX(c.x + 0.5), 0, worldZ(c.y + 0.5)));
@@ -370,7 +392,7 @@ final class Board3D {
         m.getFaces().setAll(0, 0, 1, 0, 2, 0, 3, 0, 5, 0, 6, 0, 3, 0, 6, 0, 4, 0);
         MeshView v = new MeshView(m);
         v.setCullFace(CullFace.NONE);
-        v.setMaterial(paint(color, 0.1));
+        v.setMaterial(paint(color));
         v.getTransforms().add(new Rotate(turn, Rotate.Y_AXIS));
         return v;
     }
@@ -378,16 +400,19 @@ final class Board3D {
     private void castle(Castle c) {
         Translate at = new Translate(worldX(c.x), 0, worldZ(c.y));
         Cylinder yard = new Cylinder(2.1, 0.3, 48);
-        yard.setMaterial(paint(fx(c.color).interpolate(SILK, 0.55), 0));
+        yard.setMaterial(paint(fx(c.color).interpolate(SILK, 0.55)));
         yard.getTransforms().addAll(at, new Translate(0, 0.12, 0));
-        MeshView nest = view("nest", paint(fx(c.color), 0.4));
+        Group nest = new Group(cel("nest", fx(c.color)), inked("nest", 0.03));
         nest.getTransforms().addAll(at, new Scale(1, 1.5, 1));
-        MeshView glow = view("nest", paint(GOLD, 0.9));
+        MeshView glow = cel("nest", GOLD);
         glow.getTransforms().addAll(at, new Translate(0, 0.06, 0), new Scale(1.15, 1.2, 1.15));
         glow.setVisible(false);
         glow.setUserData(c.color);
         glows.add(glow);
-        board.getChildren().addAll(yard, nest, glow);
+        Cylinder shade = new Cylinder(2.36, 0.004, 48);
+        shade.setMaterial(paint(SHADE));
+        shade.getTransforms().addAll(at, new Translate(0.14, 0.262, -0.16));
+        board.getChildren().addAll(shade, yard, nest, glow);
     }
 
     /**
@@ -454,45 +479,86 @@ final class Board3D {
 
     private static double worldZ(double cell) { return 7.5 - cell; }
 
-    /**
-     * Makes one model of the same part of all eight standing legs. A spider that stands still is drawn with
-     * these, because every separate leg part costs time in every picture.
-     */
-    private void still(String part, double[][] hips, double height, double kneeX, double kneeY) throws IOException {
+    /** Where the same part of all eight legs is while a spider stands still. */
+    private static List<Transform> hips(double[][] hips, double height, double kneeX, double kneeY) {
         List<Transform> places = new ArrayList<>();
         for (int side = -1; side <= 1; side += 2)
             for (double[] h : hips)
                 places.add(new Translate(h[0] * side, -height, h[1])
                         .createConcatenation(new Rotate(-(side > 0 ? h[2] : 180 - h[2]), Rotate.Y_AXIS))
                         .createConcatenation(new Translate(kneeX, kneeY, 0)));
-        meshes.put(part + "_still", ObjModel.load(part).posed(places).mesh());
+        return places;
+    }
+
+    /**
+     * Joins the parts of a spider, because every separate part costs time in every picture: the body with the
+     * face for a walking spider, and the whole spider for a standing one. The lines of the picture are in {@link Spider#tones}.
+     */
+    private void spiderModels() {
+        List<ObjModel> body = new ArrayList<>();
+        List<String> parts = List.of("spider_body", "spider_marking", "spider_eyes", "spider_iris", "spider_shine", "spider_blush");
+        for (int i = 0; i < parts.size(); i++) body.add(models.get(parts.get(i)).cel(i, parts.size()));
+        ObjModel upper = models.get("leg_upper"), lower = models.get("leg_lower");
+        ObjModel legs = ObjModel.join(List.of(upper.posed(hips(HIPS, 0.17, 0, 0)), lower.posed(hips(HIPS, 0.17, 0.17, -0.13))));
+        meshes.put("spider", ObjModel.join(body).mesh());
+        meshes.put("spider_ink", models.get("spider_body").outline(0.014).mesh());
+        body.add(legs.cel(0, parts.size()));
+        meshes.put("spider_still", ObjModel.join(body).mesh());
+        meshes.put("spider_still_ink", ObjModel.join(List.of(models.get("spider_body").outline(0.014), legs.outline(0.012))).mesh());
+        meshes.put("upper", upper.cel(0, parts.size()).mesh());
+        meshes.put("upper_ink", upper.outline(0.012).mesh());
+        meshes.put("lower", lower.cel(0, parts.size()).mesh());
+        meshes.put("lower_ink", lower.outline(0.012).mesh());
+    }
+
+    /** A model in the three tones of one color. */
+    private MeshView cel(String model, Color c) {
+        MeshView v = new MeshView(meshes.computeIfAbsent(model + " cel", k -> models.get(model).cel(0, 1).mesh()));
+        v.setMaterial(tones(c));
+        return v;
+    }
+
+    private MeshView solid(ObjModel m, Color c) {
+        MeshView v = new MeshView(m.cel(0, 1).mesh());
+        v.setMaterial(tones(c));
+        return v;
+    }
+
+    private PhongMaterial tones(Color c) { return materials.computeIfAbsent("cel " + c, k -> Cel.material(List.of(new Cel.Tone(c, false)))); }
+
+    /** The ink line around a model. */
+    private MeshView inked(String model, double width) {
+        MeshView v = new MeshView(meshes.computeIfAbsent(model + " ink", k -> models.get(model).outline(width).mesh()));
+        v.setMaterial(paint(INK));
+        v.setMouseTransparent(true);
+        return v;
     }
 
     private MeshView view(String mesh, PhongMaterial m) {
-        MeshView v = new MeshView(meshes.get(mesh));
+        MeshView v = new MeshView(meshes.computeIfAbsent(mesh, k -> models.get(k).mesh()));
         v.setMaterial(m);
         return v;
     }
 
     private static Color fx(java.awt.Color c) { return Color.rgb(c.getRed(), c.getGreen(), c.getBlue()); }
 
-    private PhongMaterial paint(Color c, double shine) {
-        return materials.computeIfAbsent(c + " " + shine, k -> {
+    /** One plain color. */
+    private PhongMaterial paint(Color c) {
+        return materials.computeIfAbsent(c.toString(), k -> {
             PhongMaterial m = new PhongMaterial(c);
-            m.setSpecularColor(Color.gray(Math.min(1, shine * 0.75)));
-            m.setSpecularPower(28);
+            m.setSpecularColor(Color.BLACK);
             return m;
         });
     }
 
-    /** The skin of a part of the queen: its color and its bumps, both baked in Blender. */
-    private static PhongMaterial skin(String part) {
-        PhongMaterial m = new PhongMaterial(Color.WHITE);
-        m.setDiffuseMap(new Image(Board3D.class.getResource("models/" + part + "_skin.png").toExternalForm()));
-        m.setBumpMap(new Image(Board3D.class.getResource("models/" + part + "_bumps.png").toExternalForm()));
-        m.setSpecularColor(Color.gray(0.42));
-        m.setSpecularPower(22);
-        return m;
+    /** The flat colors and shadows of a big model, baked in Blender. */
+    private PhongMaterial skin(String part) {
+        return materials.computeIfAbsent("skin " + part, k -> {
+            PhongMaterial m = new PhongMaterial(Color.WHITE);
+            m.setDiffuseMap(new Image(Board3D.class.getResource("models/" + part + "_skin.png").toExternalForm()));
+            m.setSpecularColor(Color.BLACK);
+            return m;
+        });
     }
 
     // ---------- a spider ----------
@@ -521,28 +587,29 @@ final class Board3D {
             number = s.number;
             castle = s.castle;
             Color c = fx(s.color);
-            PhongMaterial skin = paint(c, 0.8), leg = paint(c.interpolate(Color.BLACK, 0.06), 0.6);
-            body.getChildren().addAll(view("spider_body", skin), view("spider_marking", paint(SILK, 0.3)),
-                    view("spider_eyes", paint(Color.web("#140c12"), 1)), legs, stillLegs);
-            stillLegs.getChildren().addAll(view("leg_upper_still", leg), view("leg_lower_still", leg));
+            PhongMaterial skin = materials.computeIfAbsent("spider " + c, k -> Cel.material(tones(c))), ink = paint(INK);
+            body.getChildren().addAll(legs, stillLegs);
+            stillLegs.getChildren().addAll(view("spider_still", skin), view("spider_still_ink", ink));
+            legs.getChildren().addAll(view("spider", skin), view("spider_ink", ink));
             for (int side = -1; side <= 1; side += 2) {
                 for (double[] h : HIPS) {
-                    Rotate yaw = new Rotate(-(side > 0 ? h[2] : 180 - h[2]), Rotate.Y_AXIS);
+                    Rotate turn = new Rotate(-(side > 0 ? h[2] : 180 - h[2]), Rotate.Y_AXIS);
                     Rotate sweep = new Rotate(0, Rotate.Y_AXIS), up = new Rotate(0, Rotate.Z_AXIS);
-                    MeshView lower = view("leg_lower", leg);
+                    Group lower = new Group(view("lower", skin), view("lower_ink", ink));
                     lower.getTransforms().add(new Translate(0.17, -0.13, 0));
-                    Group l = new Group(view("leg_upper", leg), lower);
-                    l.getTransforms().addAll(new Translate(h[0] * side, -0.17, h[1]), yaw, sweep, up);
+                    Group l = new Group(view("upper", skin), view("upper_ink", ink), lower);
+                    l.getTransforms().addAll(new Translate(h[0] * side, -0.17, h[1]), turn, sweep, up);
                     swing.add(sweep);
                     raise.add(up);
                     legs.getChildren().add(l);
                 }
             }
-            body.getTransforms().addAll(lift, heading, new Translate(0, -0.25, 0), tumble, new Translate(0, 0.25, 0), new Scale(1.3, 1.3, 1.3));
+            legs.setVisible(false);
+            body.getTransforms().addAll(lift, heading, new Translate(0, -0.25, 0), tumble, new Translate(0, 0.25, 0), new Scale(1.55, 1.55, 1.55));
             Cylinder shadow = new Cylinder(0.33, 0.004, 24);
-            shadow.setMaterial(paint(Color.rgb(20, 5, 10, 0.32), 0));
+            shadow.setMaterial(paint(SHADE));
             shadow.setTranslateY(-0.006);
-            ring.setMaterial(paint(GOLD.brighter(), 1));
+            ring.setMaterial(paint(GOLD.brighter()));
             ring.setTranslateY(-0.01);
             ring.setVisible(false);
             Text t = new Text(String.valueOf(number));
@@ -556,12 +623,18 @@ final class Board3D {
             clear.setFill(Color.TRANSPARENT);
             ImageView label = new ImageView(numbers.computeIfAbsent(number, n -> t.snapshot(clear, null)));
             double w = label.getImage().getWidth(), h = label.getImage().getHeight();
-            label.getTransforms().addAll(new Translate(0, -0.62, 0.02), new Rotate(-PITCH, Rotate.X_AXIS),
-                    new Scale(0.0082, 0.0082, 0.0082), new Translate(-w / 2, -h / 2, 0));
+            label.getTransforms().addAll(new Translate(0, -0.70, 0.30), new Rotate(-PITCH, Rotate.X_AXIS),
+                    new Scale(0.0068, 0.0068, 0.0068), new Translate(-w / 2, -h / 2, 0));
             node.getChildren().addAll(shadow, ring, body, label);
             node.getTransforms().add(at);
             node.setUserData(this);
             goalX = Double.NaN;
+        }
+
+        /** The lines of the spider's picture: skin, marking, eyes, iris, the lights in the eyes, cheeks. */
+        private static List<Cel.Tone> tones(Color c) {
+            return List.of(new Cel.Tone(c, false), new Cel.Tone(SILK, true), new Cel.Tone(Color.web("#23102c"), true),
+                    new Cel.Tone(Color.web("#ffb648"), true), new Cel.Tone(Color.WHITE, true), new Cel.Tone(Color.web("#ff9aa0"), true));
         }
 
         void setMovable(boolean m) {
@@ -707,22 +780,22 @@ final class Board3D {
         private double done, fromX, fromZ, toX, toZ, fromTurn, toTurn, kickTurn;
 
         Queen() {
-            PhongMaterial hair = paint(Color.web("#5a3028"), 0.25), up1 = skin("queen_upper"), low = skin("queen_lower");
-            Group trunk = new Group(view("queen_body", skin("queen_body")), view("queen_body_hair", hair),
-                    view("queen_eyes", paint(Color.web("#24060c"), 1.3)), view("queen_crown", paint(GOLD, 1.2)));
+            PhongMaterial upSkin = skin("queen_upper"), lowSkin = skin("queen_lower"), ink = paint(INK);
+            Group trunk = new Group(view("queen_body", skin("queen_body")), inked("queen_body", 0.0065), cel("queen_eyes", Color.web("#ff3355")), inked("queen_eyes", 0.004),
+                    view("queen_shine", paint(Color.WHITE)), cel("queen_crown", GOLD), inked("queen_crown", 0.004));
             trunk.getTransforms().add(breath);
             Group body = new Group(trunk, legs, stillLegs);
             Cylinder shade = new Cylinder(0.42, 0.002, 32);
-            shade.setMaterial(paint(Color.rgb(10, 2, 6, 0.45), 0));
+            shade.setMaterial(paint(SHADE));
             shade.setTranslateY(-0.004);
-            stillLegs.getChildren().addAll(view("queen_upper_still", up1), view("queen_upper_hair_still", hair),
-                    view("queen_lower_still", low), view("queen_lower_hair_still", hair));
+            stillLegs.getChildren().addAll(view("queen_upper_still", upSkin), view("queen_upper_still_ink", ink),
+                    view("queen_lower_still", lowSkin), view("queen_lower_still_ink", ink));
             for (int side = -1; side <= 1; side += 2) {
                 for (double[] h : LEGS) {
                     Rotate sweep = new Rotate(0, Rotate.Y_AXIS), up = new Rotate(0, Rotate.Z_AXIS);
-                    Group lower = new Group(view("queen_lower", low), view("queen_lower_hair", hair));
+                    Group lower = new Group(view("queen_lower", lowSkin), inked("queen_lower", 0.0065));
                     lower.getTransforms().add(new Translate(0.26, -0.215, 0));
-                    Group l = new Group(view("queen_upper", up1), view("queen_upper_hair", hair), lower);
+                    Group l = new Group(view("queen_upper", upSkin), inked("queen_upper", 0.0065), lower);
                     l.getTransforms().addAll(new Translate(h[0] * side, -0.22, h[1]),
                             new Rotate(-(side > 0 ? h[2] : 180 - h[2]), Rotate.Y_AXIS), sweep, up);
                     swing.add(sweep);
@@ -734,13 +807,6 @@ final class Board3D {
             node.getChildren().addAll(shade, body);
             node.getTransforms().addAll(at, heading, new Scale(SIZE, SIZE, SIZE));
             node.setMouseTransparent(true);   // she never gets in the way of choosing a spider
-        }
-
-        /** Keeps a light above her, a little toward the players. */
-        void follow(PointLight light) {
-            light.translateXProperty().bind(at.xProperty().subtract(2));
-            light.translateZProperty().bind(at.zProperty().subtract(5));
-            light.setTranslateY(-9);
         }
 
         /** Puts her on her place behind the board at once. */
@@ -884,6 +950,7 @@ final class Board3D {
             if (!struck) {
                 struck = true;
                 view.shake();
+                burst.at(victim.at.getX(), victim.at.getZ());
                 victim.held = false;
             }
             double after = Math.min(1, (done - KICK_MS) / 220);
@@ -968,50 +1035,138 @@ final class Board3D {
         }
     }
 
+    // ---------- the blow ----------
+
+    /** The star and the speed lines of the queen's kick, as in an anime fight. */
+    private final class Burst {
+        private static final double LAST = 340;
+        private final Translate at = new Translate();
+        private final Scale size = new Scale(1, 1, 1);
+        private final Rotate turn = new Rotate(0, Rotate.Z_AXIS);
+        private final Group node = new Group(star(9, 1.55, 0.62, 0, Color.web("#ffffff")), star(9, 1.2, 0.5, -0.02, Color.web("#ffd36b")),
+                star(9, 0.7, 0.32, -0.04, Color.web("#ff5a6e")), lines());
+        private double done = LAST;
+
+        Burst() {
+            node.getTransforms().addAll(at, new Rotate(-PITCH, Rotate.X_AXIS), turn, size);
+            node.setVisible(false);
+            node.setMouseTransparent(true);
+        }
+
+        void at(double x, double z) {
+            at.setX(x);
+            at.setY(-1.3);
+            at.setZ(z - 0.9);
+            turn.setAngle(360 * Math.random());
+            done = 0;
+        }
+
+        boolean tick(double ms) {
+            if (done >= LAST) return false;
+            done += ms;
+            double k = Math.min(1, done / LAST), big = k < 0.35 ? 0.4 + 2.1 * k / 0.35 : 2.5 * (1 - 0.9 * (k - 0.35) / 0.65);
+            size.setX(big);
+            size.setY(big);
+            node.setVisible(k < 1);
+            return true;
+        }
+
+        private MeshView star(int points, double far, double near, double front, Color c) {
+            TriangleMesh m = new TriangleMesh();
+            m.getTexCoords().setAll(0, 0);
+            m.getPoints().addAll(0, 0, (float) front);
+            for (int i = 0; i < 2 * points; i++) {
+                double a = Math.PI * i / points, r = i % 2 == 0 ? far * (1 + 0.22 * Math.sin(5 * i)) : near;
+                m.getPoints().addAll((float) (r * Math.cos(a)), (float) (r * Math.sin(a)), (float) front);
+                m.getFaces().addAll(0, 0, 1 + i, 0, 1 + (i + 1) % (2 * points), 0);
+            }
+            return flat(m, c);
+        }
+
+        private MeshView lines() {
+            TriangleMesh m = new TriangleMesh();
+            m.getTexCoords().setAll(0, 0);
+            for (int i = 0; i < 22; i++) {
+                double a = 2 * Math.PI * i / 22 + 0.08 * Math.sin(7 * i), in = 1.9 + 0.3 * Math.sin(3 * i), out = 3.2 + 0.7 * Math.sin(5 * i), w = 0.022;
+                m.getPoints().addAll((float) (in * Math.cos(a)), (float) (in * Math.sin(a)), 0, (float) (out * Math.cos(a - w)), (float) (out * Math.sin(a - w)), 0,
+                        (float) (out * Math.cos(a + w)), (float) (out * Math.sin(a + w)), 0);
+                m.getFaces().addAll(3 * i, 0, 3 * i + 1, 0, 3 * i + 2, 0);
+            }
+            return flat(m, Color.web("#fff6dc"));
+        }
+
+        private MeshView flat(TriangleMesh m, Color c) {
+            MeshView v = new MeshView(m);
+            v.setCullFace(CullFace.NONE);
+            v.setMaterial(paint(c));
+            return v;
+        }
+    }
+
     // ---------- life between the turns ----------
 
     /** What moves when nobody plays: breathing, looking around, flames and dust in the candle light. */
     private final class Life {
-        private final List<Scale> flames = new ArrayList<>(), pulses = new ArrayList<>();
-        private final PhongMaterial fire = plain(Color.web("#ffd070"));
-        private final PointLight light = new PointLight(Color.web("#ff9a4a"));
-        private final Group motes = new Group(), flameGroup = new Group();
-        private final Rotate drift = new Rotate(0, Rotate.Y_AXIS), counter = new Rotate(0, Rotate.Y_AXIS);
-        private final Translate rise = new Translate(), sink = new Translate();
+        private static final int PETALS = 30;
+        private final List<Scale> pulses = new ArrayList<>();
+        private final List<Rotate> swings = new ArrayList<>();
+        private final List<Translate> waves = new ArrayList<>();
+        private final Group petals = new Group(), halos = new Group();
+        /** Of every petal: where it is, how it tumbles, and how fast it falls. */
+        private final List<Translate> places = new ArrayList<>();
+        private final List<Rotate> tumbles = new ArrayList<>();
+        private final double[] speed = new double[PETALS];
+        private double wide = 1;
         private final Random random = new Random();
         private boolean on = true;
         private double quiet, now, waited, nextLook = 900, nextThreat = 9000;
 
         Life() {
-            light.setLinearAttenuation(0.02);
-            light.setQuadraticAttenuation(0.012);
-            for (int i = 0; i < 2; i++) {
-                MeshView v = new MeshView(dust());
-                v.setMaterial(plain(Color.web("#d8ab5c")));
-                v.getTransforms().addAll(i == 0 ? drift : counter, i == 0 ? rise : sink);
-                motes.getChildren().add(v);
+            PhongMaterial[] colors = {paint(Color.web("#ffd9d2")), paint(Color.web("#f7b7b5")), paint(Color.web("#fff0dc"))};
+            TriangleMesh petal = new TriangleMesh();
+            petal.getTexCoords().setAll(0, 0);
+            // A cherry petal, a little bent, with a notch at its tip.
+            petal.getPoints().setAll(0, 0, -0.13f, 0.09f, -0.03f, 0, 0.055f, -0.02f, 0.12f, 0, 0, 0.07f, -0.055f, -0.02f, 0.12f, -0.09f, -0.03f, 0);
+            petal.getFaces().setAll(0, 0, 1, 0, 3, 0, 1, 0, 2, 0, 3, 0, 0, 0, 3, 0, 5, 0, 3, 0, 4, 0, 5, 0);
+            for (int i = 0; i < PETALS; i++) {
+                MeshView v = new MeshView(petal);
+                v.setCullFace(CullFace.NONE);
+                v.setMaterial(colors[i % 3]);
+                Translate at = new Translate();
+                Rotate tumble = new Rotate(0, new javafx.geometry.Point3D(random.nextDouble() - 0.5, 0.4, random.nextDouble() - 0.5));
+                v.getTransforms().addAll(at, tumble, new Scale(1.35, 1.35, 1.35));
+                places.add(at);
+                tumbles.add(tumble);
+                speed[i] = 0.0005 + 0.0005 * random.nextDouble();
+                petals.getChildren().add(v);
             }
-            motes.setMouseTransparent(true);
+            petals.setMouseTransparent(true);
+            halos.setMouseTransparent(true);
         }
 
-        private static PhongMaterial plain(Color c) {
-            PhongMaterial m = new PhongMaterial(c);
-            m.setSpecularColor(Color.BLACK);
-            return m;
+        /** Spreads the petals over a board of this size. */
+        void scatter(double size) {
+            wide = 12 * size;
+            for (Translate p : places) {
+                drop(p);
+                p.setY(-9 * random.nextDouble());
+            }
         }
 
-        /** Specks of dust in one model: each is a tiny pyramid. */
-        private TriangleMesh dust() {
-            TriangleMesh m = new TriangleMesh();
-            m.getTexCoords().setAll(0, 0);
-            for (int i = 0; i < 22; i++) {
-                double a = random.nextDouble() * 2 * Math.PI, far = 3 + 8 * random.nextDouble();
-                float x = (float) (far * Math.cos(a)), y = (float) (-0.8 - 4 * random.nextDouble()), z = (float) (far * Math.sin(a)), s = 0.035f;
-                m.getPoints().addAll(x, y - s, z, x - s, y + s, z - s, x + s, y + s, z - s, x, y + s, z + s);
-                int p = 4 * i;
-                m.getFaces().addAll(p, 0, p + 1, 0, p + 2, 0, p, 0, p + 2, 0, p + 3, 0, p, 0, p + 3, 0, p + 1, 0, p + 1, 0, p + 3, 0, p + 2, 0);
+        private void drop(Translate p) {
+            p.setX((2.2 * random.nextDouble() - 1) * wide);
+            p.setY(-9);
+            p.setZ((2 * random.nextDouble() - 0.8) * wide);
+        }
+
+        private void fall(double ms) {
+            for (int i = 0; i < PETALS; i++) {
+                Translate p = places.get(i);
+                p.setY(p.getY() + speed[i] * ms);
+                p.setX(p.getX() - ms * (0.0006 + 0.0006 * Math.sin(now * 0.0011 + i)));
+                tumbles.get(i).setAngle(now * 0.06 * (0.6 + i % 5 * 0.2));
+                if (p.getY() > WATER) drop(p);
             }
-            return m;
         }
 
         /** @return true while the board is alive, so the clock has to go on */
@@ -1021,22 +1176,16 @@ final class Board3D {
             waited += ms;
             if (waited < LIFE_MS - 4) return true;
             now += waited;
-            for (int i = 0; i < flames.size(); i++) {
-                double f = Math.sin(now * 0.011 + 2 * i) * 0.12 + Math.sin(now * 0.027 + 5 * i) * 0.09;
-                flames.get(i).setY(1.5 * (1 + f));
-                flames.get(i).setX(1.5 * (1 - 0.5 * f));
-            }
-            light.setColor(Color.hsb(27, 0.70, 0.90 + 0.06 * Math.sin(now * 0.013) + 0.04 * Math.sin(now * 0.031)));
+            fall(waited);
+            for (int i = 0; i < swings.size(); i++) swings.get(i).setAngle(7 * Math.sin(now * 0.0013 + 1.3 * i));
+            halos.setOpacity(0.86 + 0.09 * Math.sin(now * 0.004) + 0.05 * Math.sin(now * 0.011));
+            for (int i = 0; i < waves.size(); i++) waves.get(i).setX(waves.get(i).getX() + 0.0007 * waited * Math.cos(now * 0.0006 + i));
             for (int i = 0; i < pulses.size(); i++) {
                 double p = 1 + 0.09 * Math.max(0, Math.sin(now * 0.003 + 1.7 * i));
                 pulses.get(i).setX(p);
                 pulses.get(i).setY(p);
                 pulses.get(i).setZ(p);
             }
-            drift.setAngle(now * 0.0021);
-            counter.setAngle(-now * 0.0016);
-            rise.setY(0.5 * Math.sin(now * 0.0004));
-            sink.setY(0.5 * Math.cos(now * 0.0005));
             if (now > nextLook && !spiders.isEmpty()) {
                 nextLook = now + 500 + random.nextInt(1100);
                 spiders.get(random.nextInt(spiders.size())).fidget((random.nextBoolean() ? 1 : -1) * (25 + random.nextInt(35)));
@@ -1080,7 +1229,7 @@ final class Board3D {
         private double done = ROLL_MS;
 
         Die() {
-            cube.getChildren().addAll(view("die_body", paint(Color.web("#fffaf0"), 0.6)), view("die_pips", paint(WINE, 0.4)));
+            cube.getChildren().addAll(cel("die_body", Color.web("#fffaf0")), inked("die_body", 0.035), view("die_pips", paint(Color.web("#b3203f"))));
             node.getChildren().add(cube);
             node.getTransforms().addAll(at, tumble, slant, new Scale(0.95, 0.95, 0.95));
             node.setVisible(false);

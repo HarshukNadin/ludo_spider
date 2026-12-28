@@ -2,7 +2,7 @@
 
 Run from the project folder (Blender 4 or newer):
     blender -b --factory-startup -P tools/blender/make_assets.py -- src/View/models
-Add --preview FILE.png to also render all the models side by side, to check them by eye.
+It also renders spider_hero.png, the picture for the main menu, in the same colors.
 
 Everything is modelled in code here; nothing is downloaded. There is one OBJ per material, because the
 game colors each part itself (a player's color for the body, black for the eyes, silk for the markings).
@@ -17,17 +17,16 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import cave
+import garden
 import queen
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["models"]
 OUT = os.path.abspath(ARGS[0])
-PREVIEW = os.path.abspath(ARGS[ARGS.index("--preview") + 1]) if "--preview" in ARGS else None
 os.makedirs(OUT, exist_ok=True)
 
 # The spider's measurements. All eight feet stay inside one square.
 ABDOMEN_AT, ABDOMEN_R = Vector((0, -0.17, 0.23)), Vector((0.165, 0.205, 0.15))
-HEAD_AT, HEAD_R = Vector((0, 0.105, 0.19)), Vector((0.12, 0.125, 0.085))
+HEAD_AT, HEAD_R = Vector((0, 0.115, 0.215)), Vector((0.158, 0.140, 0.122))
 KNEE = Vector((0.17, 0, 0.13))      # from the hip
 FOOT = Vector((0.17, 0, -0.30))     # from the knee
 HIPS = [(0.075, 0.165, 52), (0.095, 0.125, 18), (0.095, 0.08, -16), (0.075, 0.035, -50)]  # x, y, yaw
@@ -168,13 +167,28 @@ def spider_marking():
 
 
 def spider_eyes():
-    """Eight eyes, the front two large so the face can be read from the board's camera."""
+    """Two big anime eyes and two small ones above them, seen well from the board's camera."""
     parts = []
     for s in (-1, 1):
-        for at, r in (((0.038 * s, 0.205, 0.225), 0.034), ((0.085 * s, 0.17, 0.225), 0.02),
-                      ((0.032 * s, 0.16, 0.262), 0.017), ((0.07 * s, 0.12, 0.257), 0.015)):
-            parts.append(ball(at, (r, r, r), 10, 6))
+        parts.append(ball((0.071 * s, 0.186, 0.270), (0.058, 0.046, 0.066), 18, 12))
+        parts.append(ball((0.042 * s, 0.105, 0.334), (0.020, 0.018, 0.016), 10, 6))
     return join(parts, "spider_eyes")
+
+
+def spider_iris():
+    return join([ball((0.071 * s, 0.193, 0.254), (0.044, 0.0415, 0.041), 16, 10) for s in (-1, 1)], "spider_iris")
+
+
+def spider_shine():
+    parts = []
+    for s in (-1, 1):
+        parts.append(ball((0.071 * s + 0.018, 0.214, 0.302), (0.018, 0.014, 0.019), 10, 7))
+        parts.append(ball((0.071 * s - 0.016, 0.229, 0.252), (0.009, 0.007, 0.010), 8, 6))
+    return join(parts, "spider_shine")
+
+
+def spider_blush():
+    return join([ball((0.124 * s, 0.186, 0.204), (0.026, 0.020, 0.013), 10, 6) for s in (-1, 1)], "spider_blush")
 
 
 def leg_upper():
@@ -209,9 +223,17 @@ def queen_crown():
 # ---------- the board ----------
 
 def tile():
-    o = bevelled((0.94, 0.94, 0.30), 0.05, 3, "tile")
-    for v in o.data.vertices:
-        v.co.z -= 0.15            # the top face is at height 0
+    """Only the top, its sloped edge and the sides: a board has up to 225 of these, so every face counts."""
+    verts, faces = [], []
+    for half, z in ((0.435, 0.0), (0.47, -0.04), (0.47, -0.30)):
+        verts += [(-half, -half, z), (half, -half, z), (half, half, z), (-half, half, z)]
+    for ring_ in (0, 4):
+        for k in range(4):
+            a, b = ring_ + k, ring_ + (k + 1) % 4
+            faces.append((a, a + 4, b + 4, b))
+    o = mesh("tile", verts, [(0, 1, 2, 3)] + faces)
+    for p in o.data.polygons:
+        p.use_smooth = False      # hard edges, or the shadow of the side runs over the top
     return o
 
 
@@ -252,7 +274,7 @@ def web(radius, spokes, turns, thick, name, bends=4):
     parts = []
     for i in range(spokes):
         a = 2 * math.pi * i / spokes
-        parts.append(tube([(0, 0, thick), (radius * math.cos(a), radius * math.sin(a), thick)], [thick, thick], 5))
+        parts.append(tube([(0, 0, thick), (radius * math.cos(a), radius * math.sin(a), thick)], [thick, thick], 3))
     for t in range(1, turns + 1):
         r = radius * t / (turns + 0.35)
         for i in range(spokes):
@@ -262,13 +284,13 @@ def web(radius, spokes, turns, thick, name, bends=4):
                 k = j / bends
                 sag = r * (1 - 0.16 * 4 * k * (1 - k))
                 pts.append((sag * math.cos(a + (b - a) * k), sag * math.sin(a + (b - a) * k), thick))
-            parts.append(tube(pts, [thick * 0.7] * len(pts), 4))
+            parts.append(tube(pts, [thick * 0.7] * len(pts), 3))
     return join(parts, name)
 
 
 def nest():
     """A castle's wall: three strands of silk wound around each other."""
-    parts, n = [], 96
+    parts, n = [], 66
     for k in range(3):
         pts = []
         for i in range(n + 1):
@@ -276,7 +298,7 @@ def nest():
             twist = 9 * a + 2 * math.pi * k / 3
             r = 2.08 + 0.09 * math.cos(twist)
             pts.append((r * math.cos(a), r * math.sin(a), 0.14 + 0.08 * math.sin(twist)))
-        parts.append(tube(pts, [0.085] * (n + 1), 6))
+        parts.append(tube(pts, [0.085] * (n + 1), 5))
     return join(parts, "nest")
 
 
@@ -309,8 +331,10 @@ def die_pips():
 
 MODELS = {
     "spider_body": spider_body, "spider_marking": spider_marking, "spider_eyes": spider_eyes,
+    "spider_iris": spider_iris, "spider_shine": spider_shine, "spider_blush": spider_blush,
     "leg_upper": leg_upper, "leg_lower": leg_lower,
-    "queen_crown": queen_crown, "candle": cave.candle, "flame": cave.flame,
+    "queen_crown": queen_crown, "gate": garden.gate, "gate_cap": garden.gate_cap,
+    "lantern": garden.lantern, "lantern_caps": garden.lantern_caps,
     "tile": tile, "egg_sac": egg_sac, "egg_silk": egg_silk, "dewdrop": dewdrop, "nest": nest,
     "web_small": lambda: web(0.40, 8, 3, 0.012, "web_small"),
     "web_large": lambda: web(12.0, 24, 13, 0.03, "web_large"),
@@ -335,93 +359,126 @@ def write(name, o, textured=False):
           + " x ".join(f"{d:.2f}" for d in o.dimensions))
 
 
-# ---------- pictures ----------
+# ---------- the picture for the main menu, colored like the game ----------
 
-def material(name, rgb, rough=0.4, metal=0.0):
-    def linear(c):
-        c /= 255
-        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+def emission(name, build):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
-    p = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    p.inputs["Base Color"].default_value = (*[linear(c) for c in rgb], 1)
-    p.inputs["Roughness"].default_value = rough
-    p.inputs["Metallic"].default_value = metal
+    m.node_tree.nodes.clear()
+    end = m.node_tree.nodes.new("ShaderNodeOutputMaterial")
+    m.node_tree.links.new(build(m.node_tree), end.inputs["Surface"])
     return m
 
 
-def place(o, at, mat, turn=0.0):
-    o.location = Vector(at) + o.location
-    o.rotation_euler.z = turn
-    o.data.materials.clear()
-    o.data.materials.append(mat)
+def cel(code, shade="2a1038", flat=False):
+    """A flat color with a hard-edged shadow, whatever the lamps do."""
+    def build(nt):
+        add, link = nt.nodes.new, nt.links.new
+        glow = add("ShaderNodeEmission")
+        c = queen.linear(code)
+        if flat:
+            glow.inputs["Color"].default_value = (*c, 1)
+            return glow.outputs[0]
+        shape, dot, ramp = add("ShaderNodeNewGeometry"), add("ShaderNodeVectorMath"), add("ShaderNodeValToRGB")
+        dot.operation = "DOT_PRODUCT"
+        dot.inputs[1].default_value = Vector((-0.45, 0.45, 0.8)).normalized()
+        ramp.color_ramp.interpolation = "CONSTANT"
+        ramp.color_ramp.elements.new(0.94)
+        s = queen.linear(shade)
+        for e, (at, col) in zip(ramp.color_ramp.elements, ((0, queen.mix(c, s, 0.55)), (0.30, c), (0.94, queen.mix(c, (1, 1, 1), 0.55)))):
+            e.position, e.color = at, (*col, 1)
+        link(shape.outputs["Normal"], dot.inputs[0])
+        link(dot.outputs["Value"], ramp.inputs["Fac"])
+        link(ramp.outputs["Color"], glow.inputs["Color"])
+        return glow.outputs[0]
+    return emission("cel " + code, build)
+
+
+def ink():
+    """The outline: a slightly bigger copy of which only the far side is seen."""
+    def build(nt):
+        add, link = nt.nodes.new, nt.links.new
+        side, glow, clear_, both = add("ShaderNodeNewGeometry"), add("ShaderNodeEmission"), add("ShaderNodeBsdfTransparent"), add("ShaderNodeMixShader")
+        glow.inputs["Color"].default_value = (*queen.linear("1a0a1e"), 1)
+        link(side.outputs["Backfacing"], both.inputs[0])
+        link(glow.outputs[0], both.inputs[1])
+        link(clear_.outputs[0], both.inputs[2])
+        return both.outputs[0]
+    return emission("ink", build)
+
+
+def drawn(o, mat, line=0.0):
+    if mat:
+        o.data.materials.clear()
+        o.data.materials.append(mat)
+    if line:
+        o.data.materials.append(bpy.data.materials.get("ink") or ink())
+        s = o.modifiers.new("line", "SOLIDIFY")
+        s.thickness, s.offset, s.use_flip_normals, s.material_offset, s.use_rim = line, 1, True, 1, False
     return o
 
 
-def standing_spider(at, color, silk, black, turn=0.0):
-    root = bpy.data.objects.new("spider", None)
+def group(parts, at, turn, size):
+    root = bpy.data.objects.new("group", None)
     bpy.context.collection.objects.link(root)
-    parts = [place(spider_body(), (0, 0, 0), color), place(spider_marking(), (0, 0, 0), silk),
-             place(spider_eyes(), (0, 0, 0), black)]
-    for side in (-1, 1):
-        for x, y, yaw in HIPS:
-            hip = bpy.data.objects.new("hip", None)
-            bpy.context.collection.objects.link(hip)
-            hip.location = (x * side, y, 0.17)
-            hip.rotation_euler.z = math.radians(yaw if side > 0 else 180 - yaw)
-            hip.parent = root
-            for part, pos in ((leg_upper(), (0, 0, 0)), (leg_lower(), KNEE)):
-                place(part, pos, color)
-                part.parent = hip
     for p in parts:
         p.parent = root
-    root.location = at
-    root.rotation_euler.z = turn
-
-
-def queen_scene(parts, at, turn, size):
-    """The queen's parts put together: eight copies of each leg part."""
-    root = bpy.data.objects.new("queen", None)
-    bpy.context.collection.objects.link(root)
-    fur = material("fur", (74, 44, 34), 0.6)
-    crown = queen_crown()
-    crown.data.materials.append(material("queen gold", (222, 178, 84), 0.25, 0.9))
-    parts["queen_eyes"].data.materials.append(material("queen eyes", (30, 4, 8), 0.02))
-    for name in ("queen_body_hair", "queen_upper_hair", "queen_lower_hair"):
-        parts[name].data.materials.append(fur)
-    for o in (parts["queen_body"], parts["queen_body_hair"], parts["queen_eyes"], crown):
-        o.parent = root
-    for side in (-1, 1):
-        for x, y, yaw in queen.HIPS:
-            hip = bpy.data.objects.new("hip", None)
-            bpy.context.collection.objects.link(hip)
-            hip.location = (x * side, y, queen.HIP_HEIGHT)
-            hip.rotation_euler.z = math.radians(yaw if side > 0 else 180 - yaw)
-            hip.parent = root
-            for name, pos in (("queen_upper", (0, 0, 0)), ("queen_upper_hair", (0, 0, 0)), ("queen_lower", queen.KNEE), ("queen_lower_hair", queen.KNEE)):
-                o = parts[name].copy()
-                bpy.context.collection.objects.link(o)
-                o.location = pos
-                o.parent = hip
-    for name in ("queen_upper", "queen_upper_hair", "queen_lower", "queen_lower_hair"):
-        parts[name].hide_render = True
     root.location, root.rotation_euler.z, root.scale = at, turn, (size, size, size)
 
 
-def shoot(path, eye, target, lens, size, samples=48):
+def on_hips(hips, height, build):
+    """Eight legs; build() gives the parts of one."""
+    legs = []
+    for side in (-1, 1):
+        for x, y, yaw in hips:
+            hip = bpy.data.objects.new("hip", None)
+            bpy.context.collection.objects.link(hip)
+            hip.location = (x * side, y, height)
+            hip.rotation_euler.z = math.radians(yaw if side > 0 else 180 - yaw)
+            for part, pos in build():
+                part.location = pos
+                part.parent = hip
+            legs.append(hip)
+    return legs
+
+
+def little_spider(at, code, turn, size=1.0):
+    skin = cel(code)
+    parts = [drawn(spider_body(), skin, 0.012), drawn(spider_marking(), cel("fff1d6", flat=True)), drawn(spider_eyes(), cel("23102c", flat=True)),
+             drawn(spider_iris(), cel("ffb648", flat=True)), drawn(spider_shine(), cel("ffffff", flat=True)), drawn(spider_blush(), cel("ff9aa0", flat=True))]
+    parts += on_hips(HIPS, 0.17, lambda: ((drawn(leg_upper(), skin, 0.010), (0, 0, 0)), (drawn(leg_lower(), skin, 0.010), KNEE)))
+    group(parts, at, turn, size)
+
+
+def big_queen(parts, at, turn, size):
+    def copy(name):
+        o = parts[name].copy()
+        o.data = parts[name].data.copy()
+        bpy.context.collection.objects.link(o)
+        return drawn(o, None, 0.0065)
+    whole = [copy("queen_body"), drawn(parts["queen_eyes"], cel("ff3355")), drawn(parts["queen_shine"], cel("ffffff", flat=True)),
+             drawn(queen_crown(), cel("ffd36b", "a0452e"), 0.004)]
+    whole += on_hips(queen.HIPS, queen.HIP_HEIGHT, lambda: ((copy("queen_upper"), (0, 0, 0)), (copy("queen_lower"), queen.KNEE)))
+    for name in ("queen_body", "queen_upper", "queen_lower"):
+        parts[name].hide_render = True
+    group(whole, at, turn, size)
+
+
+def disc(at, radius, mat):
+    bpy.ops.mesh.primitive_circle_add(vertices=96, radius=radius, fill_type="NGON", location=at, rotation=(-math.pi / 2, 0, 0))
+    bpy.context.object.data.materials.append(mat)
+
+
+def shoot(path, eye, target, lens, size, samples=32):
     bpy.ops.object.camera_add(location=eye)
     cam = bpy.context.object
     cam.data.lens = lens
     cam.rotation_euler = (Vector(target) - Vector(eye)).to_track_quat("-Z", "Y").to_euler()
     sc = bpy.context.scene
     sc.camera = cam
-    for at, power, width in (((2.5, 3, 4), 420, 2.0), ((-3, 1, 2.5), 160, 2.5), ((0, -3.5, 3), 200, 1.5)):
-        bpy.ops.object.light_add(type="AREA", location=at)
-        light = bpy.context.object
-        light.data.energy, light.data.size = power, width
-        light.rotation_euler = (Vector(target) - Vector(at)).to_track_quat("-Z", "Y").to_euler()
     sc.render.engine = "CYCLES"
     sc.cycles.samples = samples
+    sc.cycles.transparent_max_bounces = 32
     sc.render.film_transparent = True
     sc.view_settings.view_transform = "Standard"
     sc.render.resolution_x, sc.render.resolution_y = size
@@ -432,50 +489,26 @@ def shoot(path, eye, target, lens, size, samples=48):
     print("PICTURE", path)
 
 
-def preview(path):
-    """All the models on dark tiles, seen from about where the game's camera is."""
-    clear()
-    black, silk = material("black", (18, 14, 18), 0.08), material("silk", (240, 228, 200), 0.5)
-    stone, gold = material("stone", (74, 58, 66), 0.7), material("gold", (201, 162, 75), 0.35, 0.6)
-    colors = [material(n, c, 0.35) for n, c in (("red", (196, 40, 52)), ("green", (46, 150, 88)),
-                                                ("yellow", (232, 176, 40)), ("blue", (48, 104, 200)))]
-    for i in range(4):
-        for j in range(2):
-            place(tile(), (i - 1.5, 0.5 - j, 0), stone)
-    for i, turn in enumerate((math.pi, math.pi * 0.8, math.pi * 1.25, 0)):
-        standing_spider((i - 1.5, 0.5, 0), colors[i], silk, black, turn)
-    place(egg_sac(), (-1.5, -0.5, 0), colors[1])
-    place(egg_silk(), (-1.5, -0.5, 0), silk)
-    place(dewdrop(), (-0.5, -0.5, 0), material("dew", (142, 91, 208), 0.05))
-    place(MODELS["web_small"](), (0.5, -0.5, 0), gold)
-    for part, mat in ((die_body(), silk), (die_pips(), black)):
-        part.scale = (0.55, 0.55, 0.55)
-        place(part, (1.5, -0.5, 0.28), mat, 0.5)
-    shoot(path, (0, -5.4, 5.6), (0, 0.9, 0.2), 42, (1200, 900))
-
-
-def hero(path):
-    """The picture for the main menu."""
-    clear()
-    standing_spider((0, 0, 0), material("wine", (122, 28, 48), 0.3), material("gold", (214, 176, 92), 0.35, 0.5),
-                    material("black", (18, 14, 18), 0.06), 0)
-    place(web(2.2, 18, 11, 0.006, "web", 8), (0, 0, -0.01), material("silk", (201, 170, 110), 0.4, 0.4))
-    shoot(path, (0.95, 1.5, 0.95), (0, 0.03, 0.09), 46, (900, 600), 96)
+def hero(path, queen_parts):
+    """The queen in front of the moon, and the four players' spiders on her web."""
+    disc((0.1, -3.4, 2.0), 1.95, cel("fff0c8", flat=True))
+    for x, z, r in ((-0.8, 2.95, 0.30), (1.1, 2.5, 0.22), (0.75, 3.35, 0.15), (-1.35, 2.1, 0.17)):
+        disc((x, -3.38, z), r, cel("f6dca6", flat=True))
+    big_queen(queen_parts, (0, -1.0, 0.0), 0.10, 3.1)
+    drawn(web(3.3, 20, 11, 0.012, "web", 8), cel("e3b765", flat=True)).location = (0, 0.3, -0.03)
+    for x, y, code, turn in ((-1.35, 1.25, "e23b45", -0.25), (-0.46, 1.75, "ffc52e", -0.05), (0.46, 1.75, "37b768", 0.08), (1.35, 1.25, "3d79ea", 0.28)):
+        little_spider((x, y, 0), code, turn, 1.35)
+    shoot(path, (0.5, 7.4, 3.1), (0, -0.2, 1.12), 41, (1200, 960))
 
 
 for model in MODELS:
     export(model)
-hero(os.path.join(OUT, "spider_hero.png"))
-for build in (cave.cave, cave.ground):
-    clear()
-    stone = build()
-    queen.skin(stone, 512, OUT)
-    write(stone.name, stone, True)
+clear()
+stones = garden.rocks()
+queen.flat_skin(stones, 512, OUT, garden.PALETTE)
+write("rocks", stones, True)
 clear()
 queen_parts = queen.make(OUT)
 for part, obj in queen_parts.items():
     write(part, obj, part in ("queen_body", "queen_upper", "queen_lower"))
-if PREVIEW:
-    queen_scene(queen_parts, (0, 0, 0), math.pi * 1.12, 2.9)
-    shoot(PREVIEW.replace(".png", "_queen.png"), (0.3, -4.2, 3.0), (0, 0.1, 0.55), 50, (1200, 900))
-    preview(PREVIEW)
+hero(os.path.join(OUT, "spider_hero.png"), queen_parts)
