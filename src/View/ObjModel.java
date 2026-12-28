@@ -1,0 +1,108 @@
+package View;
+
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+
+import javafx.scene.shape.TriangleMesh;
+import javafx.scene.shape.VertexFormat;
+
+/**
+ * A 3D model read from an OBJ file made by tools/blender/make_assets.py (CR-35).
+ * OBJ files have Y up and Z toward the viewer; JavaFX has Y down and Z away, so both are turned around.
+ *
+ * @param points  x, y, z of every corner
+ * @param normals x, y, z of every normal
+ * @param faces   for every corner of every triangle: point, normal, and 0 for the texture
+ */
+record ObjModel(float[] points, float[] normals, int[] faces) {
+
+    /**
+     * @param name a model in the models folder, without ".obj"
+     * @return the model
+     * @throws IOException if it is missing or damaged
+     */
+    static ObjModel load(String name) throws IOException {
+        try (InputStream in = ObjModel.class.getResourceAsStream("models/" + name + ".obj")) {
+            if (in == null) throw new IOException("the 3D model " + name + " is missing");
+            return parse(new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8)));
+        }
+    }
+
+    static ObjModel parse(BufferedReader in) throws IOException {
+        List<Float> points = new ArrayList<>(), normals = new ArrayList<>();
+        List<Integer> faces = new ArrayList<>();
+        try {
+            for (String line = in.readLine(); line != null; line = in.readLine()) {
+                String[] t = line.trim().split("\\s+");
+                switch (t[0]) {
+                    case "v" -> turned(t, points);
+                    case "vn" -> turned(t, normals);
+                    case "f" -> {
+                        if (t.length != 4) throw new IOException("only triangles are supported: " + line);
+                        for (int i = 1; i <= 3; i++) {
+                            String[] corner = t[i].split("/");
+                            faces.add(Integer.parseInt(corner[0]) - 1);
+                            faces.add(Integer.parseInt(corner[2]) - 1);
+                            faces.add(0);
+                        }
+                    }
+                    default -> { }
+                }
+            }
+        } catch (NumberFormatException | ArrayIndexOutOfBoundsException e) {
+            throw new IOException("the 3D model is damaged", e);
+        }
+        return new ObjModel(floats(points), floats(normals), faces.stream().mapToInt(Integer::intValue).toArray());
+    }
+
+    private static void turned(String[] t, List<Float> to) {
+        to.add(Float.parseFloat(t[1]));
+        to.add(-Float.parseFloat(t[2]));
+        to.add(-Float.parseFloat(t[3]));
+    }
+
+    private static float[] floats(List<Float> list) {
+        float[] a = new float[list.size()];
+        for (int i = 0; i < a.length; i++) a[i] = list.get(i);
+        return a;
+    }
+
+    /**
+     * Copies the model to many places as one model. One big model is much cheaper to draw than hundreds
+     * of small ones, so all squares of a color are one.
+     *
+     * @param places x and z of every copy
+     * @return the copies together
+     */
+    ObjModel repeated(List<double[]> places) {
+        float[] p = new float[points.length * places.size()];
+        int[] f = new int[faces.length * places.size()];
+        for (int n = 0; n < places.size(); n++) {
+            double[] at = places.get(n);
+            for (int i = 0; i < points.length; i += 3) {
+                int to = n * points.length + i;
+                p[to] = (float) (points[i] + at[0]);
+                p[to + 1] = points[i + 1];
+                p[to + 2] = (float) (points[i + 2] + at[1]);
+            }
+            for (int i = 0; i < faces.length; i++)
+                f[n * faces.length + i] = i % 3 == 0 ? faces[i] + n * points.length / 3 : faces[i];
+        }
+        return new ObjModel(p, normals, f);
+    }
+
+    /** @return the model as a JavaFX mesh */
+    TriangleMesh mesh() {
+        TriangleMesh m = new TriangleMesh(VertexFormat.POINT_NORMAL_TEXCOORD);
+        m.getPoints().setAll(points);
+        m.getNormals().setAll(normals);
+        m.getTexCoords().setAll(0, 0);
+        m.getFaces().setAll(faces);
+        return m;
+    }
+}
