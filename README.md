@@ -82,9 +82,9 @@ Three features from SRS 1.8 (CR-32 to CR-34) and two QA tasks:
 - **Locale fix**: on a computer set to Turkish, Medium games and questions failed to load; found by PMD and fixed, with tests that run the game in Turkish.
 - **Automatic check**: every pull request builds the jar, runs all tests and runs PMD on GitHub (`.github/workflows/ci.yml`).
 
-The acceptance test is `docs/closure/acceptance_test.md`. There are 367 JUnit tests.
+The acceptance test is `docs/closure/acceptance_test.md`. There are 374 JUnit tests.
 
-**3D board** (CR-35, SRS 1.9, 28/12/2026): the board is a 3D scene with spiders as pieces, nests as castles and a rolling die. A queen spider sits in the corner and kicks captured spiders back to their castles. The models are made in Blender and the sounds in Python, both by scripts in `tools/`, so they can be changed and made again. During play no thread uses more than 50% of a core and the game stays under 500 MB (PERF-6, measured on a MacBook Air).
+**3D board** (CR-35, SRS 1.9, 28/12/2026): the board is a 3D scene in an anime style: a moonlit shrine garden with spiders as pieces, nests as castles and a die that bounces over the board. The spiders walk on eight legs, blink and look around while they wait. A queen spider sits in the corner and kicks captured spiders back to their castles. The models are made in Blender and the sounds in Python, both by scripts in `tools/`, so they can be changed and made again. During play no thread uses more than 50% of a core and the game stays under 500 MB (PERF-6, measured on a MacBook Air).
 
 ## Structure
 
@@ -94,7 +94,8 @@ src/
   Model/       game rules and CSV files, no Swing
   View/        Swing screens: menu, how to play, setup, game, board, question dialog, end screen, history,
                statistics, login, question management; Walk (moves on the screen) and Sound;
-               GameWindow (the JavaFX window), Board3D and ObjModel (the 3D board); models/ and sounds/
+               GameWindow (the JavaFX window), Board3D, ObjModel, Cel (colors) and Motion (movement) for the
+               3D board; models/, sounds/ and fonts/ (title font Shippori Mincho B1, SIL Open Font License)
   Controller/  AppController and one controller per screen
 test/          JUnit 5 tests
 data/          questions.csv, game_history.csv (course format); the game adds questions.db, admin.csv, question_log.csv and saved_game.txt
