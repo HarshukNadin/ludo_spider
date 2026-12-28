@@ -1,7 +1,15 @@
 package View;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Arrays;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.SynchronousQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.sound.sampled.AudioFormat;
@@ -9,8 +17,8 @@ import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.SourceDataLine;
 
 /**
- * Short game sounds (EI-UI-10, CR-33). The tones are made in code, so the game needs no sound files.
- * Sounds play on their own thread and never hold up the game. A computer without sound simply stays quiet.
+ * Short game sounds (EI-UI-10, CR-33, CR-35), made by tools/sound/make_sounds.py: a dark, quiet cave.
+ * Sounds play on their own threads and never hold up the game; up to three can sound at once. A computer without sound simply stays quiet.
  * Mute is kept until the application closes.
  */
 public final class Sound {
@@ -18,12 +26,16 @@ public final class Sound {
     public enum Effect { ROLL, CAPTURE, RIGHT, WRONG, WIN }
 
     private static final Logger LOG = Logger.getLogger(Sound.class.getName());
-    private static final float RATE = 22_050f;
-    private static final ExecutorService PLAYER = Executors.newSingleThreadExecutor(r -> {
+    private static final float RATE = 44_100f;
+    /** The WAV files start with 44 bytes that describe the sound; the samples follow. */
+    private static final int WAV_HEADER = 44;
+    private static final Map<Effect, byte[]> LOADED = new ConcurrentHashMap<>();
+    /** Three at once are enough; one more is left out instead of being heard too late. */
+    private static final ExecutorService PLAYER = new ThreadPoolExecutor(0, 3, 5, TimeUnit.SECONDS, new SynchronousQueue<>(), r -> {
         Thread t = new Thread(r, "sound");
         t.setDaemon(true);
         return t;
-    });
+    }, new ThreadPoolExecutor.DiscardPolicy());
     private static volatile boolean muted;
     /** Set after the first failure, so a computer without sound does not try again and again. */
     private static volatile boolean unavailable;
@@ -43,8 +55,7 @@ public final class Sound {
      */
     public static void play(Effect effect) {
         if (muted || unavailable) return;
-        byte[] samples = samples(effect);
-        PLAYER.execute(() -> write(samples));
+        PLAYER.execute(() -> write(samples(effect)));
     }
 
     private static void write(byte[] samples) {
@@ -67,54 +78,16 @@ public final class Sound {
      * @return the samples, little-endian
      */
     static byte[] samples(Effect effect) {
-        return switch (effect) {
-            // Three quick clicks, like dice on a table.
-            case ROLL -> tones(new double[] {900, 0, 700, 0, 1100}, new int[] {25, 35, 25, 35, 30}, 0.35);
-            // A falling tone: a piece goes back to its castle.
-            case CAPTURE -> glide(660, 220, 260, 0.45);
-            // Two rising notes.
-            case RIGHT -> tones(new double[] {660, 990}, new int[] {110, 180}, 0.4);
-            // Two low falling notes.
-            case WRONG -> tones(new double[] {330, 247}, new int[] {140, 220}, 0.4);
-            // A short rising chord, one note after the other.
-            case WIN -> tones(new double[] {523, 659, 784, 1047}, new int[] {120, 120, 120, 320}, 0.4);
-        };
-    }
-
-    /** Notes one after the other; a frequency of 0 is a short silence. */
-    private static byte[] tones(double[] freqs, int[] millis, double volume) {
-        int total = 0;
-        for (int ms : millis) total += (int) (RATE * ms / 1000);
-        byte[] out = new byte[total * 2];
-        int at = 0;
-        for (int i = 0; i < freqs.length; i++) {
-            int n = (int) (RATE * millis[i] / 1000);
-            for (int k = 0; k < n; k++, at++) {
-                double fade = Math.min(1, Math.min(k, n - k) / (RATE * 0.005)); // 5 ms in and out, so no clicks
-                double v = freqs[i] == 0 ? 0 : Math.sin(2 * Math.PI * freqs[i] * k / RATE) * volume * fade;
-                put(out, at, v);
+        return LOADED.computeIfAbsent(effect, e -> {
+            String file = "sounds/" + e.name().toLowerCase(Locale.ROOT) + ".wav";
+            try (InputStream in = Sound.class.getResourceAsStream(file)) {
+                if (in == null) throw new IOException(file + " is missing");
+                byte[] all = in.readAllBytes();
+                return Arrays.copyOfRange(all, Math.min(WAV_HEADER, all.length), all.length);
+            } catch (IOException ex) {
+                LOG.log(Level.INFO, "A sound cannot be read; it stays quiet", ex);
+                return new byte[0];
             }
-        }
-        return out;
-    }
-
-    /** One tone that slides from one frequency to another. */
-    private static byte[] glide(double from, double to, int millis, double volume) {
-        int n = (int) (RATE * millis / 1000);
-        byte[] out = new byte[n * 2];
-        double phase = 0;
-        for (int k = 0; k < n; k++) {
-            double f = from + (to - from) * k / n;
-            phase += 2 * Math.PI * f / RATE;
-            double fade = Math.min(1, Math.min(k, n - k) / (RATE * 0.005));
-            put(out, k, Math.sin(phase) * volume * fade);
-        }
-        return out;
-    }
-
-    private static void put(byte[] out, int index, double value) {
-        short s = (short) Math.round(Math.max(-1, Math.min(1, value)) * Short.MAX_VALUE);
-        out[index * 2] = (byte) s;
-        out[index * 2 + 1] = (byte) (s >> 8);
+        });
     }
 }
