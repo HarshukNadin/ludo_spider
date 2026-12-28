@@ -30,7 +30,7 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         root.setBackground(Theme.INK);
         setContentPane(root);
-        setMinimumSize(new Dimension(1000, 720));
+        setMinimumSize(new Dimension(1180, 720));
         setLocationRelativeTo(null);
     }
 

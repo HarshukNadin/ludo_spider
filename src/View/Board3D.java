@@ -1510,7 +1510,7 @@ final class Board3D {
         boolean tick(double ms) {
             double gap = Math.abs(toLeanX - leanX) + Math.abs(toLeanY - leanY) + Math.abs(toNear - near) + Math.abs(toX - x) + Math.abs(toZ - z)
                     + Math.abs(toAround - around) + Math.abs(toHigh - high) + Math.abs(toClose - close);
-            if (gap < 0.004 && shake == 0 && !preview) return false;
+            if (gap < 0.004 && shake == 0 && !(preview && life.quiet < SLEEP_MS)) return false;
             double k = 1 - Math.exp(-ms / 170);
             leanX += (toLeanX - leanX) * k;
             leanY += (toLeanY - leanY) * k;
