@@ -33,6 +33,7 @@ final class GameWindow {
     private static final Logger LOG = Logger.getLogger(GameWindow.class.getName());
     /** Lies over the Swing screens. Made in {@link #start}, because without JavaFX it cannot even be created. */
     private static Pane layer;
+    private static final int EDGE = 30;
     private static boolean ready;
     private static JComponent root;
 
@@ -121,12 +122,15 @@ final class GameWindow {
     private static void follow(Component area, SubScene scene) {
         boolean shown = root != null && area.isShowing() && area.getWidth() > 0;
         Rectangle r = shown ? SwingUtilities.convertRectangle(area.getParent(), area.getBounds(), root) : new Rectangle();
+        int high = root == null ? 0 : root.getHeight();
         Platform.runLater(() -> {
             scene.setVisible(shown);
             if (!shown) return;
-            scene.relocate(r.x, r.y);
-            scene.setWidth(r.width);
-            scene.setHeight(r.height);
+            // A narrow empty edge between the board and the window belongs to the scene too.
+            int left = r.x < EDGE ? r.x : 0, top = r.y < EDGE ? r.y : 0, below = high - r.y - r.height;
+            scene.relocate(r.x - left, r.y - top);
+            scene.setWidth(r.width + left);
+            scene.setHeight(r.height + top + (below < EDGE ? below : 0));
         });
     }
 }
