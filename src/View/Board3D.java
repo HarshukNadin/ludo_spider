@@ -7,6 +7,7 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.function.IntConsumer;
 
 import javafx.animation.AnimationTimer;
@@ -82,11 +83,11 @@ final class Board3D {
     record Spot(int id, int number, java.awt.Color color, double x, double y, boolean movable, boolean castle) { }
 
     /** Camera angle down onto the board, in degrees. */
-    private static final double PITCH = 58, FIELD = 26;
+    private static final double PITCH = 47, FIELD = 32;
     private static final Color SILK = Color.web("#f3ead6"), GOLD = Color.web("#d9ae57"), WINE = Color.web("#4a1626"), WOOD = Color.web("#2a0d17");
     private static final double[][] HIPS = {{0.075, 0.165, 52}, {0.095, 0.125, 18}, {0.095, 0.08, -16}, {0.075, 0.035, -50}};
     /** What the camera looks at: a little right of the middle, so the queen fits too. */
-    private static final double LOOK_X = 0.7, LOOK_Z = 0.5;
+    private static final double LOOK_X = 0.7, LOOK_Z = 0.8;
     /** The table is this much longer in front, where the die lies. */
     private static final double APRON = 1.2;
     private static final long JUMP_MS = 380, ROLL_MS = 800, FLY_MS = 750;
@@ -94,6 +95,10 @@ final class Board3D {
     private static final long LEAP_MS = 480, KICK_MS = 700;
     /** How far from the captured spider she lands. */
     private static final double REACH = 3.1;
+    /** Where the candles stand in the cave, as STUMPS in tools/blender/cave.py: x, z and height. */
+    private static final double[][] CANDLES = {{-9.4, 9.4, 0.9}, {-6.6, 10.6, 1.5}, {-4.0, 10.4, 0.6}};
+    /** The small movements between the turns are drawn this often, and end when nobody has done anything for a while. */
+    private static final double LIFE_MS = 33, SLEEP_MS = 120_000;
 
     private final Map<String, TriangleMesh> meshes = new HashMap<>();
     private final Map<String, PhongMaterial> materials = new HashMap<>();
@@ -105,7 +110,10 @@ final class Board3D {
     private final Die die;
     private final Queen queen;
     private final PerspectiveCamera camera = new PerspectiveCamera(true);
-    private final Translate back = new Translate(0, 0, -30);
+    private final Translate back = new Translate(0, 0, -30), look = new Translate(LOOK_X, 0, LOOK_Z);
+    private final Rotate yaw = new Rotate(0, Rotate.Y_AXIS), pitch = new Rotate(-PITCH, Rotate.X_AXIS);
+    private final View view = new View();
+    private final Life life = new Life();
     private final SubScene scene;
     private double half = 7.5;
     private IntConsumer onPick = n -> { };
@@ -123,9 +131,9 @@ final class Board3D {
         public void handle(long now) {
             double ms = last == 0 ? 0 : Math.min(100, (now - last) / 1e6);
             last = now;
-            boolean busy = die.tick(ms) | queen.tick(ms);
+            boolean busy = die.tick(ms) | queen.tick(ms) | view.tick(ms);
             for (Spider s : spiders) busy |= s.tick(ms);
-            if (!busy) {
+            if (!life.tick(ms) && !busy) {
                 stop();
                 running = false;
             }
@@ -142,7 +150,7 @@ final class Board3D {
         for (String m : List.of("spider_body", "spider_marking", "spider_eyes", "leg_upper", "leg_lower", "tile", "egg_sac",
                 "egg_silk", "dewdrop", "web_small", "web_large", "nest", "die_body", "die_pips",
                 "queen_body", "queen_body_hair", "queen_eyes", "queen_crown", "queen_upper", "queen_upper_hair", "queen_lower",
-                "queen_lower_hair"))
+                "queen_lower_hair", "cave", "ground", "candle", "flame"))
             meshes.put(m, ObjModel.load(m).mesh());
         still("leg_upper", HIPS, 0.17, 0, 0);
         still("leg_lower", HIPS, 0.17, 0.17, -0.13);
@@ -153,18 +161,25 @@ final class Board3D {
         PointLight sun = new PointLight(Color.web("#b3aea0"));
         sun.getTransforms().add(new Translate(-9, -20, -10));
         PointLight fill = new PointLight(Color.web("#383a40"));
+        for (PointLight l : List.of(sun, fill)) l.getExclusionScope().addAll(life.flameGroup, life.motes);
         fill.getTransforms().add(new Translate(14, -12, 8));
         // Her own light, so the dark queen stands out from the dark room; it falls on nothing else.
         PointLight glow = new PointLight(Color.web("#b8a48e"));
         glow.getScope().add(queen.node);
         queen.follow(glow);
-        Group all = new Group(glow, new AmbientLight(Color.web("#4c4a48")), sun, fill, board, die.node, queen.node, pieces);
+        life.light.getScope().addAll(board, pieces, die.node);
+        // Flames and dust shine by themselves: only this light falls on them, and it shows their plain color.
+        AmbientLight shine = new AmbientLight(Color.WHITE);
+        shine.getScope().addAll(life.flameGroup, life.motes);
+        AmbientLight dim = new AmbientLight(Color.web("#4c4a48"));
+        dim.getScope().addAll(board, die.node, queen.node, pieces);
+        Group all = new Group(glow, life.light, shine, life.flameGroup, life.motes, dim, sun, fill, board, die.node, queen.node, pieces);
         scene = new SubScene(all, 600, 600, true, SceneAntialiasing.BALANCED);
         scene.setFill(Color.TRANSPARENT);
         camera.setFieldOfView(FIELD);
         camera.setNearClip(1);
         camera.setFarClip(200);
-        camera.getTransforms().addAll(new Translate(LOOK_X, 0, LOOK_Z), new Rotate(-PITCH, Rotate.X_AXIS), back);
+        camera.getTransforms().addAll(look, yaw, pitch, back);
         scene.setCamera(camera);
         scene.widthProperty().addListener(o -> aim());
         scene.heightProperty().addListener(o -> aim());
@@ -172,7 +187,12 @@ final class Board3D {
             int n = pickable(e);
             if (n > 0) onPick.accept(n);
         });
-        scene.setOnMouseMoved(e -> scene.setCursor(pickable(e) > 0 ? Cursor.HAND : Cursor.DEFAULT));
+        scene.setOnMouseMoved(e -> {
+            scene.setCursor(pickable(e) > 0 ? Cursor.HAND : Cursor.DEFAULT);
+            view.lean(2 * e.getX() / scene.getWidth() - 1, 2 * e.getY() / scene.getHeight() - 1);
+        });
+        scene.setOnMouseExited(e -> view.lean(0, 0));
+        scene.visibleProperty().addListener(o -> { if (scene.isVisible()) wake(); });
     }
 
     SubScene scene() { return scene; }
@@ -188,7 +208,8 @@ final class Board3D {
 
     /** Moves the camera so that the whole board and the die in front of it fit. */
     private void aim() {
-        back.setZ(-distance(half + 0.8, scene.getWidth(), scene.getHeight()));
+        view.far = distance(half + 0.8, scene.getWidth(), scene.getHeight());
+        view.place();
     }
 
     /**
@@ -209,7 +230,7 @@ final class Board3D {
             double up = (p[2] - LOOK_Z) * Math.sin(a) + p[1] * Math.cos(a), near = (LOOK_Z - p[2]) * Math.cos(a) + p[1] * Math.sin(a);
             need = Math.max(need, Math.max(Math.abs(up) / tall, Math.abs(p[0] - LOOK_X) / wide) + near);
         }
-        return need * 1.01;
+        return need * 1.02;
     }
 
     // ---------- showing a game ----------
@@ -222,21 +243,22 @@ final class Board3D {
         spiders.clear();
         marks.clear();
         glows.clear();
+        life.pulses.clear();
         die.hide();
         queen.sit();
 
         double size = 2 * half + 1.0;
-        javafx.scene.shape.Box table = new javafx.scene.shape.Box(size, 0.5, size + APRON);
-        table.setTranslateY(0.42);
+        javafx.scene.shape.Box table = new javafx.scene.shape.Box(size, 0.9, size + APRON);
+        table.setTranslateY(0.72);
         table.setTranslateZ(-APRON / 2);
         table.setMaterial(paint(WINE, 0.35));
-        javafx.scene.shape.Box edge = new javafx.scene.shape.Box(size + 0.35, 0.4, size + APRON + 0.35);
-        edge.setTranslateY(0.6);
+        javafx.scene.shape.Box edge = new javafx.scene.shape.Box(size + 0.35, 0.3, size + APRON + 0.35);
+        edge.setTranslateY(1.1);
         edge.setTranslateZ(-APRON / 2);
         edge.setMaterial(paint(GOLD.interpolate(WOOD, 0.45), 0.5));
         MeshView web = view("web_large", paint(GOLD.interpolate(WINE, 0.35), 0.3));
         double fit = half * 1.36 / 12;
-        web.getTransforms().addAll(new Translate(0, 0.15, 0), new Scale(fit, 1, fit));
+        web.getTransforms().addAll(new Translate(0, 0.25, 0), new Scale(fit, 1, fit));
         // The web ends at the table's edge: the corners reach it, the rest is under the squares.
         board.getChildren().addAll(edge, table);
         if (rings == 0) board.getChildren().add(clipToTable(web));
@@ -267,7 +289,39 @@ final class Board3D {
         MeshView home = view("web_small", paint(GOLD, 0.6));
         home.getTransforms().addAll(new Translate(0, -0.01, 0), new Scale(3.6, 1.6, 3.6));
         board.getChildren().add(home);
+        cave();
         aim();
+    }
+
+    /** The rocks, a web hanging between two of them, and the candles. */
+    private void cave() {
+        double s = half / 7.5;
+        MeshView rocks = view("cave", skin("cave"));
+        rocks.getTransforms().add(new Scale(s, s, s));
+        MeshView hanging = view("web_small", paint(GOLD.interpolate(WINE, 0.3), 0.5));
+        hanging.getTransforms().addAll(new Scale(s, s, s), new Translate(-5.4, -2.6, 12.9), new Rotate(90, Rotate.X_AXIS), new Scale(7.5, 5, 7.5));
+        MeshView ground = view("ground", skin("ground"));
+        ground.getTransforms().add(new Scale(s, s, s));
+        // What the table stands on.
+        javafx.scene.shape.Box foot = new javafx.scene.shape.Box(1.6 * half, 2.4, 1.6 * half);
+        foot.setTranslateY(2.3);
+        foot.setMaterial(paint(WOOD, 0.1));
+        board.getChildren().addAll(ground, foot, rocks, hanging);
+        life.flames.clear();
+        life.flameGroup.getChildren().clear();
+        for (double[] c : CANDLES) {
+            Translate at = new Translate(c[0] * s, -c[2] * s, c[1] * s);
+            MeshView wax = view("candle", paint(SILK, 0.3)), flame = view("flame", life.fire);
+            Scale size = new Scale(1.5, 1.5, 1.5);
+            wax.getTransforms().addAll(at, new Scale(1.5, 1.5, 1.5));
+            flame.getTransforms().addAll(at, new Translate(0, -1.3, 0), size);
+            life.flames.add(size);
+            board.getChildren().add(wax);
+            life.flameGroup.getChildren().add(flame);
+        }
+        life.light.getTransforms().setAll(new Translate(-6.6 * s, -4 * s, 9 * s));
+        life.motes.setScaleX(s);
+        life.motes.setScaleZ(s);
     }
 
     /** The big web only shows in the four corners, so its threads outside the table are left out. */
@@ -299,7 +353,12 @@ final class Board3D {
         }
         g.getTransforms().add(new Translate(worldX(c.x + 0.5), 0, worldZ(c.y + 0.5)));
         // A spider on the square covers its egg or drop, so that one is hidden meanwhile.
-        if (c.mark == Mark.EGG || c.mark == Mark.DEW) marks.put(key(c.x, c.y), g);
+        if (c.mark == Mark.EGG || c.mark == Mark.DEW) {
+            marks.put(key(c.x, c.y), g);
+            Scale pulse = new Scale(1, 1, 1);
+            g.getTransforms().add(pulse);
+            life.pulses.add(pulse);
+        }
         return g;
     }
 
@@ -318,13 +377,13 @@ final class Board3D {
 
     private void castle(Castle c) {
         Translate at = new Translate(worldX(c.x), 0, worldZ(c.y));
-        Cylinder yard = new Cylinder(2.1, 0.1, 48);
+        Cylinder yard = new Cylinder(2.1, 0.3, 48);
         yard.setMaterial(paint(fx(c.color).interpolate(SILK, 0.55), 0));
-        yard.getTransforms().addAll(at, new Translate(0, 0.02, 0));
+        yard.getTransforms().addAll(at, new Translate(0, 0.12, 0));
         MeshView nest = view("nest", paint(fx(c.color), 0.4));
-        nest.getTransforms().add(at);
+        nest.getTransforms().addAll(at, new Scale(1, 1.5, 1));
         MeshView glow = view("nest", paint(GOLD, 0.9));
-        glow.getTransforms().addAll(at, new Translate(0, 0.06, 0), new Scale(1.15, 0.8, 1.15));
+        glow.getTransforms().addAll(at, new Translate(0, 0.06, 0), new Scale(1.15, 1.2, 1.15));
         glow.setVisible(false);
         glow.setUserData(c.color);
         glows.add(glow);
@@ -376,7 +435,14 @@ final class Board3D {
         wake();
     }
 
+    /** @param awake false while the game is paused: then nothing on the board moves by itself */
+    void setAlive(boolean awake) {
+        life.on = awake;
+        if (awake) wake();
+    }
+
     private void wake() {
+        life.quiet = 0;
         if (running) return;
         running = true;
         clock.start();
@@ -446,6 +512,8 @@ final class Board3D {
         private Hop hop;
         private double fromX, fromZ, fromTurn, toTurn, done, stride, goalX, goalZ;
         private boolean movable, castle;
+        /** The small movement it makes while it waits: how long it has lasted, or -1. */
+        private double mood = -1, moodTurn, moodFrom;
         /** Waits for the queen's kick; what comes after it is kept in the way. */
         private boolean held;
 
@@ -497,8 +565,50 @@ final class Board3D {
         }
 
         void setMovable(boolean m) {
+            if (movable && !m && isWaiting()) rest();
             movable = m;
             ring.setVisible(m);
+        }
+
+        private boolean isWaiting() { return hop == null && way.isEmpty() && !held; }
+
+        /** Looks around once, if it has nothing else to do. */
+        void fidget(double turn) {
+            if (!isWaiting() || movable || mood >= 0) return;
+            mood = 0;
+            moodTurn = turn;
+            moodFrom = heading.getAngle();
+        }
+
+        /** The small movements between the turns: a spider that can be chosen bounces, others look around. */
+        void live(double ms, double now) {
+            if (!isWaiting()) return;
+            if (movable) {
+                stride += ms * 0.012;
+                step(0.5);
+                double up = Math.abs(Math.sin(now * 0.0042 + number));
+                lift.setY(-0.22 * up);
+                ring.setScaleX(1.12 - 0.12 * up);
+                ring.setScaleZ(1.12 - 0.12 * up);
+            } else if (mood >= 0) {
+                mood += ms;
+                double k = Math.min(1, mood / 1300);
+                stride += ms * 0.02;
+                step(k < 0.3 || k > 0.7 ? 0.6 : 0.1);
+                heading.setAngle(moodFrom + moodTurn * Math.min(1, 3.3 * Math.min(k, 1 - k)));
+                if (k >= 1) rest();
+            }
+        }
+
+        /** Moves the eight legs, four at a time. */
+        private void step(double size) {
+            legs.setVisible(true);
+            stillLegs.setVisible(false);
+            for (int i = 0; i < swing.size(); i++) {
+                double p = stride + ((i + i / 4) % 2 == 0 ? 0 : Math.PI);
+                swing.get(i).setAngle((i < 4 ? -1 : 1) * 17 * size * Math.sin(p));
+                raise.get(i).setAngle(-16 * size * Math.max(0, Math.cos(p)));
+            }
         }
 
         void go(double x, double z, int stepMs, boolean now) {
@@ -531,6 +641,8 @@ final class Board3D {
                 fromX = at.getX();
                 fromZ = at.getZ();
                 done = 0;
+                mood = -1;
+                queen.watch(this);
                 fromTurn = heading.getAngle();
                 double turn = Math.toDegrees(Math.atan2(hop.x - fromX, hop.z - fromZ));
                 toTurn = fromTurn + Math.IEEEremainder(turn - fromTurn, 360);
@@ -545,13 +657,8 @@ final class Board3D {
             tumble.setAngle(hop.kicked ? 1080 * k : 0);
             lift.setY(hop.jump ? -(hop.kicked ? 3.6 : 2.2) * 4 * k * (1 - k) : -0.02 * Math.abs(Math.sin(stride)));
             stride += ms * 0.03;
-            legs.setVisible(true);
-            stillLegs.setVisible(false);
-            for (int i = 0; i < swing.size(); i++) {
-                double p = stride + ((i + i / 4) % 2 == 0 ? 0 : Math.PI);
-                swing.get(i).setAngle((i < 4 ? -1 : 1) * 17 * Math.sin(p));
-                raise.get(i).setAngle(hop.jump ? -14 : -16 * Math.max(0, Math.cos(p)));
-            }
+            step(1);
+            if (hop.jump) raise.forEach(r -> r.setAngle(-14));
             if (k >= 1) {
                 hop = null;
                 if (castle) heading.setAngle(180);
@@ -561,6 +668,7 @@ final class Board3D {
         }
 
         private void rest() {
+            mood = -1;
             lift.setY(0);
             legs.setVisible(false);
             stillLegs.setVisible(true);
@@ -592,12 +700,21 @@ final class Board3D {
         private final Deque<Spider> waiting = new ArrayDeque<>();
         private Spider victim;
         private boolean away, struck;
+        /** She breathes around the place where her legs meet her body. */
+        private final Scale breath = new Scale(1, 1, 1, 0, -0.22, 0.1);
+        /** Where she looks between the kicks, and how long she has lifted her front legs, or -1. */
+        private double watch = WATCH, threat = -1, stride;
         private double done, fromX, fromZ, toX, toZ, fromTurn, toTurn, kickTurn;
 
         Queen() {
             PhongMaterial hair = paint(Color.web("#5a3028"), 0.25), up1 = skin("queen_upper"), low = skin("queen_lower");
-            Group body = new Group(view("queen_body", skin("queen_body")), view("queen_body_hair", hair),
-                    view("queen_eyes", paint(Color.web("#24060c"), 1.3)), view("queen_crown", paint(GOLD, 1.2)), legs, stillLegs);
+            Group trunk = new Group(view("queen_body", skin("queen_body")), view("queen_body_hair", hair),
+                    view("queen_eyes", paint(Color.web("#24060c"), 1.3)), view("queen_crown", paint(GOLD, 1.2)));
+            trunk.getTransforms().add(breath);
+            Group body = new Group(trunk, legs, stillLegs);
+            Cylinder shade = new Cylinder(0.42, 0.002, 32);
+            shade.setMaterial(paint(Color.rgb(10, 2, 6, 0.45), 0));
+            shade.setTranslateY(-0.004);
             stillLegs.getChildren().addAll(view("queen_upper_still", up1), view("queen_upper_hair_still", hair),
                     view("queen_lower_still", low), view("queen_lower_hair_still", hair));
             for (int side = -1; side <= 1; side += 2) {
@@ -614,7 +731,7 @@ final class Board3D {
                 }
             }
             body.getTransforms().addAll(new Translate(0, 0, -0.2), rear, new Translate(0, 0, 0.2));
-            node.getChildren().add(body);
+            node.getChildren().addAll(shade, body);
             node.getTransforms().addAll(at, heading, new Scale(SIZE, SIZE, SIZE));
             node.setMouseTransparent(true);   // she never gets in the way of choosing a spider
         }
@@ -633,6 +750,7 @@ final class Board3D {
             away = false;
             at.setX(half + OUT_X);
             at.setZ(half + OUT_Z);
+            watch = WATCH;
             heading.setAngle(WATCH);
             still();
         }
@@ -641,6 +759,52 @@ final class Board3D {
             s.held = true;
             s.way.clear();
             waiting.add(s);
+        }
+
+        /** She turns to a spider that starts to walk, but never her back to the board. */
+        void watch(Spider s) {
+            double to = Math.toDegrees(Math.atan2(s.at.getX() - half - OUT_X, s.at.getZ() - half - OUT_Z));
+            double turn = Math.max(-38, Math.min(38, Math.IEEEremainder(to - WATCH, 360)));
+            if (Math.abs(WATCH + turn - watch) > 9) watch = WATCH + turn;
+        }
+
+        void threaten() { if (threat < 0) threat = 0; }
+
+        /** The small movements while she sits: breathing, turning to the spider that moves, a threat. */
+        void live(double ms, double now) {
+            double b = Math.sin(now * 0.0021);
+            breath.setX(1 + 0.022 * b);
+            breath.setY(1 + 0.035 * b);
+            breath.setZ(1 + 0.012 * b);
+            if (victim != null || away) {
+                threat = -1;
+                return;
+            }
+            double left = Math.IEEEremainder(watch - heading.getAngle(), 360);
+            if (Math.abs(left) > 1) {
+                heading.setAngle(heading.getAngle() + Math.signum(left) * Math.min(Math.abs(left), ms * 0.045));
+                stride += ms * 0.013;
+                move(true);
+                for (int i = 0; i < swing.size(); i++) {
+                    double p = stride + ((i + i / 4) % 2 == 0 ? 0 : Math.PI);
+                    swing.get(i).setAngle(9 * Math.sin(p));
+                    raise.get(i).setAngle(-11 * Math.max(0, Math.cos(p)));
+                }
+                threat = -1;
+            } else if (threat >= 0) {
+                threat += ms;
+                double k = Math.min(1, threat / 1900);
+                move(true);
+                pose(0.62 * Math.sin(Math.PI * k) + 0.08 * Math.sin(k * 40) * Math.sin(Math.PI * k));
+                if (k >= 1) still();
+            } else if (legs.isVisible()) {
+                still();
+            }
+        }
+
+        private void move(boolean on) {
+            legs.setVisible(on);
+            stillLegs.setVisible(!on);
         }
 
         boolean tick(double ms) {
@@ -673,6 +837,7 @@ final class Board3D {
             start(s.at.getX() - dx / far * REACH, s.at.getZ() - dz / far * REACH);
             kickTurn = Math.toDegrees(Math.atan2(dx, dz));
             struck = false;
+            view.follow(s.at.getX(), s.at.getZ());
         }
 
         private void start(double x, double z) {
@@ -684,8 +849,9 @@ final class Board3D {
             toTurn = fromTurn + Math.IEEEremainder(Math.toDegrees(Math.atan2(x - fromX, z - fromZ)) - fromTurn, 360);
             done = 0;
             away = true;
-            legs.setVisible(true);
-            stillLegs.setVisible(false);
+            threat = -1;
+            still();
+            move(true);
         }
 
         private void move(double k) {
@@ -717,6 +883,7 @@ final class Board3D {
             }
             if (!struck) {
                 struck = true;
+                view.shake();
                 victim.held = false;
             }
             double after = Math.min(1, (done - KICK_MS) / 220);
@@ -724,7 +891,10 @@ final class Board3D {
             if (after >= 1) {
                 victim = null;
                 Spider next = waiting.peek();
-                if (next == null) start(half + OUT_X, half + OUT_Z);
+                if (next == null) {
+                    view.release();
+                    start(half + OUT_X, half + OUT_Z);
+                }
                 else away = false;
             }
         }
@@ -740,11 +910,145 @@ final class Board3D {
 
         private void still() {
             at.setY(0);
-            legs.setVisible(false);
-            stillLegs.setVisible(true);
+            threat = -1;
+            move(false);
             rear.setAngle(0);
             swing.forEach(r -> r.setAngle(0));
             raise.forEach(r -> r.setAngle(0));
+        }
+    }
+
+    // ---------- the camera ----------
+
+    /** The camera leans with the mouse, goes nearer when the queen attacks, and shakes when she kicks. */
+    private final class View {
+        private double far = 30, leanX, leanY, toLeanX, toLeanY, near = 1, toNear = 1, x, z, toX, toZ, shake;
+
+        /** @param mx,my the mouse, from -1 to 1 across the scene */
+        void lean(double mx, double my) {
+            toLeanX = mx;
+            toLeanY = my;
+            wake();
+        }
+
+        void follow(double wx, double wz) {
+            toX = 0.25 * wx;
+            toZ = 0.25 * wz;
+            toNear = 0.84;
+        }
+
+        void release() {
+            toX = 0;
+            toZ = 0;
+            toNear = 1;
+        }
+
+        void shake() { shake = 1; }
+
+        boolean tick(double ms) {
+            double gap = Math.abs(toLeanX - leanX) + Math.abs(toLeanY - leanY) + Math.abs(toNear - near) + Math.abs(toX - x) + Math.abs(toZ - z);
+            if (gap < 0.004 && shake == 0) return false;
+            double k = 1 - Math.exp(-ms / 170);
+            leanX += (toLeanX - leanX) * k;
+            leanY += (toLeanY - leanY) * k;
+            near += (toNear - near) * k;
+            x += (toX - x) * k;
+            z += (toZ - z) * k;
+            shake = shake < 0.02 ? 0 : shake * Math.exp(-ms / 110);
+            place();
+            return true;
+        }
+
+        void place() {
+            yaw.setAngle(-6 * leanX);
+            pitch.setAngle(-PITCH + 4 * leanY + 0.7 * shake * Math.sin(shake * 37));
+            look.setX(LOOK_X + x + 0.13 * shake * Math.sin(shake * 53));
+            look.setZ(LOOK_Z + z);
+            back.setZ(-far * near);
+        }
+    }
+
+    // ---------- life between the turns ----------
+
+    /** What moves when nobody plays: breathing, looking around, flames and dust in the candle light. */
+    private final class Life {
+        private final List<Scale> flames = new ArrayList<>(), pulses = new ArrayList<>();
+        private final PhongMaterial fire = plain(Color.web("#ffd070"));
+        private final PointLight light = new PointLight(Color.web("#ff9a4a"));
+        private final Group motes = new Group(), flameGroup = new Group();
+        private final Rotate drift = new Rotate(0, Rotate.Y_AXIS), counter = new Rotate(0, Rotate.Y_AXIS);
+        private final Translate rise = new Translate(), sink = new Translate();
+        private final Random random = new Random();
+        private boolean on = true;
+        private double quiet, now, waited, nextLook = 900, nextThreat = 9000;
+
+        Life() {
+            light.setLinearAttenuation(0.02);
+            light.setQuadraticAttenuation(0.012);
+            for (int i = 0; i < 2; i++) {
+                MeshView v = new MeshView(dust());
+                v.setMaterial(plain(Color.web("#d8ab5c")));
+                v.getTransforms().addAll(i == 0 ? drift : counter, i == 0 ? rise : sink);
+                motes.getChildren().add(v);
+            }
+            motes.setMouseTransparent(true);
+        }
+
+        private static PhongMaterial plain(Color c) {
+            PhongMaterial m = new PhongMaterial(c);
+            m.setSpecularColor(Color.BLACK);
+            return m;
+        }
+
+        /** Specks of dust in one model: each is a tiny pyramid. */
+        private TriangleMesh dust() {
+            TriangleMesh m = new TriangleMesh();
+            m.getTexCoords().setAll(0, 0);
+            for (int i = 0; i < 22; i++) {
+                double a = random.nextDouble() * 2 * Math.PI, far = 3 + 8 * random.nextDouble();
+                float x = (float) (far * Math.cos(a)), y = (float) (-0.8 - 4 * random.nextDouble()), z = (float) (far * Math.sin(a)), s = 0.035f;
+                m.getPoints().addAll(x, y - s, z, x - s, y + s, z - s, x + s, y + s, z - s, x, y + s, z + s);
+                int p = 4 * i;
+                m.getFaces().addAll(p, 0, p + 1, 0, p + 2, 0, p, 0, p + 2, 0, p + 3, 0, p, 0, p + 3, 0, p + 1, 0, p + 1, 0, p + 3, 0, p + 2, 0);
+            }
+            return m;
+        }
+
+        /** @return true while the board is alive, so the clock has to go on */
+        boolean tick(double ms) {
+            quiet += ms;
+            if (!on || quiet > SLEEP_MS || !scene.isVisible()) return false;
+            waited += ms;
+            if (waited < LIFE_MS - 4) return true;
+            now += waited;
+            for (int i = 0; i < flames.size(); i++) {
+                double f = Math.sin(now * 0.011 + 2 * i) * 0.12 + Math.sin(now * 0.027 + 5 * i) * 0.09;
+                flames.get(i).setY(1.5 * (1 + f));
+                flames.get(i).setX(1.5 * (1 - 0.5 * f));
+            }
+            light.setColor(Color.hsb(27, 0.70, 0.90 + 0.06 * Math.sin(now * 0.013) + 0.04 * Math.sin(now * 0.031)));
+            for (int i = 0; i < pulses.size(); i++) {
+                double p = 1 + 0.09 * Math.max(0, Math.sin(now * 0.003 + 1.7 * i));
+                pulses.get(i).setX(p);
+                pulses.get(i).setY(p);
+                pulses.get(i).setZ(p);
+            }
+            drift.setAngle(now * 0.0021);
+            counter.setAngle(-now * 0.0016);
+            rise.setY(0.5 * Math.sin(now * 0.0004));
+            sink.setY(0.5 * Math.cos(now * 0.0005));
+            if (now > nextLook && !spiders.isEmpty()) {
+                nextLook = now + 500 + random.nextInt(1100);
+                spiders.get(random.nextInt(spiders.size())).fidget((random.nextBoolean() ? 1 : -1) * (25 + random.nextInt(35)));
+            }
+            if (now > nextThreat) {
+                nextThreat = now + 9000 + random.nextInt(9000);
+                queen.threaten();
+            }
+            for (Spider s : spiders) s.live(waited, now);
+            queen.live(waited, now);
+            waited = 0;
+            return true;
         }
     }
 
