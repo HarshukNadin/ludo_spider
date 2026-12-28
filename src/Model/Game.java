@@ -363,7 +363,8 @@ public class Game {
         int steps = pendingQuestion.getDifficulty().getQuestionSteps();
         boolean right = pendingQuestion.isCorrect(answer);
         // Count the answer for the administrator's question statistics (FR-6.14, CR-34).
-        if (questionBank != null) questionBank.recordAnswer(pendingQuestion.getId(), right);
+        // The computer does not read the question, so its answers would only spoil the numbers (CR-36).
+        if (questionBank != null && !getCurrentPlayer().isComputer()) questionBank.recordAnswer(pendingQuestion.getId(), right);
         Integer to = walk(questionPiece, right ? steps : -steps);
         if (to != null) questionPiece.setProgress(to);
         String wrong = answer == TIME_UP ? "Time is up. " : "Wrong answer. ";
