@@ -40,7 +40,7 @@ import Model.PlayerColor;
 /**
  * New game screen (FR-1.02, FR-1.03, prototype screen 1.2). Three steps on one page:
  * how many players, which difficulty, and who is playing with which color.
- * The "Your game" panel on the right repeats the choices and holds the Start game button.
+ * The "Your game" panel on the right repeats the choices. Start game is under the players.
  * The screen only collects the answers; the Controller checks them with the Model.
  */
 public class SetupView extends JPanel {
@@ -70,9 +70,8 @@ public class SetupView extends JPanel {
     private final JLabel summaryPlayers = Theme.label("", Theme.BODY, Theme.TEXT);
     private final JLabel summaryDifficulty = Theme.label("", Theme.BODY, Theme.TEXT);
     private final JLabel message = Theme.label(" ", Theme.SMALL, Theme.ERROR);
-    private final JButton start = Theme.primary("Start game");
-    // Usability test (T-15.4): a tester looked for Start game under the players, so it is there too.
-    final JButton startBelow = Theme.primary("Start game");
+    // Usability test (T-15.4): a tester looked for Start game under the players, so it is there.
+    final JButton start = Theme.primary("Start game");
     private final JButton back = Theme.secondary("Back to menu");
     private final JScrollPane scroll;
 
@@ -149,8 +148,10 @@ public class SetupView extends JPanel {
         }
         steps.add(Box.createVerticalStrut(8));
         JPanel startRow = transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        startBelow.setPreferredSize(new Dimension(220, 46));
-        startRow.add(startBelow);
+        start.setPreferredSize(new Dimension(220, 46));
+        startRow.add(start);
+        startRow.add(Box.createHorizontalStrut(16));
+        startRow.add(message);
         steps.add(indent(startRow));
 
         JPanel stepsHolder = transparent(new BorderLayout());
@@ -271,13 +272,8 @@ public class SetupView extends JPanel {
         c.insets = new Insets(2, 0, 2, 0);
         card.add(summaryPlayers, c);
         card.add(summaryDifficulty, c);
-        c.insets = new Insets(12, 0, 12, 0);
-        card.add(message, c);
         c.weighty = 1;
         card.add(Box.createVerticalGlue(), c);
-        c.weighty = 0;
-        c.insets = new Insets(0, 0, 0, 0);
-        card.add(start, c);
 
         JPanel holder = transparent(new BorderLayout());
         holder.setBorder(BorderFactory.createEmptyBorder(16, 0, 0, 0));
@@ -361,7 +357,7 @@ public class SetupView extends JPanel {
 
     /**
      * The player changed a field, so its old message no longer applies. Everything else the player
-     * typed or picked stays as it is. When no message is left, the hint above Start game goes too.
+     * typed or picked stays as it is. When no message is left, the hint next to Start game goes too.
      */
     private void fieldChanged(JLabel error) {
         show(error, null);
@@ -478,7 +474,7 @@ public class SetupView extends JPanel {
     }
 
     /**
-     * Shows a message above the Start game button.
+     * Shows a message next to the Start game button.
      *
      * @param text what is wrong and how to fix it, or a blank string to clear it
      */
@@ -531,7 +527,6 @@ public class SetupView extends JPanel {
     /** @param l runs when Start game is clicked */
     public void onStart(ActionListener l) {
         start.addActionListener(l);
-        startBelow.addActionListener(l);
     }
 
     /** @param l runs when Back to menu is clicked */

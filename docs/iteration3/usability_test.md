@@ -41,7 +41,7 @@ Each of three testers named a different hardest part of the New game screen, so 
 - Ahmad was not sure why some colors were greyed out, or whether two players may share one. Step 3 now says
   "Each player needs their own color. A color another player took is greyed out."
 - Mohammad looked for Start game at the bottom of the page. There is now a second Start game button under the players,
-  besides the one on the Your game card.
+  besides the one on the Your game card. (Since 28/12 it is the only one: two looked like a mistake.)
 
 Aya passed the 2:00 limit without saying where she lost time; Noor needed some time to figure the game out.
 Both match the same screen, so the fixes above should help them too. We did not run the test again after the fixes.
