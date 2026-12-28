@@ -17,6 +17,7 @@ import bpy
 from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import cave
 import queen
 
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["models"]
@@ -208,9 +209,9 @@ def queen_crown():
 # ---------- the board ----------
 
 def tile():
-    o = bevelled((0.94, 0.94, 0.12), 0.035, 3, "tile")
+    o = bevelled((0.94, 0.94, 0.30), 0.05, 3, "tile")
     for v in o.data.vertices:
-        v.co.z -= 0.06            # the top face is at height 0
+        v.co.z -= 0.15            # the top face is at height 0
     return o
 
 
@@ -309,7 +310,7 @@ def die_pips():
 MODELS = {
     "spider_body": spider_body, "spider_marking": spider_marking, "spider_eyes": spider_eyes,
     "leg_upper": leg_upper, "leg_lower": leg_lower,
-    "queen_crown": queen_crown,
+    "queen_crown": queen_crown, "candle": cave.candle, "flame": cave.flame,
     "tile": tile, "egg_sac": egg_sac, "egg_silk": egg_silk, "dewdrop": dewdrop, "nest": nest,
     "web_small": lambda: web(0.40, 8, 3, 0.012, "web_small"),
     "web_large": lambda: web(12.0, 24, 13, 0.03, "web_large"),
@@ -465,6 +466,11 @@ def hero(path):
 for model in MODELS:
     export(model)
 hero(os.path.join(OUT, "spider_hero.png"))
+for build in (cave.cave, cave.ground):
+    clear()
+    stone = build()
+    queen.skin(stone, 512, OUT)
+    write(stone.name, stone, True)
 clear()
 queen_parts = queen.make(OUT)
 for part, obj in queen_parts.items():
