@@ -307,7 +307,8 @@ public class BoardPanel extends JPanel {
         for (Player pl : game.getPlayers()) {
             for (Piece pc : pl.getPieces()) {
                 Point2D.Double at = placeAt(pl, pc.getNumber(), shownProgress(pc));
-                spots.add(new Board3D.Spot(spots.size(), pc.getNumber(), Colors.of(pl.getColor()), at.x, at.y, movable.contains(pc)));
+                spots.add(new Board3D.Spot(spots.size(), pc.getNumber(), Colors.of(pl.getColor()), at.x, at.y, movable.contains(pc),
+                        shownProgress(pc) == Piece.IN_CASTLE));
             }
         }
         return spots;

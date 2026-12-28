@@ -16,6 +16,7 @@ from scipy.signal import butter, fftconvolve, sosfilt
 
 RATE = 44_100
 D3, A3, D4, F4, A4, D5, E5, FS5, A5, D6 = 146.83, 220.0, 293.66, 349.23, 440.0, 587.33, 659.26, 739.99, 880.0, 1174.66
+KICK = 0.70   # seconds until the queen's kick
 rng = np.random.default_rng(8)
 
 
@@ -91,18 +92,29 @@ def roll():
 
 
 def capture():
-    """A thread of silk whips past, something heavy lands, and a low note sinks away."""
-    x = np.zeros(len(t(1.5)))
+    """The queen: her legs skitter closer, she lands, kicks at 0.7 s, and a low note sinks away.
+
+    The game shows the kick KICK_MS after the sound starts (Board3D), so the blow has to stay at KICK."""
+    x = np.zeros(len(t(2.1)))
+    at, gap = 0.0, 0.062
+    while at < 0.42:
+        d = 0.05
+        put(x, band(noise(d), 1500, 5200) * np.exp(-t(d) / 0.006), at, 0.12 + 0.5 * at)
+        at += gap * rng.uniform(0.8, 1.2)
+        gap *= 0.93
+    d = 0.3
+    put(x, np.sin(2 * np.pi * 190 * t(d)) * np.exp(-t(d) / 0.05) + low(noise(d), 500) * np.exp(-t(d) / 0.04), 0.48, 0.35)
     d = 0.26
     k = t(d) / d
     whip = band(noise(d), 1400, 6500) * k ** 3 * np.minimum(1, (1 - k) / 0.06)
-    put(x, whip, 0, 1.0)
+    put(x, whip, KICK - 0.25, 1.0)
     d = 1.1
     fall = 41 + 62 * np.exp(-t(d) / 0.07)
-    put(x, np.sin(2 * np.pi * np.cumsum(fall) / RATE) * np.exp(-t(d) / 0.12), 0.25, 0.6)
+    put(x, np.sin(2 * np.pi * np.cumsum(fall) / RATE) * np.exp(-t(d) / 0.12), KICK, 0.7)
+    put(x, band(noise(0.1), 500, 3000) * np.exp(-t(0.1) / 0.012), KICK, 0.9)
     sink = D4 * 2 ** (-t(d) * 0.75)
     for off, level in ((0.9985, 0.4), (1.0015, 0.4), (2.01, 0.3), (3.02, 0.15)):
-        put(x, np.sin(2 * np.pi * np.cumsum(sink * off) / RATE) * np.exp(-t(d) / 0.32) * np.minimum(1, t(d) / 0.02), 0.27, level)
+        put(x, np.sin(2 * np.pi * np.cumsum(sink * off) / RATE) * np.exp(-t(d) / 0.32) * np.minimum(1, t(d) / 0.02), KICK + 0.02, level)
     return finish(cave(x, 0.5), 0.75)
 
 
