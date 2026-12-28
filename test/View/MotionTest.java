@@ -2,6 +2,7 @@ package View;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import javafx.geometry.Point3D;
 import org.junit.jupiter.api.Test;
 
 class MotionTest {
@@ -54,5 +55,21 @@ class MotionTest {
         for (double t : times) assertEquals(0, Motion.fall(t - 1e-9, times, heights, lefts, false).height(), 1e-6);
         assertEquals(1, Motion.fall(0.65, times, heights, lefts, false).height(), 1e-9, "the second bounce is lower");
         assertEquals(new Motion.Fall(0, 0), Motion.fall(1, times, heights, lefts, false));
+    }
+
+    @Test
+    void theMiddleOfThePictureIsStraightAhead() {
+        assertEquals(new Point3D(0, 0, 1), Motion.through(400, 300, 800, 600, 32));
+        Point3D top = Motion.through(400, 0, 800, 600, 90);
+        assertEquals(-1, top.getY(), 1e-9, "half of 90 degrees up");
+        assertEquals(0, top.getX(), 1e-9);
+    }
+
+    @Test
+    void aLookMeetsTheGroundOnlyInFrontOfTheEye() {
+        Point3D eye = new Point3D(1, -10, 2);
+        assertEquals(new Point3D(11, 0, 2), Motion.meet(eye, new Point3D(1, 1, 0), 0));
+        assertNull(Motion.meet(eye, new Point3D(1, -1, 0), 0), "it looks up");
+        assertNull(Motion.meet(eye, new Point3D(1, 0, 0), 0), "it looks along the ground");
     }
 }
