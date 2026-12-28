@@ -7,7 +7,7 @@ rm -rf out/classes
 mkdir -p out/classes
 CP=$(ls lib/*.jar | tr '\n' ':')
 javac --release 17 -encoding UTF-8 -cp "$CP" -d out/classes $(find src -name '*.java')
-mkdir -p out/classes/View && cp -R src/View/models src/View/sounds out/classes/View/
+mkdir -p out/classes/View && cp -R src/View/models src/View/sounds src/View/fonts out/classes/View/
 (cd out/classes && for j in ../../lib/*.jar; do jar xf "$j"; done && rm -f META-INF/MANIFEST.MF META-INF/*.SF META-INF/*.RSA META-INF/*.DSA module-info.class)
 printf 'Main-Class: Main\n' > out/manifest.txt
 jar cfm spider_ludo.jar out/manifest.txt -C out/classes .

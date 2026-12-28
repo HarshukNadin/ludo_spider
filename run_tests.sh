@@ -10,5 +10,5 @@ mkdir -p out
 rm -rf out/test && mkdir -p out/test
 CP="out/junit.jar:$(ls lib/*.jar | tr '\n' ':')"
 javac --release 17 -encoding UTF-8 -cp "$CP" -d out/test $(find src test -name '*.java')
-mkdir -p out/test/View && cp -R src/View/models src/View/sounds out/test/View/
+mkdir -p out/test/View && cp -R src/View/models src/View/sounds src/View/fonts out/test/View/
 java -jar out/junit.jar -cp "out/test:$CP" --scan-classpath --fail-if-no-tests --disable-banner --details=summary

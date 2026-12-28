@@ -52,7 +52,7 @@ public class RulesView extends JPanel {
 
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        head.add(Theme.label("How to play", Theme.TITLE, Theme.TEXT), BorderLayout.NORTH);
+        head.add(Theme.label("How to play", Theme.DISPLAY, Theme.TEXT), BorderLayout.NORTH);
         head.add(Theme.label("Everything you need for your first game.", Theme.BODY, Theme.MUTED), BorderLayout.SOUTH);
         head.setBorder(BorderFactory.createEmptyBorder(0, 0, 24, 0));
         add(head, BorderLayout.NORTH);

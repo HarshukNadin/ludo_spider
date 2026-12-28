@@ -88,7 +88,7 @@ public class QuestionManagementView extends JPanel {
         head.setOpaque(false);
         JPanel titles = new JPanel(new BorderLayout(0, 4));
         titles.setOpaque(false);
-        titles.add(Theme.label("Question management", Theme.TITLE, Theme.TEXT), BorderLayout.NORTH);
+        titles.add(Theme.label("Question management", Theme.DISPLAY, Theme.TEXT), BorderLayout.NORTH);
         titles.add(admin, BorderLayout.SOUTH);
         head.add(titles, BorderLayout.WEST);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));

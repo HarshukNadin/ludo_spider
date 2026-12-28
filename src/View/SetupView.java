@@ -92,7 +92,7 @@ public class SetupView extends JPanel {
         JPanel steps = transparent(null);
         steps.setLayout(new BoxLayout(steps, BoxLayout.Y_AXIS));
         steps.setBorder(BorderFactory.createEmptyBorder(16, 0, 16, 32));
-        steps.add(left(Theme.label("New game", Theme.TITLE, Theme.TEXT)));
+        steps.add(left(Theme.label("New game", Theme.DISPLAY, Theme.TEXT)));
         steps.add(Box.createVerticalStrut(6));
         steps.add(left(Theme.label("Three quick steps. You can change anything before you start.", Theme.BODY, Theme.MUTED)));
         steps.add(Box.createVerticalStrut(20));
