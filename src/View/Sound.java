@@ -27,6 +27,8 @@ public final class Sound {
 
     private static final Logger LOG = Logger.getLogger(Sound.class.getName());
     private static final float RATE = 44_100f;
+    /** About a twentieth of a second. */
+    private static final int PIECE = 4096;
     /** The WAV files start with 44 bytes that describe the sound; the samples follow. */
     private static final int WAV_HEADER = 44;
     private static final Map<Effect, byte[]> LOADED = new ConcurrentHashMap<>();
@@ -89,7 +91,14 @@ public final class Sound {
         try (SourceDataLine line = AudioSystem.getSourceDataLine(format)) {
             line.open(format);
             line.start();
-            line.write(samples, 0, samples.length);
+            // In small pieces, so Mute also ends a sound that plays now.
+            for (int at = 0; at < samples.length; at += PIECE) {
+                if (muted) {
+                    line.flush();
+                    return;
+                }
+                line.write(samples, at, Math.min(PIECE, samples.length - at));
+            }
             line.drain();
         } catch (Exception | LinkageError e) {
             unavailable = true;

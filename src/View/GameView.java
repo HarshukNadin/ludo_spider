@@ -77,7 +77,7 @@ public class GameView extends JPanel {
     private final JButton quit = Theme.secondary("Quit to menu");
     private final JButton pause = Theme.secondary("Pause");
     /** Turns the game sounds off and on; the choice is kept until the application closes (EI-UI-10). */
-    private final JButton mute = Theme.secondary(Sound.isMuted() ? "Sound on" : "Mute");
+    private final SoundButton mute = new SoundButton();
 
     /** Changes how fast the game goes; also kept until the application closes (CR-37). */
     private final JButton speed = Theme.secondary(" ");
@@ -98,9 +98,6 @@ public class GameView extends JPanel {
 
         JPanel top = transparent(new BorderLayout());
         JPanel topButtons = transparent(new GridLayout(1, 3, 6, 0));
-        mute.setToolTipText("Turn the sounds off or on (M)");
-        mute.getAccessibleContext().setAccessibleName("Sound on or off");
-        mute.addActionListener(e -> toggleSound());
         board.onCapture(() -> Sound.playFor(Sound.Effect.CAPTURE, BLOW_MS));
         board.onDieClick(() -> roll.doClick(0));   // does nothing while the button is off
         for (JButton b : List.of(quit, pause, mute)) {
@@ -568,8 +565,7 @@ public class GameView extends JPanel {
 
     /** Mute, or Sound on when the sound is off (EI-UI-10). */
     void toggleSound() {
-        Sound.setMuted(!Sound.isMuted());
-        mute.setText(Sound.isMuted() ? "Sound on" : "Mute");
+        mute.toggle();
     }
 
     /** @return the text on the sound button: Mute, or Sound on while the sound is off */

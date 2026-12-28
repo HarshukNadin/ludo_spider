@@ -89,10 +89,14 @@ public class SetupView extends JPanel {
         setBackground(Theme.INK);
         setBorder(BorderFactory.createEmptyBorder(24, 48, 24, 48));
 
-        JPanel top = transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel top = transparent(new BorderLayout());
         back.setFont(Theme.SMALL);
         back.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
-        top.add(back);
+        top.add(back, BorderLayout.WEST);
+        // No key here: M is a letter in the players' names.
+        SoundButton sound = new SoundButton();
+        sound.setToolTipText("Turn the sounds off or on");
+        top.add(sound, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
         JPanel steps = transparent(null);
