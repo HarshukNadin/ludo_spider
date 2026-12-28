@@ -15,7 +15,8 @@ import View.MainFrame;
 /** Starts Spider Ludo. */
 public class Main {
     /** A small heap, the garbage collector and compiler that need the least memory, and less graphics memory. */
-    private static final List<String> LIGHT = List.of("-Xmx128m", "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-Dprism.maxvram=128m");
+    private static final List<String> LIGHT = List.of("-Xmx144m", "-Xmn24m", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10",
+            "-XX:MaxHeapFreeRatio=20", "-XX:TieredStopAtLevel=1", "-Dprism.maxvram=96m");
     private static final Logger LOG = Logger.getLogger(Main.class.getName());
 
     /**
