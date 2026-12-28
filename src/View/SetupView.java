@@ -56,6 +56,9 @@ public class SetupView extends JPanel {
 
     final List<JPanel> rows = new ArrayList<>();
     private final List<JTextField> names = new ArrayList<>();
+    /** For each player the choice between a person and the computer (CR-36). */
+    private final List<ChoiceTile> people = new ArrayList<>();
+    private final List<ChoiceTile> computers = new ArrayList<>();
     private final List<List<ColorSwatch>> swatches = new ArrayList<>();
     private final List<ButtonGroup> colorGroups = new ArrayList<>();
     final JLabel countError = errorLabel();
@@ -178,10 +181,12 @@ public class SetupView extends JPanel {
         c.gridy = 0;
 
         JLabel label = Theme.label("Player " + (i + 1), Theme.BODY_BOLD, Theme.MUTED);
-        label.setPreferredSize(new Dimension(80, 24));
+        label.setPreferredSize(new Dimension(66, 24));
+        c.insets = new Insets(0, 0, 0, 8);
         row.add(label, c);
+        row.add(seat(i), c);
 
-        JTextField name = new JTextField(16);
+        JTextField name = new JTextField(11);
         name.setFont(Theme.BODY);
         name.setBackground(Theme.PAPER);
         name.setForeground(Theme.INK);
@@ -202,7 +207,7 @@ public class SetupView extends JPanel {
         }));
         row.add(counter, c);
 
-        c.gridx = 3;
+        c.gridx = 4;
         ButtonGroup group = new ButtonGroup();
         List<ColorSwatch> own = new ArrayList<>();
         c.insets = new Insets(0, 0, 0, 4);
@@ -223,7 +228,7 @@ public class SetupView extends JPanel {
         // Second line: the message under the field it is about (EI-UI-4).
         // Each message spans the whole line, so a long one does not push the swatches aside.
         c.weightx = 0;
-        c.gridx = 1;
+        c.gridx = 2;
         c.gridwidth = GridBagConstraints.REMAINDER;
         c.insets = new Insets(0, 0, 0, 0);
         c.gridy = 1;
@@ -239,6 +244,44 @@ public class SetupView extends JPanel {
         row.setMaximumSize(new Dimension(760, 120));
         return row;
     }
+
+    /** Person or Computer, for one player. */
+    private JPanel seat(int i) {
+        JPanel both = transparent(new GridLayout(1, 2, 4, 0));
+        ButtonGroup group = new ButtonGroup();
+        for (boolean computer : new boolean[] {false, true}) {
+            ChoiceTile t = new ChoiceTile(computer ? "Computer" : "Person");
+            t.setFont(Theme.SMALL);
+            t.setHorizontalAlignment(SwingConstants.CENTER);
+            t.setVerticalAlignment(SwingConstants.CENTER);
+            t.setBorder(BorderFactory.createEmptyBorder(9, 6, 9, 6));
+            t.getAccessibleContext().setAccessibleName("Player " + (i + 1) + ": " + t.getText().toLowerCase(Locale.ROOT));
+            t.addActionListener(e -> seatChosen(i));
+            group.add(t);
+            both.add(t);
+            (computer ? computers : people).add(t);
+        }
+        people.get(i).setSelected(true);
+        return both;
+    }
+
+    /** A computer gets a name and a free color at once, which can still be changed; a person starts with an empty name. */
+    private void seatChosen(int i) {
+        String own = "Computer " + (i + 1);
+        if (isComputer(i)) {
+            if (getName(i).isBlank()) names.get(i).setText(own);
+            if (getColor(i) == null) swatches.get(i).stream().filter(ColorSwatch::isEnabled).findFirst().ifPresent(s -> s.doClick(0));
+        } else if (getName(i).equals(own)) {
+            names.get(i).setText("");
+        }
+        updateSummary();
+    }
+
+    /**
+     * @param player 0 to 3
+     * @return true if the computer plays this player (CR-36)
+     */
+    public boolean isComputer(int player) { return computers.get(player).isSelected(); }
 
     private JPanel summaryCard() {
         JPanel card = new JPanel(new GridBagLayout()) {
@@ -318,6 +361,8 @@ public class SetupView extends JPanel {
         for (int i = 0; i < rows.size(); i++) {
             rows.get(i).setVisible(n == null ? i < Game.MIN_PLAYERS : i < n);
             names.get(i).setEnabled(n != null);
+            people.get(i).setEnabled(n != null);
+            computers.get(i).setEnabled(n != null);
             names.get(i).setBackground(n != null ? Theme.PAPER : Theme.mix(Theme.PAPER, Theme.INK, 0.6f));
         }
         updateTakenColors();
@@ -354,11 +399,18 @@ public class SetupView extends JPanel {
     private void updateSummary() {
         Integer n = getPlayerCount();
         Difficulty d = getDifficulty();
-        summaryPlayers.setText(summaryLine("Players", n == null ? null : String.valueOf(n)));
+        summaryPlayers.setText(summaryLine("Players", n == null ? null : players(n)));
         summaryDifficulty.setText(summaryLine("Difficulty", d == null ? null : title(d)));
         Set<PlayerColor> chosen = EnumSet.noneOf(PlayerColor.class);
         for (int i = 0; n != null && i < n; i++) if (getColor(i) != null) chosen.add(getColor(i));
         preview.show(d, chosen);
+    }
+
+    /** @return for example "4, 2 of them computers" */
+    private String players(int n) {
+        int robots = 0;
+        for (int i = 0; i < n; i++) if (isComputer(i)) robots++;
+        return robots == 0 ? String.valueOf(n) : robots == n ? n + ", all computers" : n + ", " + robots + (robots == 1 ? " is a computer" : " are computers");
     }
 
     private static String summaryLine(String what, String value) {
@@ -478,6 +530,7 @@ public class SetupView extends JPanel {
         difficultyGroup.clearSelection();
         colorGroups.forEach(ButtonGroup::clearSelection);
         names.forEach(f -> f.setText(""));
+        people.forEach(t -> t.setSelected(true));
         for (int i = 0; i < counters.size(); i++) updateCounter(i);
         showError(" ");
         clearFieldErrors();

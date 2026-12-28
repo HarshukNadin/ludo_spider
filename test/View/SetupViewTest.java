@@ -137,4 +137,35 @@ class SetupViewTest {
         view.giveColor(PlayerColor.RED);
         assertEquals(PlayerColor.GREEN, view.getColor(1), "everyone has a color, so nothing changes");
     }
+
+    private void sit(int player, String who) {
+        parts.stream().filter(c -> c instanceof ChoiceTile t && t.getText().equals(who)).map(c -> (ChoiceTile) c).toList().get(player).doClick();
+    }
+
+    @Test
+    void aComputerGetsANameAndAFreeColorAndAPersonStartsEmpty() {
+        choosePlayers(2);
+        assertFalse(view.isComputer(0), "players are people at first");
+        swatch(0, PlayerColor.RED).doClick();
+        sit(1, "Computer");
+        assertTrue(view.isComputer(1));
+        assertEquals("Computer 2", view.getName(1));
+        assertNotNull(view.getColor(1));
+        assertNotEquals(PlayerColor.RED, view.getColor(1));
+        sit(1, "Person");
+        assertFalse(view.isComputer(1));
+        assertEquals("", view.getName(1));
+        view.reset();
+        assertFalse(view.isComputer(1));
+    }
+
+    @Test
+    void aNameThatWasTypedStaysWhenTheComputerTakesOver() {
+        choosePlayers(2);
+        nameField(0).setText("Robo");
+        sit(0, "Computer");
+        assertEquals("Robo", view.getName(0));
+        sit(0, "Person");
+        assertEquals("Robo", view.getName(0));
+    }
 }

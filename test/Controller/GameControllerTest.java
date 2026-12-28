@@ -90,4 +90,44 @@ class GameControllerTest {
         controller.autoMoveNow();
         assertEquals(before + 3, red.getPiece(1).getProgress(), "moved once, not twice");
     }
+
+    /** Opens a game in which the computer has the first turn. */
+    private void openWithComputer() {
+        red = new Player("Computer 1", PlayerColor.RED, true);
+        game = new Game(Difficulty.EASY, List.of(red, new Player("Omar", PlayerColor.BLUE)), null, new Random(1));
+        controller.open(game);
+    }
+
+    @Test
+    void theComputerRollsMovesAndGivesTheTurnToThePerson() {
+        openWithComputer();
+        assertTrue(controller.isComputerThinking());
+        for (int i = 0; i < 200 && game.getCurrentPlayer() == red; i++) controller.computerActs();
+        assertEquals("Omar", game.getCurrentPlayer().getName());
+        assertFalse(controller.isComputerThinking(), "now it waits for the person");
+        controller.computerActs();
+        assertEquals(GamePhase.WAITING_FOR_ROLL, game.getPhase(), "and never plays for a person");
+        assertEquals("Omar", game.getCurrentPlayer().getName());
+    }
+
+    @Test
+    void theComputersOnlyMoveIsNotDoneTwice() {
+        openWithComputer();
+        game.roll(new DiceResult(6, 1));
+        game.move(red.getPiece(1));
+        game.roll(new DiceResult(3, 1));
+        assertFalse(controller.isAutoMoveWaiting());
+        assertTrue(controller.isComputerThinking());
+    }
+
+    @Test
+    void aPauseStopsTheComputerUntilResume() {
+        openWithComputer();
+        game.pause();
+        assertFalse(controller.isComputerThinking());
+        controller.computerActs();
+        assertEquals(GamePhase.PAUSED, game.getPhase());
+        game.resume();
+        assertTrue(controller.isComputerThinking());
+    }
 }

@@ -121,7 +121,7 @@ public class BoardPanel extends JPanel {
 
     /** A click on a glowing spider; the game may have moved on since, so it is checked again. */
     private void pick3D(int number) {
-        if (GameWindow.isBlocked() || pieceClick == null || game.getPhase() != GamePhase.CHOOSING_PIECE) return;
+        if (GameWindow.isBlocked() || pieceClick == null || game.getCurrentPlayer().isComputer() || game.getPhase() != GamePhase.CHOOSING_PIECE) return;
         for (Piece p : game.legalMoves()) {
             if (p.getNumber() == number) {
                 pieceClick.accept(number);
@@ -149,7 +149,7 @@ public class BoardPanel extends JPanel {
      * @return the number of the active player's movable piece there, or 0 if there is none
      */
     static int movablePieceAt(Game game, double cellX, double cellY) {
-        if (game.getPhase() != GamePhase.CHOOSING_PIECE) return 0;
+        if (game.getPhase() != GamePhase.CHOOSING_PIECE || game.getCurrentPlayer().isComputer()) return 0;
         Player p = game.getCurrentPlayer();
         for (Piece piece : game.legalMoves()) {
             Point2D.Double at = place(p, piece);
@@ -268,7 +268,7 @@ public class BoardPanel extends JPanel {
         List<Board3D.Spot> spots = spots3D();
         Color active = game.getPhase() == GamePhase.GAME_OVER ? null : Colors.of(game.getCurrentPlayer().getColor());
         int ms = walk.getDelay();
-        boolean awake = game.getPhase() != GamePhase.PAUSED, rolls = game.getPhase() == GamePhase.WAITING_FOR_ROLL;
+        boolean awake = game.getPhase() != GamePhase.PAUSED, rolls = game.getPhase() == GamePhase.WAITING_FOR_ROLL && !game.getCurrentPlayer().isComputer();
         Board3D.later(() -> {
             b.show(spots, active, ms, newGame);
             if (newGame) b.showOnly(null);

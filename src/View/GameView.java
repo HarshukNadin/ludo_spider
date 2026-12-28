@@ -220,7 +220,7 @@ public class GameView extends JPanel {
         board.setGame(game);
         Player p = game.getCurrentPlayer();
         GamePhase phase = game.getPhase();
-        boolean over = phase == GamePhase.GAME_OVER;
+        boolean over = phase == GamePhase.GAME_OVER, robot = p.isComputer();
         Difficulty d = game.getDifficulty();
         difficulty.setText(name(d.name()) + " board");
 
@@ -242,15 +242,15 @@ public class GameView extends JPanel {
 
         List<Piece> movable = phase == GamePhase.CHOOSING_PIECE ? game.legalMoves() : List.of();
         instruction.setText("<html><body style='width:225px'>" + switch (phase) {
-            case WAITING_FOR_ROLL -> "Roll the dice to start your turn.";
-            case CHOOSING_PIECE -> movable.size() == 1 ? "Only one piece can move, so it moves by itself." : "Choose one of the " + movable.size() + " glowing pieces.";
+            case WAITING_FOR_ROLL -> robot ? "The computer plays this turn." : "Roll the dice to start your turn.";
+            case CHOOSING_PIECE -> robot ? "The computer chooses a piece." : movable.size() == 1 ? "Only one piece can move, so it moves by itself." : "Choose one of the " + movable.size() + " glowing pieces.";
             case NO_MOVE -> game.getNoMoveReason() + " The turn passes.";
-            case ANSWERING_QUESTION -> "Answer the question.";
-            case CHOOSING_OPPONENT -> "Choose the opponent to push back.";
+            case ANSWERING_QUESTION -> robot ? "The computer thinks about a " + name(game.getPendingQuestion().getDifficulty().name()) + " question." : "Answer the question.";
+            case CHOOSING_OPPONENT -> robot ? "The computer chooses an opponent." : "Choose the opponent to push back.";
             case GAME_OVER -> "Back to the menu to play again.";
             case PAUSED -> "The game is paused. Click Resume or press P to go on.";
         } + "</body></html>");
-        shortcut.setText(switch (phase) {
+        shortcut.setText(robot && !over && phase != GamePhase.PAUSED ? "Press P to pause the game." : switch (phase) {
             case WAITING_FOR_ROLL -> GameWindow.isReady() ? "Or click the die, or press R or Space." : "Shortcut: press R or Space.";
             case NO_MOVE -> "Shortcut: press Enter or Space.";
             case CHOOSING_PIECE -> movable.size() == 1 ? " " : "Shortcut: press the piece number, or click it.";
@@ -258,13 +258,14 @@ public class GameView extends JPanel {
         });
         // Pause stops the game time and every action until Resume (FR-5.11).
         pause.setText(phase == GamePhase.PAUSED ? "Resume" : "Pause");
-        pause.setEnabled(!over && phase != GamePhase.ANSWERING_QUESTION);
+        pause.setEnabled(!over && (robot || phase != GamePhase.ANSWERING_QUESTION));
         roll.setVisible(phase != GamePhase.CHOOSING_PIECE && phase != GamePhase.NO_MOVE);
         next.setVisible(phase == GamePhase.NO_MOVE);
         pieceRow.setVisible(phase == GamePhase.CHOOSING_PIECE);
-        roll.setEnabled(phase == GamePhase.WAITING_FOR_ROLL);
+        roll.setEnabled(phase == GamePhase.WAITING_FOR_ROLL && !robot);
+        next.setEnabled(!robot);
         for (int i = 0; i < Player.PIECES; i++) {
-            pieceButtons[i].setEnabled(movable.contains(p.getPiece(i + 1)));
+            pieceButtons[i].setEnabled(!robot && movable.contains(p.getPiece(i + 1)));
         }
         turnCard.revalidate();
         turnCard.repaint();
@@ -284,7 +285,7 @@ public class GameView extends JPanel {
             boolean active = pl == game.getCurrentPlayer() && game.getPhase() != GamePhase.GAME_OVER;
             PlayerRow row = new PlayerRow(Colors.of(pl.getColor()), active);
             row.add(new Dot(Colors.of(pl.getColor()), active), BorderLayout.WEST);
-            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b><br><span style='font-size:9pt; color:#CDB3B0'>"
+            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b>" + (pl.isComputer() ? " <span style='font-size:9pt; color:#CDB3B0'>computer</span>" : "") + "<br><span style='font-size:9pt; color:#CDB3B0'>"
                     + castle + " in castle, " + onBoard + " on board, " + home + " home</span></html>",
                     Theme.SMALL, Theme.TEXT), BorderLayout.CENTER);
             // The four pieces at a glance: faded in the castle, full color on the board, a gold ring when home.
