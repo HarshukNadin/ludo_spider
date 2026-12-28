@@ -31,7 +31,8 @@ import javafx.stage.Stage;
  */
 final class GameWindow {
     private static final Logger LOG = Logger.getLogger(GameWindow.class.getName());
-    private static final Pane LAYER = new Pane();
+    /** Lies over the Swing screens. Made in {@link #start}, because without JavaFX it cannot even be created. */
+    private static Pane layer;
     private static boolean ready;
     private static JComponent root;
 
@@ -49,7 +50,10 @@ final class GameWindow {
         try {
             CountDownLatch up = new CountDownLatch(1);
             Platform.startup(up::countDown);
-            ready = up.await(15, TimeUnit.SECONDS) && Platform.isSupported(ConditionalFeature.SCENE3D);
+            if (up.await(15, TimeUnit.SECONDS) && Platform.isSupported(ConditionalFeature.SCENE3D)) {
+                layer = new Pane();
+                ready = true;
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         } catch (RuntimeException | LinkageError e) {
@@ -73,10 +77,10 @@ final class GameWindow {
         Platform.runLater(() -> {
             Platform.setImplicitExit(false);
             SwingNode swing = new SwingNode();
-            LAYER.setPickOnBounds(false);
+            layer.setPickOnBounds(false);
             Stage stage = new Stage();
             stage.setTitle(title);
-            stage.setScene(new Scene(new StackPane(swing, LAYER), 1280, 800, true));
+            stage.setScene(new Scene(new StackPane(swing, layer), 1280, 800, true));
             stage.setMinWidth(1000);
             stage.setMinHeight(720);
             stage.setOnCloseRequest(e -> {
@@ -103,7 +107,7 @@ final class GameWindow {
      */
     static void cover(JComponent area, SubScene scene) {
         scene.setVisible(false);
-        Platform.runLater(() -> LAYER.getChildren().add(scene));
+        Platform.runLater(() -> layer.getChildren().add(scene));
         area.addHierarchyListener(e -> follow(area, scene));
         area.addComponentListener(new ComponentAdapter() {
             @Override
