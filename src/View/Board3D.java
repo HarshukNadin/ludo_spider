@@ -79,8 +79,12 @@ final class Board3D {
      * @param y       in cells
      * @param movable true if the player can choose it now
      * @param castle  true if it waits in its castle
+     * @param home    true if it reached the Final Home
      */
-    record Spot(int id, int number, java.awt.Color color, double x, double y, boolean movable, boolean castle) { }
+    record Spot(int id, int number, java.awt.Color color, double x, double y, boolean movable, boolean castle, boolean home) { }
+
+    /** How big a spider in the Final Home is: up to 16 of them have to fit around the web in the middle. */
+    static final double HOME_SIZE = 0.5;
 
     /** Camera angle down onto the board, in degrees. */
     private static final double PITCH = 47, FIELD = 32;
@@ -584,6 +588,7 @@ final class Board3D {
             // A spider that goes back to its castle was captured: the queen kicks it there.
             if (s.castle && !spider.castle && !now) queen.kick(spider);
             spider.castle = s.castle;
+            spider.setHome(s.home);
             spider.go(worldX(s.x) + dx, worldZ(s.y) + dz, stepMs, now);
             spiders.get(s.id).setMovable(s.movable);
         }
@@ -779,7 +784,9 @@ final class Board3D {
         private final Deque<Hop> way = new ArrayDeque<>();
         private Hop hop;
         private double fromX, fromZ, fromTurn, toTurn, done, stride, goalX, goalZ;
-        private boolean movable, castle;
+        private boolean movable, castle, home;
+        private final Scale size = new Scale(1, 1, 1);
+        private ImageView label;
         /** The small movement it makes while it waits: how long it has lasted, or -1. */
         private double mood = -1, moodTurn, moodFrom;
         /** Waits for the queen's kick; what comes after it is kept in the way. */
@@ -828,7 +835,7 @@ final class Board3D {
             }
             legs.setVisible(false);
             blend.add(lift.yProperty(), liftNow.yProperty());
-            body.getTransforms().addAll(liftNow, heading, drawn(roll, blend), drawn(lean, blend), drawn(shape, blend), new Translate(0, -0.25, 0), tumble, new Translate(0, 0.25, 0), new Scale(1.56, 1.56, 1.56));
+            body.getTransforms().addAll(liftNow, drawn(heading, blend), drawn(roll, blend), drawn(lean, blend), drawn(shape, blend), new Translate(0, -0.25, 0), tumble, new Translate(0, 0.25, 0), new Scale(1.56, 1.56, 1.56));
             shadow.setMaterial(paint(SHADE));
             shadow.setTranslateY(-0.006);
             ring.setMaterial(paint(GOLD.brighter()));
@@ -843,13 +850,13 @@ final class Board3D {
             // Letters this small are not drawn in a 3D scene, so the number is a picture of a big one.
             SnapshotParameters clear = new SnapshotParameters();
             clear.setFill(Color.TRANSPARENT);
-            ImageView label = new ImageView(numbers.computeIfAbsent(number, n -> t.snapshot(clear, null)));
+            label = new ImageView(numbers.computeIfAbsent(number, n -> t.snapshot(clear, null)));
             double w = label.getImage().getWidth(), h = label.getImage().getHeight();
             label.getTransforms().addAll(new Translate(0, -0.80, 0.34), new Rotate(-PITCH, Rotate.X_AXIS),
                     new Scale(0.0068, 0.0068, 0.0068), new Translate(-w / 2, -h / 2, 0));
             label.translateYProperty().bind(liftNow.yProperty());   // or a hop would hide the number
             node.getChildren().addAll(shadow, ring, body, thread, label);
-            node.getTransforms().add(at);
+            node.getTransforms().addAll(at, drawn(size, blend));
             node.setUserData(this);
             goalX = Double.NaN;
         }
@@ -868,6 +875,18 @@ final class Board3D {
             if (m && !movable) blend.cut(SOFT_MS);
             movable = m;
             ring.setVisible(m);
+        }
+
+        /** In the Final Home it gets smaller, and its number is not needed any more. */
+        private void setHome(boolean h) {
+            if (home == h) return;
+            home = h;
+            double big = h ? HOME_SIZE : 1;
+            size.setX(big);
+            size.setY(big);
+            size.setZ(big);
+            label.setVisible(!h);
+            blend.cut(SOFT_MS);
         }
 
         private boolean isWaiting() { return hop == null && way.isEmpty() && !held && Double.isNaN(down); }
@@ -1115,7 +1134,7 @@ final class Board3D {
             if (k >= 1) {
                 boolean walked = !hop.jump;
                 hop = null;
-                if (castle) heading.setAngle(180);
+                if (castle || home) heading.setAngle(heading.getAngle() + Math.IEEEremainder(180 - heading.getAngle(), 360));
                 if (way.isEmpty()) {
                     rest();
                     // It stops with its weight still going forward.

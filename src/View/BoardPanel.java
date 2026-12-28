@@ -345,7 +345,7 @@ public class BoardPanel extends JPanel {
             for (Piece pc : pl.getPieces()) {
                 Point2D.Double at = placeAt(pl, pc.getNumber(), shownProgress(pc));
                 spots.add(new Board3D.Spot(spots.size(), pc.getNumber(), Colors.of(pl.getColor()), at.x, at.y, movable.contains(pc),
-                        shownProgress(pc) == Piece.IN_CASTLE));
+                        shownProgress(pc) == Piece.IN_CASTLE, shownProgress(pc) == pl.getFinalIndex()));
             }
         }
         return spots;
@@ -618,6 +618,14 @@ public class BoardPanel extends JPanel {
         return new Point2D.Double(o.x + ((n - 1) % 2 == 0 ? near : far), o.y + ((n - 1) / 2 == 0 ? near : far));
     }
 
+    /** Every piece in the Final Home has its own place: four in a row on their color's side, around the open middle. */
+    static Point2D.Double finalSpot(PlayerColor pc, int n) {
+        Point h = homeCell(pc, 0);
+        double middle = N / 2.0, along = (n - 2.5) * 0.62, out = 1.32;
+        if (h.x < 6 || h.x > 8) return new Point2D.Double(middle + Integer.signum(h.x - N / 2) * out, middle + along);
+        return new Point2D.Double(middle + along, middle + Integer.signum(h.y - N / 2) * out);
+    }
+
     private static void center(Graphics2D g, int c) {
         int x = 6 * c, y = 6 * c, m = 3 * c, mx = x + m / 2, my = y + m / 2;
         for (PlayerColor pc : PlayerColor.values()) {
@@ -637,6 +645,7 @@ public class BoardPanel extends JPanel {
     private static Point2D.Double place(Player owner, Piece piece) {
         PlayerColor pc = owner.getColor();
         if (piece.getState() == PieceState.IN_CASTLE) return castleSpot(pc, piece.getNumber());
+        if (piece.getState() == PieceState.FINISHED) return finalSpot(pc, piece.getNumber());
         Point p = piece.getState() == PieceState.ON_TRACK ? cellOf(piece.getSquare()) : homeCell(pc, piece.getHomeStep());
         return new Point2D.Double(p.x + 0.5, p.y + 0.5);
     }
@@ -649,6 +658,7 @@ public class BoardPanel extends JPanel {
         PlayerColor pc = owner.getColor();
         if (progress == Piece.IN_CASTLE) return castleSpot(pc, number);
         Point p;
+        if (progress == owner.getFinalIndex()) return finalSpot(pc, number);
         if (progress >= owner.getHomeStart()) {
             p = homeCell(pc, progress - owner.getHomeStart());
         } else {
@@ -670,8 +680,9 @@ public class BoardPanel extends JPanel {
                 List<Color> here = cells.computeIfAbsent(at, k -> new ArrayList<>());
                 here.add(Colors.of(pl.getColor()));
                 int shift = (here.size() - 1) * c / 6;
-                piece(g, (int) (at.x * c) + shift, (int) (at.y * c) - shift, c, Colors.of(pl.getColor()),
-                        pc.getNumber(), movable.contains(pc));
+                boolean home = shownProgress(pc) == pl.getFinalIndex();
+                piece(g, (int) (at.x * c) + shift, (int) (at.y * c) - shift, home ? (int) (c * Board3D.HOME_SIZE) : c, Colors.of(pl.getColor()),
+                        home ? 0 : pc.getNumber(), movable.contains(pc));
             }
         }
     }
