@@ -327,8 +327,8 @@ public class SetupView extends JPanel {
     }
 
     private static String summaryLine(String what, String value) {
-        String shown = value == null ? "<span style='color:#A3AECB'>Not chosen</span>" : "<b>" + value + "</b>";
-        return "<html><span style='color:#A3AECB'>" + what + "</span>&nbsp;&nbsp;" + shown + "</html>";
+        String shown = value == null ? "<span style='color:#CDB3B0'>Not chosen</span>" : "<b>" + value + "</b>";
+        return "<html><span style='color:#CDB3B0'>" + what + "</span>&nbsp;&nbsp;" + shown + "</html>";
     }
 
     private static String title(Difficulty d) {
