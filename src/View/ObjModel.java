@@ -129,6 +129,100 @@ record ObjModel(float[] points, float[] normals, float[] skin, int[] faces) {
         return new ObjModel(p, n, skin, f);
     }
 
+    /**
+     * Colors the model like an anime drawing: the picture place of every corner says how much it faces the
+     * light, and {@link Cel} has a picture with a few flat tones, one line of it for each color.
+     *
+     * @param line  the color's line in the picture
+     * @param lines how many lines the picture has
+     * @return the same model with these picture places
+     */
+    ObjModel cel(int line, int lines) {
+        float[] s = new float[normals.length / 3 * 2];
+        for (int i = 0; i < normals.length / 3; i++) {
+            double facing = normals[3 * i] * -0.30 + normals[3 * i + 1] * -0.88 + normals[3 * i + 2] * -0.37;
+            s[2 * i] = (float) (0.5 + 0.46 * facing);
+            s[2 * i + 1] = (line + 0.5f) / lines;
+        }
+        int[] f = faces.clone();
+        for (int i = 0; i < f.length; i += 3) f[i + 2] = f[i + 1];
+        return new ObjModel(points, normals, s, f);
+    }
+
+    /**
+     * The ink line around a model: a slightly bigger copy turned inside out, so only its far side is seen.
+     *
+     * @param width of the line
+     * @return the bigger copy
+     */
+    ObjModel outline(double width) {
+        double[] out = new double[points.length];
+        for (int i = 0; i < faces.length; i += 3)
+            for (int k = 0; k < 3; k++) out[3 * faces[i] + k] += normals[3 * faces[i + 1] + k];
+        float[] p = new float[points.length];
+        for (int i = 0; i < p.length; i += 3) {
+            double far = Math.max(1e-9, Math.sqrt(out[i] * out[i] + out[i + 1] * out[i + 1] + out[i + 2] * out[i + 2]));
+            for (int k = 0; k < 3; k++) p[i + k] = (float) (points[i + k] + width * out[i + k] / far);
+        }
+        int[] f = faces.clone();
+        for (int i = 0; i < f.length; i += 9)
+            for (int k = 0; k < 3; k++) {
+                f[i + 3 + k] = faces[i + 6 + k];
+                f[i + 6 + k] = faces[i + 3 + k];
+            }
+        return new ObjModel(p, normals, skin, f);
+    }
+
+    /** @return the models as one */
+    static ObjModel join(List<ObjModel> models) {
+        List<float[]> p = new ArrayList<>(), n = new ArrayList<>(), s = new ArrayList<>();
+        int size = 0, at = 0, points = 0, normals = 0, places = 0;
+        for (ObjModel m : models) size += m.faces.length;
+        int[] f = new int[size];
+        for (ObjModel m : models) {
+            for (int i = 0; i < m.faces.length; i += 3) {
+                f[at++] = m.faces[i] + points;
+                f[at++] = m.faces[i + 1] + normals;
+                f[at++] = m.faces[i + 2] + places;
+            }
+            p.add(m.points);
+            n.add(m.normals);
+            s.add(m.skin);
+            points += m.points.length / 3;
+            normals += m.normals.length / 3;
+            places += m.skin.length / 2;
+        }
+        return new ObjModel(chain(p), chain(n), chain(s), f);
+    }
+
+    private static float[] chain(List<float[]> parts) {
+        int size = 0, at = 0;
+        for (float[] a : parts) size += a.length;
+        float[] all = new float[size];
+        for (float[] a : parts) {
+            System.arraycopy(a, 0, all, at, a.length);
+            at += a.length;
+        }
+        return all;
+    }
+
+    /** @return a box around the middle, for the table */
+    static ObjModel box(double w, double h, double d) {
+        float x = (float) w / 2, y = (float) h / 2, z = (float) d / 2;
+        float[] p = {-x, -y, -z, x, -y, -z, x, -y, z, -x, -y, z, -x, y, -z, x, y, -z, x, y, z, -x, y, z};
+        float[] n = {0, -1, 0, 0, 1, 0, 0, 0, -1, 0, 0, 1, -1, 0, 0, 1, 0, 0};
+        int[][] sides = {{0, 1, 2, 3}, {7, 6, 5, 4}, {4, 5, 1, 0}, {6, 7, 3, 2}, {7, 4, 0, 3}, {5, 6, 2, 1}};
+        int[] f = new int[6 * 18];
+        int at = 0;
+        for (int s = 0; s < 6; s++)
+            for (int k : new int[] {0, 1, 2, 0, 2, 3}) {
+                f[at++] = sides[s][k];
+                f[at++] = s;
+                f[at++] = 0;
+            }
+        return new ObjModel(p, n, new float[] {0, 0}, f);
+    }
+
     private static void put(Point3D from, float[] to, int at) {
         to[at] = (float) from.getX();
         to[at + 1] = (float) from.getY();
