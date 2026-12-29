@@ -34,8 +34,8 @@ final class GameWindow {
     /** Lies over the Swing screens. Made in {@link #start}, because without JavaFX it cannot even be created. */
     private static Pane layer;
     private static final int EDGE = 30;
-    /** How much finer; with 2 a maximized window needs more than 500 MB (PERF-6). */
-    private static final double FINE = 1.25;
+    /** How much finer; more needs too much memory in a maximized window (PERF-6). */
+    private static final double FINE = Boolean.getBoolean("spider.light") ? 1.25 : 1.5;
     private static boolean ready;
     /** Everything is drawn finer than the window shows it. */
     private static volatile boolean fine;

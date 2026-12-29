@@ -97,8 +97,8 @@ Files the game makes in `data/` while it runs (git ignores them): `questions.db`
   processor time, so a standing spider is drawn with its legs joined (`Board3D.still`). The board is redrawn
   only while something moves. The limits are in PERF-6.
 - **Measure the memory with `footprint -p <pid>`** or Activity Monitor on a Mac, not with `ps`: `ps` leaves out the
-  memory of the graphics card. JavaFX keeps 16 copies of a window in which something moves, so `Main` turns off the
-  Retina resolution (`-Dprism.allowhidpi=false`), unless the game is started with `-Dspider.sharp=true`.
+  memory of the graphics card. JavaFX keeps 16 copies of a window in which something moves, so the light
+  version (`-Dspider.light=true`) turns off the Retina resolution (`-Dprism.allowhidpi=false`).
 - **New animations follow the speed.** In `Board3D` everything that belongs to a move gets `play` milliseconds, which
   run faster or slower; the garden and the camera get real ones. Timers use `Speed.scaled`.
 - **To change a model or a sound,** change its script and run it; do not edit the files in `models/` or `sounds/`:
@@ -133,8 +133,8 @@ of the SRS, so check the requirement before changing the test.
 
 ## Picture quality and memory of the 3D window
 
-- `GameWindow.FINE`: on a display with normal resolution everything is drawn 1.25 times finer and made smaller at the end, so edges are smooth. It is set once at the start; changing it later makes JavaFX keep the old pictures too. More than 1.25 brings a maximized window over 500 MB.
+- `GameWindow.FINE`: on a display with normal resolution everything is drawn 1.5 times finer (1.25 in the light version) and made smaller at the end, so edges are smooth. It is set once at the start; changing it later makes JavaFX keep the old pictures too. More than 1.25 brings a maximized window of the light version over 500 MB.
 - Measure memory on a Mac with `footprint -p <pid>`. `ps` leaves graphics memory out and shows far too little.
-- `Main.LIGHT` holds the memory options. With `-Xmx120m` an earlier version ran out of memory in a maximized window, so check a whole game after a change.
+- `Main.LIGHT` holds the memory options; the normal version replaces the heap limit with 160 MB. With `-Xmx120m` an earlier version ran out of memory in a maximized window, so check a whole game after a change.
 - `Drama` draws the big words, bars and the flash over the scene; `Board3D.View` is the camera with zoom and turning.
 - `RandomGamesTest` holds the rules a second time, on purpose without using `Game`. When a rule changes, change both.
