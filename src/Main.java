@@ -55,6 +55,8 @@ public class Main {
             // On a Retina display JavaFX keeps 16 copies of the window; in full resolution they alone take 250 MB.
             boolean mac = System.getProperty("os.name", "").startsWith("Mac");
             if (mac && !Boolean.getBoolean("spider.sharp")) command.add("-Dprism.allowhidpi=false");
+            // The pictures of a sharp window are four times as big and do not fit into the small heap; the last -Xmx counts.
+            if (Boolean.getBoolean("spider.sharp")) command.add("-Xmx256m");
             for (String key : System.getProperties().stringPropertyNames())
                 if (key.startsWith("spider.")) command.add("-D" + key + "=" + System.getProperty(key));
             command.addAll(List.of("-cp", self.toString(), "Main"));

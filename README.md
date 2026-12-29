@@ -22,7 +22,7 @@ The 3D board needs nothing extra: JavaFX is in the jar for 64-bit Windows, Macs 
 java -Dspider.board=2d -jar spider_ludo.jar
 ```
 
-The jar starts itself a second time with a memory limit, so the game stays under 500 MB; the first process ends after about two seconds. On a Mac with a Retina display it therefore draws in normal resolution. For a sharper picture that takes about 850 MB:
+The jar starts itself a second time with a memory limit, so the game stays under 500 MB; the first process ends after about two seconds. On a Mac with a Retina display it therefore draws in normal resolution. For a sharper picture that takes up to about 970 MB in a maximized window:
 
 ```bash
 java -Dspider.sharp=true -jar spider_ludo.jar
