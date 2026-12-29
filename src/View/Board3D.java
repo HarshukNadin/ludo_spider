@@ -1695,7 +1695,10 @@ final class Board3D {
         boolean tick(double ms) {
             if (glance > 0) {
                 glance -= ms;
-                if (glance <= 0) release();
+                if (glance <= 0) {
+                    glance = 0;   // less than 0 would hide that the camera still has to go back
+                    release();
+                }
             }
             double gap = glance + Math.abs(toPanX - panX) + Math.abs(toPanZ - panZ) + Math.abs(toLeanX - leanX) + Math.abs(toLeanY - leanY) + Math.abs(toNear - near) + Math.abs(toX - x) + Math.abs(toZ - z)
                     + Math.abs(toAround - around) + Math.abs(toHigh - high) + Math.abs(toClose - close);
