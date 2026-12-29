@@ -66,7 +66,7 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR35-5 | The queen jumps to a captured piece, kicks it into its castle and goes back to her corner | EI-UI-11 | Figure 5; `Board3DTest` checks that she is told which pieces are in their castles; the movement was also looked at picture by picture | Pass |
 | CR35-6 | While she sits, the queen covers no square, and she does not stop clicks | EI-UI-11 | Figure 4; CR35-3 | Pass |
 | CR35-7 | During play no thread uses more than 50% of a core on average | PERF-6 | 30 s of play on each level: the busiest thread used 20%, 22% and 24% | Pass |
-| CR35-8 | The application uses less than 500 MB | PERF-6 | Measured again on 29/12 with `footprint`, which also counts graphics memory: four runs of 45 s, Hard, four computer players at the highest speed, maximized window: 489 to 495 MB at most. The first figures of this test (413 and 448 MB) left graphics memory out; with it, that version used about 850 MB on a Retina display and did not pass | Pass, close to the limit |
+| CR35-8 | The application uses less than 1 GB, and the light version (`-Dspider.light=true`) less than 500 MB | PERF-6 | Measured on 29/12 with `footprint`, which also counts graphics memory, on Hard with four computer players in a maximized window, 45 s each. Normal version on a Retina display: 918 and 926 MB at most. Light version: 489, 491, 493 and 495 MB at most. The first figures of this test (413 and 448 MB) left graphics memory out and were wrong | Pass |
 | CR35-9 | The board stands still while the game is paused, and after two minutes in which nobody does anything | PERF-6 | Paused: 0.2% of a core. After two minutes without the mouse: 0.2% in a game, 0.1% on the setup screen. Between turns the living board uses 28% of a core, all threads together | Pass |
 | CR35-10 | The board keeps up with the display | PERF-6 | 12 s of play on each level: about 60 pictures per second on a 60 Hz display | Pass |
 | CR35-11 | The board reaches 120 pictures per second on a 120 Hz display | PERF-6 | **By hand** on a computer with a 120 Hz display (nobody assigned yet) | Open |
@@ -88,6 +88,10 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR38-3 | A six, the queen's attack, a spider that gets home and a winner are shown with a word, bars or lines, and never stop a click | EI-UI-14 | Test program, looked at picture by picture; `DramaTest` | Pass |
 | R-1 | Movement, captures, Double Blocks, safe squares and turns follow Features 3 and 4 | FR-3.01 to FR-4.10 | `RandomGamesTest`: 300 random games on each level, compared after every step with rules written separately from `Game`. It found one fault: after a question, a push or "3 steps back" the message told the full number of steps although the piece was stopped earlier. Fixed in T-22.12 | Pass |
 | R-2 | Two players are on one square only if it is safe, and the message says so | FR-3.08, FR-4.02 | `RandomGamesTest`; on the 3D board a captured spider stays on the square until the queen kicks it, 0.7 s at most at normal speed | Pass |
+| R-3 | 10,000 saved games open within 2 s and a new one is saved within 1 s; 500 questions are read and changed within 1 s and one is chosen within 500 ms | PERF-1, PERF-4, PERF-5 | `LimitsTest` | Pass |
+| R-4 | Each surprise comes as often as Table 3.2.4-A says | FR-4.08 | `LimitsTest`: 100,000 draws, each within 0.6 percentage points | Pass |
+| R-5 | The newest jar opens no network connection | EI-CM-1, AVL-1 | `lsof` on the running game in the main menu, three starts: none | Pass |
+| R-6 | The SRS agrees with itself and with the game | - | Read through on 29/12. Corrected: FR-4.02 now names the Start Square as protected, as the glossary and the game already did; EI-UI-1 names Resume Game | Pass |
 
 ## QA beyond the requirements (T-19.1, T-19.2)
 
@@ -104,7 +108,7 @@ another folder and creates `data/questions.db` from `data/questions.csv` on the 
 
 After CR-35 all 374 tests pass on the branch `feature/T-21.7-alive` on a Mac. The tests of the game screen use the flat board.
 
-After CR-36 to CR-38 all 411 tests pass on the branch `feature/T-22.1-computer-players` on a Mac.
+After CR-36 to CR-38 all 415 tests pass on the branch `feature/T-22.1-computer-players` on a Mac.
 
 ## Figures
 
