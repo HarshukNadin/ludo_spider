@@ -130,3 +130,11 @@ The test classes are named after what they check. Useful ones to start with:
 
 Run them all before and after a change (`./run_tests.sh`). A change that breaks one of them changes a rule
 of the SRS, so check the requirement before changing the test.
+
+## Picture quality and memory of the 3D window
+
+- `GameWindow.FINE`: on a display with normal resolution everything is drawn 1.25 times finer and made smaller at the end, so edges are smooth. It is set once at the start; changing it later makes JavaFX keep the old pictures too. More than 1.25 brings a maximized window over 500 MB.
+- Measure memory on a Mac with `footprint -p <pid>`. `ps` leaves graphics memory out and shows far too little.
+- `Main.LIGHT` holds the memory options. With `-Xmx120m` an earlier version ran out of memory in a maximized window, so check a whole game after a change.
+- `Drama` draws the big words, bars and the flash over the scene; `Board3D.View` is the camera with zoom and turning.
+- `RandomGamesTest` holds the rules a second time, on purpose without using `Game`. When a rule changes, change both.

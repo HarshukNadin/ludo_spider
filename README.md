@@ -86,11 +86,11 @@ Three features from SRS 1.8 (CR-32 to CR-34) and two QA tasks:
 - **Locale fix**: on a computer set to Turkish, Medium games and questions failed to load; found by PMD and fixed, with tests that run the game in Turkish.
 - **Automatic check**: every pull request builds the jar, runs all tests and runs PMD on GitHub (`.github/workflows/ci.yml`).
 
-The acceptance test is `docs/closure/acceptance_test.md`. There are 401 JUnit tests.
+The acceptance test is `docs/closure/acceptance_test.md`. There are 411 JUnit tests; one of them plays 900 random games and checks the rules after every step.
 
 **3D board** (CR-35, SRS 1.9, 28/12/2026): the board is a 3D scene in an anime style: a moonlit shrine garden with spiders as pieces, nests as castles and a die that bounces over the board. The spiders walk on eight legs, blink and look around while they wait. A queen spider sits in the corner and kicks captured spiders back to their castles. The models are made in Blender and the sounds in Python, both by scripts in `tools/`, so they can be changed and made again. During play no thread uses more than 50% of a core and the game stays under 500 MB (PERF-6, measured on a MacBook Air).
 
-**Computer players, speed and a scene to touch** (CR-36 to CR-38, SRS 1.10, 28/12/2026): on the New game screen each player is a person or the computer, and a game can have only computers. The Speed button (or S) makes the game slow, normal, fast or very fast. The setup screen shows the 3D board of the chosen level; drag to look around, turn the wheel to come closer, and click the die, the spiders, the lanterns, the trees or the water. The Mute button is on the menu, the setup and the game screen.
+**Computer players, speed and a scene to touch** (CR-36 to CR-38, SRS 1.10, 28/12/2026): on the New game screen each player is a person or the computer, and a game can have only computers. The Speed button (or S) makes the game slow, normal, fast or very fast. The setup screen shows the 3D board of the chosen level; drag to look around, zoom with the wheel, the + and − buttons or the + and − keys (0 shows the whole board), and click the die, the spiders, the lanterns, the trees or the water. The Mute button is on the menu, the setup and the game screen. A six, the queen's attack, a spider that gets home and a winner get a short dramatic moment.
 
 ## Structure
 
