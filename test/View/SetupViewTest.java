@@ -116,12 +116,21 @@ class SetupViewTest {
     }
 
     @Test
-    void bothStartButtonsStartTheGame() {
+    void thereIsOneStartButtonAndItStartsTheGame() {
         int[] clicks = {0};
         view.onStart(e -> clicks[0]++);
-        view.startBelow.doClick();
+        assertEquals(1, startButtons(view));
+        view.start.doClick();
         assertEquals(1, clicks[0]);
-        assertEquals("Start game", view.startBelow.getText());
+    }
+
+    private static int startButtons(java.awt.Container in) {
+        int n = 0;
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JButton b && "Start game".equals(b.getText())) n++;
+            if (c instanceof java.awt.Container inner) n += startButtons(inner);
+        }
+        return n;
     }
 
     @Test
