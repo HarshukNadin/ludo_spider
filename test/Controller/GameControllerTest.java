@@ -130,4 +130,18 @@ class GameControllerTest {
         game.resume();
         assertTrue(controller.isComputerThinking());
     }
+
+    @Test
+    void instantComputersPlayManyActionsAtOnceButNeverForAPerson() {
+        View.Speed.setComputers(View.Speed.INSTANT);
+        try {
+            openWithComputer();
+            for (int i = 0; i < 20 && game.getCurrentPlayer() == red; i++) controller.computerActs();
+            assertEquals("Omar", game.getCurrentPlayer().getName());
+            assertEquals(GamePhase.WAITING_FOR_ROLL, game.getPhase());
+        } finally {
+            View.Speed.setComputers(View.Speed.FAST);
+            View.Speed.actionBy(false);
+        }
+    }
 }

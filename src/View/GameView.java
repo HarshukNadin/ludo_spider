@@ -72,7 +72,14 @@ public class GameView extends JPanel {
     private final JPanel playerRows = transparent(null);
     private final JTextArea log = new JTextArea();
     private final JButton quit = Theme.secondary("Quit to menu");
+    private static final int LOG_LENGTH = 8000;
+    private final JPanel side;
     private final JButton pause = Theme.secondary("Pause");
+    private final JButton computers = Theme.secondary("Computers");
+    /** The pause menu (CR-41): it takes the place of the turn while the game is paused. */
+    private final JButton goOn = Theme.primary("Continue"), save = Theme.secondary("Save"),
+            saveAndLeave = Theme.secondary("Save and leave"), leave = Theme.secondary("Leave without saving");
+    private final JPanel pauseMenu = new JPanel(new GridLayout(0, 1, 0, 8)), diceRow = new JPanel(new BorderLayout());
     /** Turns the game sounds off and on; the choice is kept until the application closes (EI-UI-10). */
     private final SoundButton mute = new SoundButton();
 
@@ -90,13 +97,15 @@ public class GameView extends JPanel {
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 16));
         add(board, BorderLayout.CENTER);
 
-        JPanel side = transparent(null);
+        side = transparent(null);
         side.setLayout(new BoxLayout(side, BoxLayout.Y_AXIS));
         side.setPreferredSize(new Dimension(340, 0));
 
         JPanel top = transparent(new BorderLayout());
         JPanel topButtons = transparent(new GridLayout(1, 3, 6, 0));
-        board.onCapture(() -> Sound.playFor(Sound.Effect.CAPTURE, Board3D.GRAB_MS));
+        board.onCapture(() -> {
+            if (Speed.current() != Speed.INSTANT) Sound.playFor(Sound.Effect.CAPTURE, Board3D.GRAB_MS);
+        });
         board.onDieClick(() -> roll.doClick(0));   // does nothing while the button is off
         for (JButton b : List.of(quit, pause, mute)) {
             b.setFont(Theme.SMALL);
@@ -132,8 +141,19 @@ public class GameView extends JPanel {
         farther.addActionListener(e -> board.zoom(-1));
         tools.add(speed);
         second.add(tools, BorderLayout.EAST);
-        top.add(second, BorderLayout.SOUTH);
-        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
+        JPanel lines = transparent(new BorderLayout(0, 6));
+        lines.add(second, BorderLayout.CENTER);
+        computers.setFont(Theme.SMALL);
+        computers.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+        computers.setToolTipText("How fast the computer players play, up to instant (C)");
+        computers.addActionListener(e -> {
+            Speed.setComputers(Speed.computers().nextForComputers());
+            showSpeed();
+        });
+        computers.setVisible(false);
+        lines.add(computers, BorderLayout.SOUTH);
+        top.add(lines, BorderLayout.SOUTH);
+        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 112));
         side.add(top);
         side.add(Box.createVerticalStrut(10));
         side.add(buildTurnCard());
@@ -161,13 +181,15 @@ public class GameView extends JPanel {
         key("P", pause);
         key("M", mute);
         key("S", speed);
+        key("C", computers);
         for (String s : List.of("typed +", "typed =")) key(s, closer);
         key("typed -", farther);
         bindWholeBoard();
         key("ESCAPE", quit);
         for (int i = 0; i < Player.PIECES; i++) {
-            key(String.valueOf(i + 1), pieceButtons[i]);
-            key("NUMPAD" + (i + 1), pieceButtons[i]);
+            // While the game is paused the numbers choose from the pause menu.
+            key(String.valueOf(i + 1), pieceButtons[i], pauseButtons().get(i));
+            key("NUMPAD" + (i + 1), pieceButtons[i], pauseButtons().get(i));
         }
     }
 
@@ -191,14 +213,14 @@ public class GameView extends JPanel {
         turnCard.add(turnColor);
         turnCard.add(Box.createVerticalStrut(12));
 
-        JPanel dice = transparent(new BorderLayout());
+        diceRow.setOpaque(false);
         JPanel faces = transparent(new FlowLayout(FlowLayout.LEFT, 8, 0));
         faces.add(normalDie);
         faces.add(times);
         faces.add(boostDie);
-        dice.add(faces, BorderLayout.WEST);
-        dice.add(move, BorderLayout.EAST);
-        turnCard.add(dice);
+        diceRow.add(faces, BorderLayout.WEST);
+        diceRow.add(move, BorderLayout.EAST);
+        turnCard.add(diceRow);
         turnCard.add(Box.createVerticalStrut(12));
         turnCard.add(instruction);
         turnCard.add(Box.createVerticalStrut(10));
@@ -213,6 +235,11 @@ public class GameView extends JPanel {
         turnCard.add(next);
         turnCard.add(computerPlays);
         turnCard.add(pieceRow);
+        pauseMenu.setOpaque(false);
+        pauseMenu.setVisible(false);
+        for (JButton b : pauseButtons()) pauseMenu.add(b);
+        goOn.addActionListener(e -> pause.doClick(0));
+        turnCard.add(pauseMenu);
         turnCard.add(Box.createVerticalStrut(8));
         turnCard.add(shortcut);
         for (Component c : turnCard.getComponents()) ((JComponent) c).setAlignmentX(LEFT_ALIGNMENT);
@@ -221,7 +248,7 @@ public class GameView extends JPanel {
         computerPlays.setPreferredSize(roll.getPreferredSize());
         computerPlays.setMaximumSize(roll.getPreferredSize());
         pieceRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
-        dice.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
+        diceRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
         turnCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 330));
         return turnCard;
     }
@@ -271,7 +298,8 @@ public class GameView extends JPanel {
         difficulty.setText(name(d.name()) + " board");
 
         turnCard.accent = over ? null : Colors.of(p.getColor());
-        turnOf.setText(over ? "Game over" : "Turn of");
+        boolean paused = phase == GamePhase.PAUSED;
+        turnOf.setText(over ? "Game over" : paused ? "Game paused, turn of" : "Turn of");
         turnName.setText(over ? game.getFinishOrder().get(0).getName() + " won" : p.getName());
         turnColor.setText(over ? " " : name(p.getColor().name()) + " pieces");
 
@@ -291,20 +319,25 @@ public class GameView extends JPanel {
             case ANSWERING_QUESTION -> robot ? "The computer thinks about a " + name(game.getPendingQuestion().getDifficulty().name()) + " question." : "Answer the question.";
             case CHOOSING_OPPONENT -> robot ? "The computer chooses an opponent." : "Choose the opponent to push back.";
             case GAME_OVER -> "Back to the menu to play again.";
-            case PAUSED -> "The game is paused. Click Resume or press P to go on.";
+            case PAUSED -> "The clock and the spiders are waiting.";
         } + "</body></html>");
-        shortcut.setText(robot && !over && phase != GamePhase.PAUSED ? "Press P to pause, or S for another speed." : switch (phase) {
+        shortcut.setText(robot && !over && !paused ? "Press P to pause, or C to change their speed." : switch (phase) {
             case WAITING_FOR_ROLL -> GameWindow.isReady() ? "Or click the die, or press R or Space." : "Shortcut: press R or Space.";
             case NO_MOVE -> "Shortcut: press Enter or Space.";
+            case PAUSED -> "Shortcut: press 1 to 4, or P to continue.";
             case CHOOSING_PIECE -> movable.size() == 1 ? " " : "Shortcut: press the piece number, or click it.";
             default -> " ";
         });
         // Pause stops the game time and every action until Resume (FR-5.11).
-        pause.setText(phase == GamePhase.PAUSED ? "Resume" : "Pause");
+        pause.setText(paused ? "Resume" : "Pause");
         pause.setEnabled(!over && (robot || phase != GamePhase.ANSWERING_QUESTION));
-        boolean watching = robot && !over;
+        boolean watching = robot && !over && !paused;
+        pauseMenu.setVisible(paused);
+        for (JButton b : pauseButtons()) b.setEnabled(paused);
+        diceRow.setVisible(!paused);
+        computers.setVisible(game.getPlayers().stream().anyMatch(Player::isComputer));
         computerPlays.setVisible(watching);
-        roll.setVisible(!watching && phase != GamePhase.CHOOSING_PIECE && phase != GamePhase.NO_MOVE);
+        roll.setVisible(!watching && !paused && phase != GamePhase.CHOOSING_PIECE && phase != GamePhase.NO_MOVE);
         next.setVisible(!watching && phase == GamePhase.NO_MOVE);
         pieceRow.setVisible(!watching && phase == GamePhase.CHOOSING_PIECE);
         roll.setEnabled(phase == GamePhase.WAITING_FOR_ROLL && !robot);
@@ -317,6 +350,8 @@ public class GameView extends JPanel {
 
         showPlayers(game);
         if (message != null && !message.isBlank()) log.insert(message + "\n\n", 0);
+        // A long game would make the log, and every change of it, slower and slower.
+        if (log.getDocument().getLength() > LOG_LENGTH) log.setText(log.getText().substring(0, log.getText().lastIndexOf("\n\n", LOG_LENGTH) + 2));
         log.setFont(Theme.styled(log.getText(), Theme.SMALL));
         log.setCaretPosition(0);
         // Keep the focus on the screen itself, so Space rolls instead of pressing a focused button.
@@ -566,6 +601,23 @@ public class GameView extends JPanel {
     /** @param l runs when Pause or Resume is clicked, or P is pressed */
     public void onPause(ActionListener l) { pause.addActionListener(l); }
 
+    /** @return where the panel on the right lies: the part of this screen that changes during a game */
+    java.awt.Rectangle sidePlace() { return side.getBounds(); }
+
+    private List<JButton> pauseButtons() { return List.of(goOn, save, saveAndLeave, leave); }
+
+    /** @param l runs when Save is chosen in the pause menu; the players stay in the game */
+    public void onSave(ActionListener l) { save.addActionListener(l); }
+
+    /** @param l runs when Save and leave is chosen in the pause menu */
+    public void onSaveAndLeave(ActionListener l) { saveAndLeave.addActionListener(l); }
+
+    /** @param l runs when Leave without saving is chosen in the pause menu */
+    public void onLeave(ActionListener l) { leave.addActionListener(l); }
+
+    /** Says in the pause menu that the game is saved. */
+    public void showSaved() { shortcut.setText("Saved. Continue, or leave and finish it later."); }
+
     /** @return the text on the pause button: Pause, or Resume while the game is paused */
     public String getPauseText() { return pause.getText(); }
 
@@ -573,7 +625,9 @@ public class GameView extends JPanel {
     public boolean isPauseEnabled() { return pause.isEnabled(); }
 
     private void showSpeed() {
-        speed.setText("Speed: " + Speed.current().shown());
+        computers.setText("Computers: " + Speed.computers().shown());
+        computers.getAccessibleContext().setAccessibleName("Speed of the computer players: " + Speed.computers().shown());
+        speed.setText("Speed: " + Speed.people().shown());
         speed.getAccessibleContext().setAccessibleName(speed.getText());
     }
 
@@ -593,7 +647,10 @@ public class GameView extends JPanel {
      *
      * @param effect which sound
      */
-    public void playSound(Sound.Effect effect) { Sound.play(effect); }
+    public void playSound(Sound.Effect effect) {
+        // With instant computers the sounds of many turns would come at the same time.
+        if (Speed.current() != Speed.INSTANT || effect == Sound.Effect.WIN) Sound.play(effect);
+    }
 
     /**
      * Runs something once the pieces on the board stopped walking, so a question or the end screen

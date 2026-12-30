@@ -107,4 +107,42 @@ class SaveAndLeaveTest {
         assertFalse(controller.confirmLeave());
         assertTrue(view.asked.get(view.asked.size() - 1).startsWith("error "), view.asked.toString());
     }
+
+    // ---------- the pause menu (CR-41) ----------
+
+    private static void press(java.awt.Container c, String text) {
+        for (java.awt.Component x : c.getComponents()) {
+            if (x instanceof javax.swing.JButton b && text.equals(b.getText())) b.doClick(0);
+            else if (x instanceof java.awt.Container k) press(k, text);
+        }
+    }
+
+    @Test
+    void saveInThePauseMenuKeepsThePlayersInTheGame() throws Exception {
+        Game game = game("A", "B");
+        controller.open(game);
+        press(view, "Save");
+        assertFalse(saved.exists(), "the pause menu works only while the game is paused");
+        press(view, "Pause");
+        assertTrue(game.isPaused());
+        press(view, "Save");
+        assertTrue(saved.exists());
+        assertTrue(game.isPaused(), "still in the game");
+        press(view, "Continue");
+        assertFalse(game.isPaused());
+        assertTrue(view.asked.isEmpty());
+    }
+
+    @Test
+    void savingTheSameGameAgainDoesNotAsk() throws Exception {
+        saved.save(game("Old1", "Old2"));
+        controller.open(game("A", "B"));
+        view.replace = true;
+        press(view, "Pause");
+        press(view, "Save");
+        assertEquals(1, view.asked.size(), "another game was saved");
+        press(view, "Save");
+        assertEquals(1, view.asked.size(), "now it is this game");
+        assertEquals("A", saved.load(null, new Random()).getPlayers().get(0).getName());
+    }
 }

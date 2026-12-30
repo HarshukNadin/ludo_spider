@@ -38,7 +38,8 @@ public class RulesView extends JPanel {
                 + "3 steps back, a lost turn, or an extra turn with the UltraBoost die."},
         {"Computer players", "On the New game screen choose Person or Computer for each player. The computer rolls, moves and answers by itself; "
                 + "a game can also have only computers."},
-        {"Speed", "The Speed button on the game screen makes everything slow, normal, fast or very fast. The 30 seconds for a question stay the same."},
+        {"Speed", "The Speed button on the game screen makes everything slow, normal, fast or very fast. The 30 seconds for a question stay the same. Computer players have their own speed, up to instant."},
+        {"Pause", "The game and its clock stop. Continue, save and stay, save and leave, or leave without saving."},
         {"The 3D board", "Keep the mouse on a square to read what it does. Drag to look around. Zoom in and out with the wheel, the + and - buttons or the keys + and -; 0 or a double click shows the whole board again. "
                 + "Click the die to roll and a glowing spider to move it. Try the lanterns and the mother spider."},
     };
@@ -48,7 +49,7 @@ public class RulesView extends JPanel {
         {"R Space", "Roll the dice"}, {"1 2 3 4", "Move that piece"},
         {"Enter N", "Pass when no piece can move"}, {"A B C D", "Answer a question"},
         {"1 2 3", "Choose an opponent to push"}, {"P", "Pause the game"},
-        {"M", "Sound on or off"}, {"S", "Change the speed"},
+        {"M", "Sound on or off"}, {"S", "Change the speed"}, {"C", "Change the computers' speed"},
         {"+ \u2212", "Zoom in and out"}, {"0", "See the whole board"},
         {"\u2191 \u2193 Enter", "Choose in the menu"}, {"Esc", "Go back; a game asks first"},
     };
