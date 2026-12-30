@@ -69,11 +69,19 @@ final class Music {
 
     /** @return the music from its first sample */
     static InputStream open() throws IOException {
-        InputStream in = Music.class.getResourceAsStream(FILE);
-        if (in == null) throw new IOException(FILE + " is missing");
-        InputStream music = new BufferedInputStream(in, PIECE);
-        music.skipNBytes(WAV_HEADER);
-        return music;
+        java.net.URL file = Music.class.getResource(FILE);
+        if (file == null) throw new IOException(FILE + " is missing");
+        return fromFirstSample(new BufferedInputStream(file.openStream(), PIECE));
+    }
+
+    private static InputStream fromFirstSample(InputStream music) throws IOException {
+        try {
+            music.skipNBytes(WAV_HEADER);
+            return music;
+        } catch (IOException e) {
+            music.close();
+            throw e;
+        }
     }
 
     /** Changes the volume of the first n bytes evenly from one level to the other. */
