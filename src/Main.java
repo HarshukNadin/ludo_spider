@@ -14,10 +14,9 @@ import View.MainFrame;
 
 /** Starts Spider Ludo. */
 public class Main {
-    /** A small heap, the garbage collector and compiler that need the least memory, less graphics memory, and no second copy of the Swing screens in it. */
-    private static final List<String> LIGHT = List.of("-Xmx124m", "-Xmn18m", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10",
-            "-XX:MaxHeapFreeRatio=20", "-XX:TieredStopAtLevel=1", "-Dprism.maxvram=96m",
-            "-Dswing.volatileImageBufferEnabled=false");
+    /** The garbage collector and compiler that need the least memory, and no second copy of the Swing screens in the graphics memory. */
+    private static final List<String> LIGHT = List.of("-Xmn18m", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10",
+            "-XX:MaxHeapFreeRatio=20", "-XX:TieredStopAtLevel=1", "-Dswing.volatileImageBufferEnabled=false");
     private static final Logger LOG = Logger.getLogger(Main.class.getName());
 
     /**
@@ -53,9 +52,9 @@ public class Main {
             List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString()));
             command.addAll(LIGHT);
             // On a Retina display JavaFX keeps 16 copies of the window; in full resolution they alone take 250 MB.
-            if (Boolean.getBoolean("spider.light")) command.add("-Dprism.allowhidpi=false");
-            // The pictures of a sharp window are four times as big and do not fit into the small heap; the last -Xmx counts.
-            else command.add("-Xmx160m");
+            boolean light = Boolean.getBoolean("spider.light");
+            if (light) command.add("-Dprism.allowhidpi=false");
+            command.addAll(limits(light ? 0 : megapixels()));
             for (String key : System.getProperties().stringPropertyNames())
                 if (key.startsWith("spider.")) command.add("-D" + key + "=" + System.getProperty(key));
             command.addAll(List.of("-cp", self.toString(), "Main"));
@@ -69,6 +68,34 @@ public class Main {
             LOG.log(Level.INFO, "starting without the memory limit", e);
         }
         return false;
+    }
+
+    /**
+     * The pictures of the window grow with the screen. With too little graphics memory they are loaded again for every
+     * picture (measured: 9 instead of 190 pictures a second), and with too small a heap Java only collects garbage.
+     *
+     * @param megapixels how many million points the game draws in a window that fills the screen, or 0 for the light version
+     * @return the limits for the Java heap and the graphics memory
+     */
+    static List<String> limits(double megapixels) {
+        long heap = megapixels == 0 ? 124 : Math.round(Math.min(320, 122 + 8 * megapixels));
+        long graphics = Math.round(Math.max(96, Math.min(512, 20 * megapixels)));
+        return List.of("-Xmx" + heap + "m", "-Dprism.maxvram=" + graphics + "m");
+    }
+
+    /** @return the size of the biggest screen, counted as the game draws it: at least one and a half times as fine as normal */
+    private static double megapixels() {
+        double most = 0;
+        try {
+            for (java.awt.GraphicsDevice d : java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
+                java.awt.GraphicsConfiguration c = d.getDefaultConfiguration();
+                double fine = Math.max(1.5, c.getDefaultTransform().getScaleX());
+                most = Math.max(most, c.getBounds().getWidth() * c.getBounds().getHeight() * fine * fine / 1e6);
+            }
+        } catch (java.awt.HeadlessException e) {
+            LOG.log(Level.FINE, "no screen", e);
+        }
+        return most;
     }
 
     /**

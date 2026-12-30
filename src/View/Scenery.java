@@ -19,6 +19,8 @@ import javax.imageio.ImageIO;
 final class Scenery {
     /** Width of the picture divided by its height. */
     private static final double SHAPE = 1.6;
+    /** So far from the left edge the options of the menu reach. */
+    static final int OPTIONS = 440;
     private static final Color SHADE = new Color(9, 8, 11, 206), LEFT = new Color(6, 5, 8, 236), CLEAR = new Color(6, 5, 8, 0);
     private static final BufferedImage HALL = load("scene.jpg");
 
@@ -33,10 +35,14 @@ final class Scenery {
         }
     }
 
-    /** @return where the whole picture lies so that it fills the window; what does not fit is cut off on the left, where the text is */
-    static Rectangle2D.Double place(double w, double h) {
-        double wide = Math.max(w, h * SHAPE), high = wide / SHAPE;
-        return new Rectangle2D.Double(w - wide, (h - high) / 2, wide, high);
+    /**
+     * @param menu true for the main menu, where the spider keeps off the options; in a narrow window she moves to the right
+     * @return where the whole picture lies so that it fills the window; what does not fit is cut off on the left, where the text is
+     */
+    static Rectangle2D.Double place(double w, double h, boolean menu) {
+        double wide = Math.max(w, h * SHAPE), high = wide / SHAPE, x = w - wide;
+        if (menu) x = Math.max(x, OPTIONS - MenuPlaces.BODY[0] * wide);
+        return new Rectangle2D.Double(x, (h - high) / 2, wide, high);
     }
 
     /**
@@ -47,8 +53,12 @@ final class Scenery {
         g.setColor(Theme.INK);
         g.fillRect(0, 0, w, h);
         if (HALL != null) {
-            Rectangle2D.Double r = place(w, h);
+            Rectangle2D.Double r = place(w, h, menu);
             draw(g, HALL, r.x, r.y, r.width, r.height);
+            if (r.x > 0) {   // the picture begins inside the window: let it fade in
+                g.setPaint(new GradientPaint((float) r.x, 0, Theme.INK, (float) r.x + 200, 0, CLEAR));
+                g.fillRect(0, 0, w, h);
+            }
         }
         if (menu) {
             g.setPaint(new GradientPaint(w * 0.12f, 0, LEFT, w * 0.62f, 0, CLEAR));

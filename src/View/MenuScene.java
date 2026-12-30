@@ -89,7 +89,7 @@ final class MenuScene {
             clock.stop();
             return;
         }
-        at = Scenery.place(w, h);
+        at = Scenery.place(w, h, true);
         put(MenuPlaces.BODY, body);
         put(MenuPlaces.LEFT, left);
         put(MenuPlaces.RIGHT, right);

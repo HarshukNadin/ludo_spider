@@ -120,7 +120,10 @@ final class Frame {
         }
 
         @Override
-        public Dimension getPreferredSize() { return Theme.roomy(super.getPreferredSize()); }
+        public Dimension getPreferredSize() { return Theme.roomy(super.getPreferredSize(), this, getText()); }
+
+        @Override
+        public Dimension getMaximumSize() { return getPreferredSize(); }
 
         @Override
         protected void paintComponent(Graphics g0) {
