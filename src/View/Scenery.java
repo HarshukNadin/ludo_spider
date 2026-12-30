@@ -79,7 +79,8 @@ final class Scenery {
      * change of a text, which took most of the time of the Swing thread.
      */
     static final class Part {
-        private BufferedImage picture;
+        /** It is made again if Java needed the memory. */
+        private java.lang.ref.SoftReference<BufferedImage> kept = new java.lang.ref.SoftReference<>(null);
         private java.awt.Rectangle at;
         private java.awt.Dimension of;
 
@@ -90,6 +91,7 @@ final class Scenery {
         void paint(Graphics2D g, java.awt.Rectangle place, java.awt.Dimension window) {
             double fine = g.getTransform().getScaleX();
             int w = (int) Math.ceil(place.width * fine), h = (int) Math.ceil(place.height * fine);
+            BufferedImage picture = kept.get();
             if (picture == null || picture.getWidth() != w || picture.getHeight() != h || !place.equals(at) || !window.equals(of)) {
                 picture = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
                 Graphics2D p = picture.createGraphics();
@@ -97,6 +99,7 @@ final class Scenery {
                 p.translate(-place.x, -place.y);
                 Scenery.paint(p, window.width, window.height, false);
                 p.dispose();
+                kept = new java.lang.ref.SoftReference<>(picture);
                 at = place;
                 of = window;
             }
