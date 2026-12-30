@@ -1,4 +1,4 @@
-# Acceptance test after Iteration 3: CR-32 to CR-38 (T-0.9, T-21.6, T-22.13)
+# Acceptance test after Iteration 3: CR-32 to CR-39 (T-0.9, T-21.6, T-22.13)
 
 Product owner: Bothyna Hakroush. SRS version 1.8 (PR #96) added three change requests after the
 Iteration 3 submission. This list checks them against the SRS, together with the two QA tasks of the
@@ -91,6 +91,15 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR38-1 | The + and − buttons and keys, the wheel and 0 zoom; the wheel zooms towards the mouse; the whole board comes back | EI-UI-12 | Test program in the real window; `KeyboardTest` for the keys | Pass |
 | CR38-2 | Pinching on a trackpad zooms | EI-UI-12 | **By hand** (nobody assigned yet) | Open |
 | CR38-3 | A six, the queen's attack, a spider that gets home and a winner are shown with a word, bars or lines, and never stop a click | EI-UI-14 | Test program, looked at picture by picture; `DramaTest` | Pass |
+
+## CR-39: sounds and depth (T-23.1, T-23.2)
+
+| ID | Check | Requirement | How | Result |
+|---|---|---|---|---|
+| CR39-1 | The sounds are in stereo, a step is heard from the side where the spider walks, and the blow of the capture comes with the queen's kick | EI-UI-10 | `SoundTest`, `SpeedTest` | Pass |
+| CR39-2 | The new sounds (steps, a question, Final Home) sound good with speakers and headphones, and Mute silences them | EI-UI-10 | **By hand** | Open |
+| CR39-3 | Pieces, the die and the nests throw shadows away from the moon, also in a castle; the squares stay easy to read | EI-UI-9 | `Depth3DTest`; pictures of the board on Hard and of the New game screen | Pass |
+| CR39-4 | The board is not slower: busiest thread below 50% of a core, memory below 1 GB | PERF-6 | Four computer players for 150 s: 30%, 489 MB | Pass |
 | R-1 | Movement, captures, Double Blocks, safe squares and turns follow Features 3 and 4 | FR-3.01 to FR-4.10 | `RandomGamesTest`: 300 random games on each level, compared after every step with rules written separately from `Game`. It found one fault: after a question, a push or "3 steps back" the message told the full number of steps although the piece was stopped earlier. Fixed in T-22.12 | Pass |
 | R-2 | Two players are on one square only if it is safe, and the message says so | FR-3.08, FR-4.02 | `RandomGamesTest`; on the 3D board a captured spider stays on the square until the queen kicks it, 0.7 s at most at normal speed | Pass |
 | R-3 | 10,000 saved games open within 2 s and a new one is saved within 1 s; 500 questions are read and changed within 1 s and one is chosen within 500 ms | PERF-1, PERF-4, PERF-5 | `LimitsTest` | Pass |
@@ -114,6 +123,8 @@ another folder and creates `data/questions.db` from `data/questions.csv` on the 
 After CR-35 all 374 tests pass on the branch `feature/T-21.7-alive` on a Mac. The tests of the game screen use the flat board.
 
 After CR-36 to CR-38 all 421 tests pass on the branch `feature/T-22.1-computer-players` on a Mac.
+
+After CR-39 all 427 tests pass on the branch `feature/T-23.1-sound-depth` on a Mac.
 
 ## Figures
 
