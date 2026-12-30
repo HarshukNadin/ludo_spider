@@ -73,4 +73,30 @@ class ObjModelTest {
         assertEquals(0.17, reach, 0.03, "the knee is where the lower leg starts");
         assertEquals(0.30, down, 0.02, "hip 0.17 up, knee 0.13 above it: the foot is at 0");
     }
+
+    @Test
+    void theInkLineIsBiggerAndTurnedInsideOut() {
+        ObjModel box = ObjModel.box(2, 2, 2), ink = box.outline(0.1);
+        assertEquals(box.points().length, ink.points().length);
+        for (int i = 0; i < box.points().length; i++)
+            assertTrue(Math.abs(ink.points()[i]) > Math.abs(box.points()[i]), "every corner moves outwards");
+        assertEquals(box.faces()[3], ink.faces()[6], "the second and third corner change places");
+        assertEquals(box.faces()[6], ink.faces()[3]);
+    }
+
+    @Test
+    void joinedModelsKeepAllTheirFaces() {
+        ObjModel a = ObjModel.box(1, 1, 1), b = ObjModel.box(3, 3, 3), both = ObjModel.join(java.util.List.of(a, b));
+        assertEquals(a.faces().length + b.faces().length, both.faces().length);
+        assertEquals(a.points().length / 3 + b.faces()[0], both.faces()[a.faces().length], "the second model uses its own corners");
+    }
+
+    @Test
+    void animeColorsHaveThreeTonesWithHardEdges() {
+        javafx.scene.paint.Color c = javafx.scene.paint.Color.web("#2a9d4e");
+        assertEquals(c, Cel.tone(c, 0.8), "the middle tone is the player's own color");
+        assertTrue(Cel.tone(c, 0.2).getBrightness() < c.getBrightness());
+        assertTrue(Cel.tone(c, 0.99).getBrightness() > c.getBrightness());
+        assertEquals(Cel.tone(c, 0.1), Cel.tone(c, 0.5), "a shadow is one flat tone");
+    }
 }

@@ -27,7 +27,7 @@ Every pull request runs the same build and tests on GitHub, plus PMD (rules and 
 src/Main.java          finds data/ and starts AppController
 src/Model/             the rules and the files; no Swing at all
 src/View/              Swing screens and the 3D board; they draw what the Model says and report clicks
-                       models/ (3D models, OBJ) and sounds/ (WAV) are packed into the jar
+                       models/ (3D models, OBJ), sounds/ (WAV) and fonts/ are packed into the jar
 src/Controller/        connects the two: one controller per screen, AppController switches screens
 tools/                 scripts that make the models (Blender) and the sounds (Python)
 test/                  JUnit 5, in the same packages as the code they test
@@ -55,6 +55,8 @@ Files the game makes in `data/` while it runs (git ignores them): `questions.db`
 | `View.GameView`, `BoardPanel` | The game screen and the board drawing. `BoardPanel` maps every square to a cell of a 15 x 15 grid. |
 | `View.GameWindow` | The JavaFX window. All Swing screens are inside it, and the 3D board lies over the place of `BoardPanel`. If JavaFX or 3D is missing, `start` returns false and the game uses the Swing window and the flat board. |
 | `View.Board3D` | The 3D scene: squares, spiders, the die and the queen. `BoardPanel` tells it what to show (`cells3D`, `spots3D`); it knows nothing about the rules. |
+| `View.Cel` | The anime colors: every color has a shadow, a middle and a light tone. `ObjModel.outline` makes the ink lines. |
+| `View.Motion` | How feet step, bodies spring and things bounce, as plain numbers (`MotionTest`). |
 | `View.ObjModel` | Reads the 3D models and joins copies into one. |
 | `View.Walk` | Where each piece is drawn while it walks to its new square (the Model has already moved it). |
 
@@ -92,7 +94,10 @@ Files the game makes in `data/` while it runs (git ignores them): `questions.db`
   only while something moves. The limits are in PERF-6.
 - **To change a model or a sound,** change its script and run it; do not edit the files in `models/` or `sounds/`:
   `blender -b --factory-startup -P tools/blender/make_assets.py -- src/View/models` (made with Blender 5.3.1) and
-  `python3 tools/sound/make_sounds.py src/View/sounds` (needs numpy and scipy).
+  `python3 tools/sound/make_sounds.py src/View/sounds` (needs numpy and scipy). `queen.py` and `garden.py` in
+  `tools/blender/` hold the queen and the garden; the places of the lanterns are also in `Board3D.LANTERNS`.
+- **The title font** (`fonts/title.ttf`) has only English letters, digits and signs. Use `Theme.DISPLAY` for fixed titles
+  and `Theme.TITLE` for names that players type.
 - **Random things take a `Random`.** Pass a seeded `Random` in tests, and use `game.roll(new DiceResult(n, m))`
   to choose the dice.
 - **Saved games have a version.** `SavedGame.VERSION` is written in the file; change it if the file format

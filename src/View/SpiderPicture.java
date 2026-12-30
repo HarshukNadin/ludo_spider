@@ -28,13 +28,14 @@ class SpiderPicture extends JComponent {
         }
     }
 
-    /** Lets the web fade into the background toward the picture's edges. */
+    /** Lets the web fade into the background toward the picture's sides and bottom; the moon above stays sharp. */
     private static BufferedImage faded(BufferedImage from) {
         int w = from.getWidth(), h = from.getHeight();
-        BufferedImage to = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
+        // The same picture is changed when its kind allows it: two of them would need 9 MB.
+        BufferedImage to = from.getType() == BufferedImage.TYPE_4BYTE_ABGR ? from : new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < h; y++) {
             for (int x = 0; x < w; x++) {
-                double r = Math.hypot((x - w / 2.0) / (w / 2.0), (y - h / 2.0) / (h / 2.0));
+                double r = Math.hypot((x - w / 2.0) / (w / 2.0), Math.max(0, (y - h * 0.62) / (h * 0.38)));
                 double keep = Math.max(0, Math.min(1, (1 - r) / 0.3));
                 int p = from.getRGB(x, y);
                 to.setRGB(x, y, (int) ((p >>> 24) * keep) << 24 | p & 0xFFFFFF);

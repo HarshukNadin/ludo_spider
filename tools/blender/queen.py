@@ -1,11 +1,10 @@
-"""The queen spider (CR-35): a realistic, hairy spider with skin textures baked in Blender.
+"""The queen spider (CR-35), after the Jorogumo, the spider queen of Japanese tales, colored like anime.
 
-Used by make_assets.py. The body and the two leg parts each get a color picture and a bump picture;
-the hair is separate and has one plain color. Directions and units are the same as in make_assets.py.
+Used by make_assets.py. The body and the two leg parts each get a picture with a few flat colors and a
+hard-edged shadow, baked in Blender. Directions and units are the same as in make_assets.py.
 """
 import math
 import os
-import random
 
 import bpy
 from mathutils import Vector
@@ -15,7 +14,6 @@ HIP_HEIGHT = 0.22
 HIPS = [(0.075, 0.185, 60), (0.092, 0.135, 22), (0.092, 0.075, -16), (0.075, 0.025, -56)]   # x, y, yaw
 ABDOMEN = Vector((0, -0.29, 0.30))
 DARK, BROWN, TAN, GOLD = (0.022, 0.006, 0.010), (0.075, 0.020, 0.024), (0.27, 0.13, 0.06), (0.50, 0.27, 0.07)
-rnd = random.Random(5)
 
 
 def mix(a, b, k):
@@ -200,36 +198,10 @@ def lower():
                       leg_color([(0.1, 0.03), (0.47, 0.035), (0.76, 0.03)]), 9, 3)], "queen_lower")
 
 
-def hair(of, count, length, keep=lambda p: True):
-    """Fine hair on a part: thin three-sided spikes that lean backward and down."""
-    me = of.data
-    me.calc_loop_triangles()
-    tris = [t for t in me.loop_triangles if keep(t.center)]
-    verts, faces = [], []
-    for t in rnd.choices(tris, weights=[t.area for t in tris], k=count):
-        a, b, c = (me.vertices[i].co for i in t.vertices)
-        u, v = rnd.random(), rnd.random()
-        if u + v > 1:
-            u, v = 1 - u, 1 - v
-        p, n = a + (b - a) * u + (c - a) * v, Vector(t.normal)
-        lean = Vector((rnd.uniform(-0.3, 0.3), rnd.uniform(-0.9, -0.2), rnd.uniform(-0.5, 0.1)))
-        d = (n + lean * 0.75).normalized()
-        side = d.orthogonal().normalized()
-        size, thick = length * rnd.uniform(0.5, 1.25), rnd.uniform(0.0010, 0.0017)
-        i = len(verts)
-        for k in range(3):
-            w = side * math.cos(k * 2.094) + d.cross(side) * math.sin(k * 2.094)
-            verts.append(p - n * 0.002 + w * thick)
-        verts.append(p + d * size + Vector((0, 0, -size * 0.12)))
-        faces += [(i, i + 1, i + 3), (i + 1, i + 2, i + 3), (i + 2, i, i + 3)]
-    o = new_mesh(of.name + "_hair", verts, faces, [DARK] * len(verts))
-    return o
-
-
 def eyes():
     parts = []
     for s in (-1, 1):
-        for x, y, z, r in ((0.022, 0.249, 0.292, 0.0195), (0.055, 0.236, 0.288, 0.013), (0.030, 0.222, 0.318, 0.012), (0.068, 0.205, 0.302, 0.011)):
+        for x, y, z, r in ((0.030, 0.246, 0.290, 0.0290), (0.071, 0.222, 0.288, 0.017), (0.030, 0.222, 0.318, 0.012), (0.068, 0.205, 0.302, 0.011)):
             bpy.ops.mesh.primitive_uv_sphere_add(segments=14, ring_count=8, radius=r, location=(x * s, y, z))
             parts.append(bpy.context.object)
     bpy.ops.object.select_all(action="DESELECT")
@@ -243,10 +215,34 @@ def eyes():
     return o
 
 
+def shine():
+    """White lights in the two big eyes."""
+    parts = []
+    for s in (-1, 1):
+        for dx, dy, dz, r in ((0.010, 0.019, 0.016, 0.0095), (-0.010, 0.025, -0.006, 0.0045)):
+            bpy.ops.mesh.primitive_uv_sphere_add(segments=10, ring_count=6, radius=r, location=(0.030 * s + dx, 0.246 + dy, 0.290 + dz))
+            parts.append(bpy.context.object)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    bpy.ops.object.transform_apply(location=True)
+    return join(parts, "queen_shine")
+
+
 # ---------- baking the skin ----------
 
-def skin(o, size, out):
-    """Unwraps a part and bakes its color (with dirt in the folds) and its bumps into two pictures."""
+PALETTE = [(0.0, "2a1038"), (0.040, "5c1440"), (0.068, "8e1f45"), (0.20, "ffcf70")]
+
+
+def linear(code):
+    """An "rrggbb" color as Blender counts it."""
+    parts = [int(code[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    return tuple(c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in parts)
+
+
+def flat_skin(o, size, out, palette):
+    """Bakes a skin like an anime drawing: the painted colors become a few flat ones, with a hard shadow and light."""
     bpy.ops.object.select_all(action="DESELECT")
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
@@ -259,73 +255,59 @@ def skin(o, size, out):
     nt = m.node_tree
     nt.nodes.clear()
     add, link = nt.nodes.new, nt.links.new
-    color, coarse, grain, fold = add("ShaderNodeVertexColor"), add("ShaderNodeTexNoise"), add("ShaderNodeTexNoise"), add("ShaderNodeAmbientOcclusion")
-    place = add("ShaderNodeTexCoord")
-    color.layer_name = "skin"
-    coarse.inputs["Scale"].default_value, coarse.inputs["Detail"].default_value = 28, 8
-    grain.inputs["Scale"].default_value, grain.inputs["Detail"].default_value = 150, 4
-    fold.inputs["Distance"].default_value = 0.06
-    link(place.outputs["Object"], coarse.inputs["Vector"])
-    link(place.outputs["Object"], grain.inputs["Vector"])
 
-    def math_node(op, a, b):
-        n = add("ShaderNodeMath")
-        n.operation = op
-        for i, x in enumerate((a, b)):
-            if isinstance(x, (int, float)):
-                n.inputs[i].default_value = x
-            else:
-                link(x, n.inputs[i])
-        return n.outputs[0]
+    def steps(source, stops):
+        r = add("ShaderNodeValToRGB")
+        r.color_ramp.interpolation = "CONSTANT"
+        while len(r.color_ramp.elements) < len(stops):
+            r.color_ramp.elements.new(0.5)
+        for e, (at, c) in zip(r.color_ramp.elements, stops):
+            e.position, e.color = at, (*c, 1)
+        link(source, r.inputs["Fac"])
+        return r.outputs["Color"]
 
-    speckle = math_node("ADD", math_node("MULTIPLY", coarse.outputs[0], 1.5), 0.25)
-    speckle = math_node("MULTIPLY", speckle, math_node("ADD", math_node("MULTIPLY", grain.outputs[0], 0.9), 0.55))
-    strength = math_node("MULTIPLY", speckle, math_node("ADD", math_node("MULTIPLY", fold.outputs["AO"], 0.75), 0.25))
-    glow, bump, shine = add("ShaderNodeEmission"), add("ShaderNodeBump"), add("ShaderNodeBsdfDiffuse")
-    link(color.outputs["Color"], glow.inputs["Color"])
-    link(strength, glow.inputs["Strength"])
-    height = math_node("ADD", math_node("MULTIPLY", coarse.outputs[0], 0.5), math_node("MULTIPLY", grain.outputs[0], 0.5))
-    link(height, bump.inputs["Height"])
-    bump.inputs["Strength"].default_value, bump.inputs["Distance"].default_value = 0.8, 0.006
-    link(bump.outputs["Normal"], shine.inputs["Normal"])
-    end, target = add("ShaderNodeOutputMaterial"), add("ShaderNodeTexImage")
+    paint, split, shape, dot = add("ShaderNodeVertexColor"), add("ShaderNodeSeparateColor"), add("ShaderNodeNewGeometry"), add("ShaderNodeVectorMath")
+    paint.layer_name = "skin"
+    link(paint.outputs["Color"], split.inputs[0])
+    dot.operation = "DOT_PRODUCT"
+    dot.inputs[1].default_value = Vector((-0.30, 0.25, 0.92)).normalized()
+    link(shape.outputs["Normal"], dot.inputs[0])
+    half = add("ShaderNodeMath")
+    half.operation = "MULTIPLY_ADD"
+    half.inputs[1].default_value = half.inputs[2].default_value = 0.5
+    link(dot.outputs["Value"], half.inputs[0])
+    flat = steps(split.outputs[0], [(at, linear(c)) for at, c in palette])
+    light = steps(half.outputs[0], [(0.0, (0.36, 0.28, 0.55)), (0.60, (1, 1, 1)), (0.965, (1.0, 1.0, 1.0))])
+    both, glow, end, target = add("ShaderNodeVectorMath"), add("ShaderNodeEmission"), add("ShaderNodeOutputMaterial"), add("ShaderNodeTexImage")
+    both.operation = "MULTIPLY"
+    link(flat, both.inputs[0])
+    link(light, both.inputs[1])
+    link(both.outputs[0], glow.inputs["Color"])
+    link(glow.outputs[0], end.inputs["Surface"])
     o.data.materials.clear()
     o.data.materials.append(m)
     sc = bpy.context.scene
     sc.render.engine = "CYCLES"
-    sc.cycles.samples = 24
+    sc.cycles.samples = 16
     sc.render.bake.margin = 8
-    for kind, source in (("EMIT", glow), ("NORMAL", shine)):
-        link(source.outputs[0], end.inputs["Surface"])
-        im = bpy.data.images.new(f"{o.name}_{kind}", size, size)
-        if kind == "NORMAL":
-            im.colorspace_settings.name = "Non-Color"
-        target.image = im
-        nt.nodes.active = target
-        bpy.ops.object.bake(type=kind)
-        im.filepath_raw = os.path.join(out, o.name + ("_skin.png" if kind == "EMIT" else "_bumps.png"))
-        im.file_format = "PNG"
-        im.save()
-        if kind == "EMIT":
-            baked = im
-    # From here on the part is shown with its baked pictures.
+    im = bpy.data.images.new(o.name + "_skin", size, size)
+    target.image = im
+    nt.nodes.active = target
+    bpy.ops.object.bake(type="EMIT")
+    im.filepath_raw = os.path.join(out, o.name + "_skin.png")
+    im.file_format = "PNG"
+    im.save()
     nt.nodes.clear()
-    p, end, t1, t2, nm = add("ShaderNodeBsdfPrincipled"), add("ShaderNodeOutputMaterial"), add("ShaderNodeTexImage"), add("ShaderNodeTexImage"), add("ShaderNodeNormalMap")
-    t1.image, t2.image = baked, im
-    p.inputs["Roughness"].default_value = 0.42
-    link(t1.outputs[0], p.inputs["Base Color"])
-    link(t2.outputs[0], nm.inputs["Color"])
-    link(nm.outputs[0], p.inputs["Normal"])
-    link(p.outputs[0], end.inputs["Surface"])
+    glow, end, t = add("ShaderNodeEmission"), add("ShaderNodeOutputMaterial"), add("ShaderNodeTexImage")
+    t.image = im
+    link(t.outputs[0], glow.inputs["Color"])
+    link(glow.outputs[0], end.inputs["Surface"])
 
 
 def make(out):
     """@return every part by its file name; the caller adds the crown and exports them"""
-    b, u, low = body(), upper(), lower()
-    parts = {"queen_body": b, "queen_upper": u, "queen_lower": low, "queen_eyes": eyes(),
-             "queen_body_hair": hair(b, 2000, 0.028, lambda c: c.z > 0.17),
-             "queen_upper_hair": hair(u, 110, 0.022), "queen_lower_hair": hair(low, 130, 0.020, lambda c: c.z > FOOT.z * 0.95)}
-    skin(b, 512, out)
-    skin(u, 256, out)
-    skin(low, 256, out)
+    parts = {"queen_body": body(), "queen_upper": upper(), "queen_lower": lower(), "queen_eyes": eyes(), "queen_shine": shine()}
+    flat_skin(parts["queen_body"], 1024, out, PALETTE)
+    flat_skin(parts["queen_upper"], 256, out, PALETTE)
+    flat_skin(parts["queen_lower"], 256, out, PALETTE)
     return parts

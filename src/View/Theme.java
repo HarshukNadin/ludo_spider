@@ -47,10 +47,21 @@ public final class Theme {
     /** SansSerif maps to a clean system font on both Windows and macOS (EI-SW-1). */
     private static final String FAMILY = Font.SANS_SERIF;
     public static final Font TITLE = new Font(FAMILY, Font.BOLD, 34);
+    /** For the fixed English titles only: Shippori Mincho B1 (SIL Open Font License, see fonts/OFL.txt) has no other letters here. */
+    public static final Font DISPLAY = display();
     public static final Font HEADING = new Font(FAMILY, Font.BOLD, 20);
     public static final Font BODY = new Font(FAMILY, Font.PLAIN, 15);
     public static final Font BODY_BOLD = new Font(FAMILY, Font.BOLD, 15);
     public static final Font SMALL = new Font(FAMILY, Font.PLAIN, 13);
+
+    private static Font display() {
+        try (java.io.InputStream in = Theme.class.getResourceAsStream("fonts/title.ttf")) {
+            if (in != null) return Font.createFont(Font.TRUETYPE_FONT, in).deriveFont(40f);
+        } catch (java.io.IOException | java.awt.FontFormatException e) {
+            java.util.logging.Logger.getLogger(Theme.class.getName()).log(java.util.logging.Level.INFO, "using the normal font for titles", e);
+        }
+        return TITLE;
+    }
 
     /**
      * @param text the label text
@@ -220,7 +231,7 @@ public final class Theme {
         float r = (float) Math.max(w, h);
         g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Float(w * 0.33f, h * 0.38f), r * 0.85f,
                 new float[] {0f, 0.55f, 1f},
-                new Color[] {new Color(0x54203A), INK, new Color(0x150810)}));
+                new Color[] {new Color(0x5A2046), new Color(0x2A1238), new Color(0x120C26)}));
         g.fillRect(0, 0, w, h);
 
         // A faint web, anchored in the top-right corner: threads from the corner and curved rings.
@@ -250,5 +261,27 @@ public final class Theme {
             web.draw(p);
         }
         web.dispose();
+        paintPetals(g, w, h);
+    }
+
+    /** Cherry petals that drift over the screen, always at the same places. */
+    private static void paintPetals(Graphics2D g, int w, int h) {
+        java.util.Random random = new java.util.Random(11);
+        java.awt.geom.Path2D.Double petal = new java.awt.geom.Path2D.Double();
+        petal.moveTo(0, 8);
+        petal.curveTo(-8, 2, -6, -7, -2, -8);
+        petal.lineTo(0, -5);
+        petal.lineTo(2, -8);
+        petal.curveTo(6, -7, 8, 2, 0, 8);
+        for (int i = 0; i < 26; i++) {
+            Graphics2D p = (Graphics2D) g.create();
+            p.translate(random.nextDouble() * w, random.nextDouble() * h);
+            p.rotate(random.nextDouble() * 2 * Math.PI);
+            double size = 0.5 + random.nextDouble();
+            p.scale(size, size * (0.55 + 0.45 * random.nextDouble()));
+            p.setColor(new Color(255, 205, 200, 40 + random.nextInt(70)));
+            p.fill(petal);
+            p.dispose();
+        }
     }
 }

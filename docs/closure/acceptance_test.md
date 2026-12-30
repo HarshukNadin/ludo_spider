@@ -63,18 +63,19 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR35-2 | The whole board, the queen and the side panel fit in a 1280 x 720 window on all three levels | EI-UI-2, EI-UI-9 | Figure 4; pictures of all three levels | Pass |
 | CR35-3 | A click on a spider finds that spider, for all 16 spiders on every level | EI-UI-9 | Test program: the place of each spider on the screen is looked up in the 3D scene, 16 of 16 on each level | Pass |
 | CR35-4 | The die ends with the rolled number on top | EI-UI-9 | `Board3DTest` | Pass |
-| CR35-5 | The queen jumps to a captured piece, kicks it into its castle and goes back to her corner | EI-UI-11 | Figure 5; `Board3DTest` checks that she is told which pieces are in their castles | Pass |
+| CR35-5 | The queen jumps to a captured piece, kicks it into its castle and goes back to her corner | EI-UI-11 | Figure 5; `Board3DTest` checks that she is told which pieces are in their castles; the movement was also looked at picture by picture | Pass |
 | CR35-6 | While she sits, the queen covers no square, and she does not stop clicks | EI-UI-11 | Figure 4; CR35-3 | Pass |
-| CR35-7 | During play no thread uses more than 50% of a core on average | PERF-6 | 30 s of play on each level: the busiest thread used 22%, 25% and 26% | Pass |
-| CR35-8 | The application uses less than 500 MB | PERF-6 | The same runs: 461 MB at most | Pass |
-| CR35-9 | The board is not redrawn while nothing moves | PERF-6 | 4 s without a move: 0.1% of a core | Pass |
-| CR35-10 | The board keeps up with the display | PERF-6 | 12 s of play on each level: 58 to 59 pictures per second on a 60 Hz display | Pass |
+| CR35-7 | During play no thread uses more than 50% of a core on average | PERF-6 | 30 s of play on each level: the busiest thread used 20%, 22% and 24% | Pass |
+| CR35-8 | The application uses less than 500 MB | PERF-6 | The same runs: 413 MB at most; in a maximized window, 12 s on each level: 448 MB at most | Pass |
+| CR35-9 | The board stands still while the game is paused, and after two minutes in which nobody does anything | PERF-6 | Paused: 0.2% of a core. The two minutes were checked only in the code: in the test the mouse moved over the board, which starts them again. Between turns the living board uses 28% of a core, all threads together | Paused: Pass; two minutes: Open |
+| CR35-10 | The board keeps up with the display | PERF-6 | 12 s of play on each level: about 60 pictures per second on a 60 Hz display | Pass |
 | CR35-11 | The board reaches 120 pictures per second on a 120 Hz display | PERF-6 | **By hand** on a computer with a 120 Hz display (nobody assigned yet) | Open |
-| CR35-12 | The main menu appears within 5 s, although the jar starts a second time with a memory limit | PERF-2 | Five starts of the jar: 2.1 to 3.4 s until the window is on the screen, on the MacBook Air, not on the reference machine | Pass |
+| CR35-12 | The main menu appears within 5 s, although the jar starts a second time with a memory limit | PERF-2 | Five starts of the jar: 3.2 to 3.8 s until the window exists, on the MacBook Air, not on the reference machine | Pass |
 | CR35-13 | The game opens no network connection | EI-CM-1, AVL-1 | `lsof` on the running game, in the main menu: none. The models and sounds are in the jar | Pass |
 | CR35-14 | Without the 3D libraries the game opens and can be played on the flat board | EI-UI-9, EI-SW-1 | The jar without its Mac libraries. Failed first: the game stopped at the start; fixed in T-21.5 | Pass |
 | CR35-15 | The 3D board runs on Windows, started with `run.bat` | EI-SW-1 | **By hand** on Windows 10 or later (nobody assigned yet) | Open |
 | CR35-16 | The new sounds are short, start and end quietly and never hold up the game | EI-UI-10 | `SoundTest`; how they sound is CR33-8 | Pass |
+| CR35-17 | The feet of a walking spider stand still on the board while they carry it, a spring comes to rest, and a bouncing thing ends at its goal | EI-UI-9 | `MotionTest` | Pass |
 
 ## QA beyond the requirements (T-19.1, T-19.2)
 
@@ -89,7 +90,7 @@ The checks of Iterations 1 to 3 were run again through their JUnit tests: all 35
 (8ddb0e2), on the automatic check and on a Mac. The jar built from `main` with `build.sh` starts from
 another folder and creates `data/questions.db` from `data/questions.csv` on the first start.
 
-After CR-35 all 367 tests pass on the branch of PR #106 on a Mac. The tests of the game screen use the flat board.
+After CR-35 all 374 tests pass on the branch `feature/T-21.7-alive` on a Mac. The tests of the game screen use the flat board.
 
 ## Figures
 

@@ -249,7 +249,11 @@ public class BoardPanel extends JPanel {
         List<Board3D.Spot> spots = spots3D();
         Color active = game.getPhase() == GamePhase.GAME_OVER ? null : Colors.of(game.getCurrentPlayer().getColor());
         int ms = walk.getDelay();
-        Board3D.later(() -> b.show(spots, active, ms, newGame));
+        boolean awake = game.getPhase() != GamePhase.PAUSED;
+        Board3D.later(() -> {
+            b.show(spots, active, ms, newGame);
+            b.setAlive(awake);
+        });
         DiceResult roll = game.getLastRoll();
         if (roll != null && roll != shownRoll) {
             shownRoll = roll;
