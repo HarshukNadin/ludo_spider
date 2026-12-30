@@ -55,6 +55,10 @@ final class Scenery {
         if (HALL != null) {
             Rectangle2D.Double r = place(w, h, menu);
             draw(g, HALL, r.x, r.y, r.width, r.height);
+            if (r.x > 0) {   // the picture begins inside the window: let it fade in
+                g.setPaint(new GradientPaint((float) r.x, 0, Theme.INK, (float) r.x + 200, 0, CLEAR));
+                g.fillRect(0, 0, w, h);
+            }
         }
         if (menu) {
             g.setPaint(new GradientPaint(w * 0.12f, 0, LEFT, w * 0.62f, 0, CLEAR));

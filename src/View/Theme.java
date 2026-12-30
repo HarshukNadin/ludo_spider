@@ -101,8 +101,23 @@ public final class Theme {
         }
     }
 
-    /** Swing measures text for a normal display; on a sharp one the same words are a little wider and lost their last letter. */
-    static Dimension roomy(Dimension d) { return new Dimension(d.width + Math.max(3, d.width / 24), d.height); }
+    /**
+     * Swing measures text with whole pixels for every letter, but the game draws it finer, and then the same words can be
+     * wider and lose their last letters.
+     *
+     * @param d    the size Swing wants
+     * @param c    the label or button
+     * @param text its text
+     * @return the size with enough room for the text as it is drawn
+     */
+    static Dimension roomy(Dimension d, javax.swing.JComponent c, String text) {
+        int extra = Math.max(3, d.width / 24);
+        if (text != null && !text.startsWith("<html>")) {
+            double drawn = c.getFont().getStringBounds(text, new java.awt.font.FontRenderContext(null, true, true)).getWidth();
+            extra = Math.max(extra, (int) Math.ceil(drawn - c.getFontMetrics(c.getFont()).stringWidth(text)) + 3);
+        }
+        return new Dimension(d.width + extra, d.height);
+    }
 
     /**
      * Writes a text field in the game's font as long as that font has all the letters.
@@ -143,7 +158,11 @@ public final class Theme {
         }
 
         @Override
-        public Dimension getPreferredSize() { return isPreferredSizeSet() ? super.getPreferredSize() : roomy(super.getPreferredSize()); }
+        public Dimension getPreferredSize() { return isPreferredSizeSet() ? super.getPreferredSize() : roomy(super.getPreferredSize(), this, getText()); }
+
+        /** Some layouts never make a component wider than this. */
+        @Override
+        public Dimension getMaximumSize() { return isMaximumSizeSet() ? super.getMaximumSize() : getPreferredSize(); }
 
         @Override
         protected void paintComponent(Graphics g) {
@@ -230,7 +249,11 @@ public final class Theme {
         }
 
         @Override
-        public Dimension getPreferredSize() { return isPreferredSizeSet() ? super.getPreferredSize() : roomy(super.getPreferredSize()); }
+        public Dimension getPreferredSize() { return isPreferredSizeSet() ? super.getPreferredSize() : roomy(super.getPreferredSize(), this, getText()); }
+
+        /** Some layouts never make a component wider than this. */
+        @Override
+        public Dimension getMaximumSize() { return isMaximumSizeSet() ? super.getMaximumSize() : getPreferredSize(); }
 
         @Override
         protected void paintComponent(Graphics g0) {

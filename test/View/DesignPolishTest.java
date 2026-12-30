@@ -45,6 +45,17 @@ class DesignPolishTest {
     }
 
     @Test
+    void aLayoutCannotMakeATextNarrowerThanItIsDrawn() {
+        for (String s : new String[] {"Answer the questions. Bring all four spiders home first.", "Back to menu"}) {
+            for (javax.swing.JComponent c : new javax.swing.JComponent[] {Theme.label(s, Theme.BODY, Theme.TEXT), Theme.secondary(s)}) {
+                double drawn = c.getFont().getStringBounds(s, new java.awt.font.FontRenderContext(null, true, true)).getWidth();
+                assertTrue(c.getMaximumSize().width >= drawn, s);
+                assertTrue(c.getPreferredSize().width >= drawn, s);
+            }
+        }
+    }
+
+    @Test
     void theSpiderKeepsOffTheOptionsInEveryWindow() {
         for (int[] s : new int[][] {{1470, 831}, {1920, 1080}, {1180, 720}, {1024, 697}, {1180, 1000}}) {
             java.awt.geom.Rectangle2D.Double r = Scenery.place(s[0], s[1], true);
