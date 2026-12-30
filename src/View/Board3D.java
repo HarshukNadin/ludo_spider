@@ -1990,7 +1990,7 @@ final class Board3D {
             rise(waited);
             notice();
             die.live(now);
-            for (int i = 0; i < lit.length; i++) {
+            for (int i = 0; i < Math.min(lit.length, halos.getChildren().size()); i++) {   // none before the first board is built
                 lit[i] *= Math.exp(-waited / 1100);
                 Node glow = halos.getChildren().get(i);
                 double flame = 1 + 0.05 * Math.sin(now * 0.011 + 2 * i) + 0.03 * Math.sin(now * 0.027 + i) + 0.8 * lit[i];
