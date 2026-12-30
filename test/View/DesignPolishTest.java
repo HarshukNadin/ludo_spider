@@ -15,14 +15,54 @@ class DesignPolishTest {
 
     private static BufferedImage image(int w, int h) { return new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB); }
 
-    @Test
-    void theBackgroundIsLighterNearTheMiddleThanAtTheEdge() {
-        BufferedImage img = image(400, 300);
+    private static int light(boolean menu, int x, int y) {
+        BufferedImage img = image(800, 500);
         Graphics2D g = img.createGraphics();
-        Theme.paintBackdrop(g, 400, 300);
+        Scenery.paint(g, 800, 500, menu);
         g.dispose();
-        int middle = img.getRGB(132, 114) >> 16 & 0xFF, corner = img.getRGB(397, 297) >> 16 & 0xFF;
-        assertTrue(middle > corner, "red channel " + middle + " should be above " + corner);
+        int sum = 0;
+        for (int a = 0; a < 40; a++) for (int b = 0; b < 40; b++) {
+            java.awt.Color c = new java.awt.Color(img.getRGB(x + a, y + b));
+            sum += c.getRed() + c.getGreen() + c.getBlue();
+        }
+        return sum / 1600;
+    }
+
+    @Test
+    void theHallIsDarkBehindTextAndBrightInTheMenu() {
+        for (int x = 0; x < 760; x += 100) for (int y = 0; y < 460; y += 100)
+            assertTrue(light(false, x, y) < 190, "behind the other screens at " + x + "," + y + ": " + light(false, x, y));
+        assertTrue(light(true, 20, 250) < 60, "behind the options: " + light(true, 20, 250));
+        assertTrue(light(true, 640, 380) > light(false, 640, 380), "the menu shows the picture as it is");
+    }
+
+    @Test
+    void thePictureFillsEveryWindow() {
+        for (int[] s : new int[][] {{1280, 800}, {1920, 1080}, {1180, 1000}}) {
+            java.awt.geom.Rectangle2D.Double r = Scenery.place(s[0], s[1]);
+            assertTrue(r.contains(new java.awt.geom.Rectangle2D.Double(0.001, 0.001, s[0] - 0.002, s[1] - 0.002)), s[0] + "x" + s[1]);
+        }
+    }
+
+    @Test
+    void herLegsMoveSmoothlyAndTapNowAndThen() {
+        double most = 0;
+        for (double t = 0; t < 20; t += 0.008) {
+            assertTrue(Math.abs(MenuScene.lift(t + 0.008, 2.2) - MenuScene.lift(t, 2.2)) < 0.4, "no jump at " + t);
+            most = Math.max(most, MenuScene.lift(t, 2.2));
+        }
+        assertTrue(most > 6 && most < 8, "highest " + most);
+    }
+
+    @Test
+    void anOptionKeepsItsNameAndSaysWhatItDoes() {
+        MainMenuView menu = new MainMenuView();
+        assertFalse(menu.isResumeShown());
+        menu.setSavedGame("Medium, 3 players");
+        assertTrue(menu.isResumeShown());
+        MenuItem item = new MenuItem("New game", "2 to 4 players");
+        assertEquals("New game", item.getText());
+        assertEquals("2 to 4 players", item.getAccessibleContext().getAccessibleDescription());
     }
 
     @Test

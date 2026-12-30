@@ -16,19 +16,19 @@ import javax.swing.SwingConstants;
 
 /**
  * The first screen (FR-1.01, EI-UI-1): New game, Game history, Question management and Exit,
- * plus How to play for first-time players. A picture of the board fills the right side.
+ * plus How to play for first-time players. The mother spider waits on the right (CR-40).
  */
 public class MainMenuView extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private final JButton newGame = option("New game", "2 to 4 players on one computer", KeyEvent.VK_N, true);
+    private final MenuItem newGame = option("New game", "2 to 4 players, people or computers", KeyEvent.VK_N);
     /** Shown only while a game is saved (FR-5.15). */
-    private final JButton resume = option("Resume game", "", KeyEvent.VK_R, false);
-    private final JButton history = option("Game history", "Winners, difficulty and time of past games", KeyEvent.VK_H, false);
-    private final JButton stats = option("Player statistics", "Wins, top-3 places and fastest wins of each player", KeyEvent.VK_S, false);
-    private final JButton rules = option("How to play", "The rules and the keyboard keys", KeyEvent.VK_P, false);
-    private final JButton questions = option("Question management", "For the administrator: add, edit and delete questions", KeyEvent.VK_Q, false);
-    private final JButton exit = option("Exit", "Close Spider Ludo", KeyEvent.VK_E, false);
+    private final MenuItem resume = option("Resume game", "", KeyEvent.VK_R);
+    private final JButton history = option("Game history", "Winners, difficulty and time of past games", KeyEvent.VK_H);
+    private final JButton stats = option("Player statistics", "Wins, top-3 places and fastest wins of each player", KeyEvent.VK_S);
+    private final JButton rules = option("How to play", "The rules and the keyboard keys", KeyEvent.VK_P);
+    private final JButton questions = option("Question management", "For the administrator: add, edit and delete questions", KeyEvent.VK_Q);
+    private final JButton exit = option("Exit", "Close Spider Ludo", KeyEvent.VK_E);
 
     private final SoundButton sound = new SoundButton();
 
@@ -36,45 +36,36 @@ public class MainMenuView extends JPanel {
     public MainMenuView() {
         super(new BorderLayout());
         setBackground(Theme.INK);
-        setBorder(BorderFactory.createEmptyBorder(48, 64, 48, 64));
+        setBorder(BorderFactory.createEmptyBorder(40, 64, 36, 48));
 
         JPanel left = new JPanel();
         left.setOpaque(false);
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
-        left.add(new Frame.Title("Spider Ludo", 66f));
-        left.add(Box.createVerticalStrut(10));
-        left.add(Theme.label("<html><body style='width:330px'>Roll the dice, answer the question, get all four pieces home first. "
-                + "The questions are about development methods, requirements, reviews, architecture, testing and maintenance.</body></html>", Theme.BODY, Theme.MUTED));
-        left.add(Box.createVerticalStrut(32));
+        left.add(new Frame.Title("Spider Ludo", 74f));
+        left.add(Box.createVerticalStrut(6));
+        left.add(Theme.label("Answer the questions. Bring all four spiders home first.", Theme.BODY, Theme.TEXT));
+        left.add(Box.createVerticalStrut(30));
         bindArrows();
         Theme.bindKey(this, "M", sound);
         resume.setVisible(false);
         for (JButton b : allOptions()) {
             b.setAlignmentX(LEFT_ALIGNMENT);
-            b.setMaximumSize(new Dimension(400, 64));
             left.add(b);
-            left.add(Box.createVerticalStrut(10));
         }
-
         JPanel west = new JPanel(new GridBagLayout());
         west.setOpaque(false);
         west.add(left);
         add(west, BorderLayout.WEST);
 
-        JPanel art = new JPanel(new GridBagLayout());
-        art.setOpaque(false);
-        GridBagConstraints c = new GridBagConstraints();
-        c.fill = GridBagConstraints.BOTH;
-        c.weightx = c.weighty = 1;
-        c.insets = new Insets(0, 48, 0, 0);
-        // In the corner over the picture.
-        GridBagConstraints corner = new GridBagConstraints();
-        corner.gridx = corner.gridy = 0;
-        corner.anchor = GridBagConstraints.NORTHEAST;
-        art.add(sound, corner);
-        c.gridx = c.gridy = 0;
-        art.add(new SpiderPicture(), c);
-        add(art, BorderLayout.CENTER);
+        JPanel corner = new JPanel(new BorderLayout());
+        corner.setOpaque(false);
+        JPanel top = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 0, 0));
+        top.setOpaque(false);
+        top.add(sound);
+        corner.add(top, BorderLayout.NORTH);
+        add(corner, BorderLayout.CENTER);
+        if (GameWindow.isReady()) MenuScene.over(this);
+        else corner.add(new SpiderPicture(this), BorderLayout.CENTER);
     }
 
     private JButton[] allOptions() { return new JButton[] {newGame, resume, history, stats, rules, questions, exit}; }
@@ -122,19 +113,9 @@ public class MainMenuView extends JPanel {
         return Math.floorMod(at + step, count);
     }
 
-    private static String html(String title, String hint, boolean main) {
-        String hintColor = main ? "#5C4A2E" : "#B3A994";
-        return "<html><div style='font-size:14pt'><b>" + title + "</b></div>"
-                + "<div style='font-size:10pt; color:" + hintColor + "'>" + hint + "</div></html>";
-    }
-
-    private static JButton option(String title, String hint, int key, boolean main) {
-        String html = html(title, hint, main);
-        JButton b = main ? Theme.primary(html) : Theme.secondary(html);
-        b.setFont(Theme.BODY);
-        b.setHorizontalAlignment(SwingConstants.LEFT);
+    private static MenuItem option(String title, String hint, int key) {
+        MenuItem b = new MenuItem(title, hint);
         b.setMnemonic(key);
-        b.getAccessibleContext().setAccessibleName(title);
         return b;
     }
 
@@ -151,7 +132,7 @@ public class MainMenuView extends JPanel {
      */
     public void setSavedGame(String saved) {
         resume.setVisible(saved != null);
-        if (saved != null) resume.setText(html("Resume game", saved, false));
+        if (saved != null) resume.setHint(saved);
         revalidate();
         repaint();
     }

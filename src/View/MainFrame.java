@@ -25,9 +25,14 @@ public class MainFrame extends JFrame {
 
         @Override
         protected void paintComponent(java.awt.Graphics g) {
-            Theme.paintBackdrop((java.awt.Graphics2D) g, getWidth(), getHeight());
+            Scenery.paint((java.awt.Graphics2D) g, getWidth(), getHeight(), menuShown());
         }
     };
+
+    private boolean menuShown() {
+        for (java.awt.Component c : root.getComponents()) if (c.isVisible()) return c instanceof MainMenuView;
+        return false;
+    }
 
     /** Creates the empty window; screens are added with {@link #addScreen}. */
     public MainFrame() {
@@ -60,7 +65,10 @@ public class MainFrame extends JFrame {
     /** Shows the window. */
     public void open() {
         if (GameWindow.isReady()) GameWindow.show(root, getTitle(), close);
-        else setVisible(true);
+        else {
+            setExtendedState(MAXIMIZED_BOTH);
+            setVisible(true);
+        }
     }
 
     /** @return what pop-ups are centered on */

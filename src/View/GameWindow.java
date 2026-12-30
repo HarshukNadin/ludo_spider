@@ -106,6 +106,7 @@ final class GameWindow {
             stage.setScene(new Scene(new StackPane(swing, layer), 1280, 800));
             stage.setMinWidth(1180);   // the players' rows on the setup screen need this
             stage.setMinHeight(720);
+            stage.setMaximized(true);   // fills the screen, but stays a window with its title bar
             stage.setOnCloseRequest(e -> {
                 e.consume();
                 SwingUtilities.invokeLater(() -> { if (!isBlocked()) onClose.run(); });
@@ -164,6 +165,9 @@ final class GameWindow {
         }
         return board;
     }
+
+    /** Lays something over the Swing screens. */
+    static void add(javafx.scene.Node n) { Platform.runLater(() -> layer.getChildren().add(n)); }
 
     /** @return true while a pop-up waits for an answer; the board and the close button then do nothing */
     static boolean isBlocked() {
