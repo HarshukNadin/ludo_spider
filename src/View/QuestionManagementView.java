@@ -17,11 +17,8 @@ import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import Model.Difficulty;
@@ -45,7 +42,10 @@ public class QuestionManagementView extends JPanel {
         @Override
         public boolean isCellEditable(int r, int c) { return false; }
     };
-    private final JTable grid = new JTable(table);
+    private final CardTable grid = new CardTable(table, 38, "No question fits",
+            (cell, v, row) -> cell.setForeground(Frame.GOLD_LIGHT),
+            CardTable::level,
+            (cell, v, row) -> cell.setForeground(Theme.MUTED));
     private final JLabel admin = Theme.label(" ", Theme.BODY, Theme.MUTED);
     private final JLabel status = Theme.label(" ", Theme.BODY, Theme.MUTED);
     private final JComboBox<String> filter = new JComboBox<>(LEVELS);
@@ -62,7 +62,7 @@ public class QuestionManagementView extends JPanel {
     private java.util.function.Function<Boolean, java.nio.file.Path> fileChooser = this::showFileChooser;
     private java.util.function.Consumer<String> report = text -> Dialogs.ask(this, "Import", text, "OK");
 
-    private final JPanel editor = new JPanel(new BorderLayout(0, 10));
+    private final JPanel editor = new Frame.Plate(new BorderLayout(0, 10));
     private final JLabel editorTitle = Theme.label(" ", Theme.HEADING, Theme.TEXT);
     private final JComboBox<String> level = new JComboBox<>(new String[] {"Easy", "Medium", "Hard"});
     private final JTextField topic = new JTextField(16);
@@ -146,56 +146,11 @@ public class QuestionManagementView extends JPanel {
         north.add(tools, BorderLayout.SOUTH);
         add(north, BorderLayout.NORTH);
 
-        grid.setRowHeight(28);
         grid.setFont(Theme.SMALL);
-        grid.setForeground(Theme.TEXT);
-        grid.setBackground(Theme.PANEL);
-        grid.setGridColor(Theme.LINE);
-        grid.setShowVerticalLines(false);
-        grid.setSelectionBackground(Theme.LINE);
-        grid.setSelectionForeground(Theme.TEXT);
         grid.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        grid.setFillsViewportHeight(true);
-        grid.getTableHeader().setReorderingAllowed(false);
-        DefaultTableCellRenderer headRow = new DefaultTableCellRenderer() {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int r, int c) {
-                super.getTableCellRendererComponent(t, v, sel, focus, r, c);
-                setHorizontalAlignment(LEFT);
-                setBackground(Theme.INK);
-                setForeground(Theme.MUTED);
-                setFont(Theme.styled(getText(), Theme.BODY_BOLD));
-                setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE),
-                        BorderFactory.createEmptyBorder(6, 8, 6, 8)));
-                return this;
-            }
-        };
-        headRow.setOpaque(true);
-        grid.getTableHeader().setDefaultRenderer(headRow);
-        DefaultTableCellRenderer padded = new DefaultTableCellRenderer() {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int r, int c) {
-                super.getTableCellRendererComponent(t, v, sel, focus, r, c);
-                setFont(Theme.styled(getText(), t.getFont()));
-                setHorizontalAlignment(LEFT);
-                setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
-                setToolTipText(v == null ? null : v.toString());
-                return this;
-            }
-        };
-        grid.setDefaultRenderer(Object.class, padded);
-        int[] widths = {40, 92, 118, 300, 110, 110, 110, 110, 80, 70, 80};
-        for (int i = 0; i < widths.length; i++) grid.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        grid.widths(50, 118, 118, 290, 105, 105, 105, 105, 74, 64, 80);
         grid.getSelectionModel().addListSelectionListener(e -> updateButtons());
-        JScrollPane scroll = new JScrollPane(grid);
-        scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
-        scroll.getViewport().setBackground(Theme.PANEL);
-        Theme.darkScrollBars(scroll);
-        add(scroll, BorderLayout.CENTER);
+        add(grid.scroll(), BorderLayout.CENTER);
 
         buildEditor();
         add(editor, BorderLayout.SOUTH);
@@ -210,9 +165,7 @@ public class QuestionManagementView extends JPanel {
     }
 
     private void buildEditor() {
-        editor.setBackground(Theme.PANEL);
-        editor.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.LINE),
-                BorderFactory.createEmptyBorder(14, 18, 14, 18)));
+        editor.setBorder(BorderFactory.createEmptyBorder(18, 24, 18, 24));
         editor.add(editorTitle, BorderLayout.NORTH);
 
         JPanel form = new JPanel(new GridBagLayout());

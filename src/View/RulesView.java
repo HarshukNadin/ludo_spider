@@ -8,10 +8,11 @@ import java.awt.Insets;
 import java.awt.event.ActionListener;
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 
-/** How to play: the rules in nine short points, for first-time players (CR-13, EI-UI-5). */
+/** How to play: every rule on a card with a picture, for first-time players (CR-13, EI-UI-5). */
 public class RulesView extends JPanel {
     private static final long serialVersionUID = 1L;
 
@@ -47,17 +48,18 @@ public class RulesView extends JPanel {
     /** The keys, separated by spaces, and what they do. */
     static final String[][] KEYS = {
         {"R Space", "Roll the dice"}, {"1 2 3 4", "Move that piece"},
-        {"Enter N", "Pass when no piece can move"}, {"A B C D", "Answer a question"},
-        {"1 2 3", "Choose an opponent to push"}, {"P", "Pause the game"},
-        {"M", "Sound on or off"}, {"S", "Change the speed"}, {"C", "Change the computers' speed"},
+        {"Enter N", "Pass the turn"}, {"A B C D", "Answer a question"},
+        {"1 2 3", "Pick who to push"}, {"P", "Pause the game"},
+        {"M", "Sound on or off"}, {"S", "Change the speed"}, {"C", "Speed of the computers"},
         {"+ \u2212", "Zoom in and out"}, {"0", "See the whole board"},
         {"\u2191 \u2193 Enter", "Choose in the menu"}, {"Esc", "Go back; a game asks first"},
     };
 
+    private static final int SIDE = 20;
     private final JButton back = Theme.secondary("Back to menu");
 
     private static JPanel keyboard() {
-        JPanel all = new JPanel(new java.awt.GridLayout(0, 2, 28, 8));
+        JPanel all = new JPanel(new java.awt.GridLayout(0, 3, 8, 10));
         all.setOpaque(false);
         for (String[] k : KEYS) {
             JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
@@ -67,6 +69,36 @@ public class RulesView extends JPanel {
             all.add(row);
         }
         return all;
+    }
+
+    /** The texts of the cards; they are as wide as the window lets them be. */
+    private final JLabel[] texts = new JLabel[RULES.length];
+    private int fitted;
+
+    private JPanel card(int i) {
+        JPanel card = new Frame.Plate(new BorderLayout(20, 0));
+        card.setBorder(BorderFactory.createEmptyBorder(16, 18, 16, SIDE));
+        JPanel picture = new JPanel(new BorderLayout());
+        picture.setOpaque(false);
+        picture.add(new RulePicture(RulePicture.Kind.values()[i]), BorderLayout.NORTH);
+        card.add(picture, BorderLayout.WEST);
+        JPanel words = new JPanel(new BorderLayout(0, 4));
+        words.setOpaque(false);
+        words.add(Theme.label(RULES[i][0], Theme.HEADING, Frame.GOLD_LIGHT), BorderLayout.NORTH);
+        texts[i] = Theme.label(" ", Theme.BODY, Theme.TEXT);
+        texts[i].setVerticalAlignment(JLabel.TOP);
+        words.add(texts[i], BorderLayout.CENTER);
+        card.add(words, BorderLayout.CENTER);
+        return card;
+    }
+
+    /** Breaks the lines so that two cards fit next to each other. */
+    private void fit(int width) {
+        int text = width / 2 - 14 - 18 - RulePicture.SIZE - 20 - SIDE - 16;
+        int css = (int) (text / 1.3);   // a px of an HTML label is 1.3 times as wide as one of the screen
+        if (css < 120 || css == fitted) return;
+        fitted = css;
+        for (int i = 0; i < texts.length; i++) texts[i].setText("<html><body style='width:" + css + "px'>" + RULES[i][1] + "</body></html>");
     }
 
     /** Builds the rules screen. */
@@ -86,30 +118,57 @@ public class RulesView extends JPanel {
         JPanel list = new JPanel(new GridBagLayout());
         list.setOpaque(false);
         GridBagConstraints c = new GridBagConstraints();
-        c.anchor = GridBagConstraints.NORTHWEST;
-        c.insets = new Insets(0, 0, 14, 24);
+        c.fill = GridBagConstraints.BOTH;
+        c.weightx = 1;
+        c.insets = new Insets(0, 0, 14, 14);
         for (int i = 0; i < RULES.length; i++) {
-            c.gridy = i;
-            c.gridx = 0;
-            c.weightx = 0;
-            list.add(Theme.label(RULES[i][0], Theme.BODY_BOLD, Theme.TEXT), c);
-            c.gridx = 1;
-            c.weightx = 1;
-            list.add(Theme.label("<html><body style='width:560px'>" + RULES[i][1] + "</body></html>", Theme.BODY, Theme.MUTED), c);
+            c.gridx = i % 2;
+            c.gridy = i / 2;
+            list.add(card(i), c);
         }
-        c.gridy = RULES.length;
         c.gridx = 0;
-        c.weightx = 0;
-        list.add(Theme.label("Keyboard", Theme.BODY_BOLD, Theme.TEXT), c);
-        c.gridx = 1;
-        list.add(keyboard(), c);
-        JPanel wrap = new JPanel(new BorderLayout());
+        c.gridy++;
+        c.gridwidth = 2;
+        JPanel keys = new Frame.Plate(new BorderLayout(0, 14));
+        keys.setBorder(BorderFactory.createEmptyBorder(18, 22, 20, 22));
+        JLabel title = Theme.label("Keyboard", Theme.HEADING, Frame.GOLD_LIGHT);
+        keys.add(title, BorderLayout.NORTH);
+        keys.add(keyboard(), BorderLayout.CENTER);
+        list.add(keys, c);
+        // As wide as the window, so nothing is cut off on the right.
+        class Page extends JPanel implements javax.swing.Scrollable {
+            private static final long serialVersionUID = 1L;
+
+            Page() { super(new BorderLayout()); }
+
+            @Override
+            public java.awt.Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+
+            @Override
+            public int getScrollableUnitIncrement(java.awt.Rectangle r, int orientation, int direction) { return 24; }
+
+            @Override
+            public int getScrollableBlockIncrement(java.awt.Rectangle r, int orientation, int direction) { return r.height - 40; }
+
+            @Override
+            public boolean getScrollableTracksViewportWidth() { return true; }
+
+            @Override
+            public boolean getScrollableTracksViewportHeight() { return false; }
+        }
+        JPanel wrap = new Page();
         wrap.setOpaque(false);
         wrap.add(list, BorderLayout.NORTH);
         JScrollPane scroll = new JScrollPane(wrap);
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
         scroll.setBorder(null);
+        scroll.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
+        scroll.getViewport().addComponentListener(new java.awt.event.ComponentAdapter() {
+            @Override
+            public void componentResized(java.awt.event.ComponentEvent e) { fit(scroll.getViewport().getWidth()); }
+        });
+        fit(1040);
         Theme.darkScrollBars(scroll);
         add(scroll, BorderLayout.CENTER);
 

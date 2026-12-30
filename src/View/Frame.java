@@ -94,6 +94,77 @@ final class Frame {
         g.fill(turn.createTransformedShape(new Rectangle2D.Double(x - 2.4, y - 2.4, 4.8, 4.8)));
     }
 
+    /** A panel that is a stone plate in a gold frame. */
+    static class Plate extends javax.swing.JPanel {
+        private static final long serialVersionUID = 1L;
+
+        Plate(java.awt.LayoutManager layout) {
+            super(layout);
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) { plate((Graphics2D) g, getWidth(), getHeight(), Theme.PANEL, false, true, false); }
+    }
+
+    /** A spider on a web of gold, in the light of its color. */
+    static final class Emblem extends javax.swing.JComponent {
+        private static final long serialVersionUID = 1L;
+        private final int size;
+        private Color color;
+
+        Emblem(int size) {
+            this.size = size;
+            setPreferredSize(new Dimension(size, size));
+        }
+
+        /** @param c the color of the spider, or null for an empty web */
+        void show(Color c) {
+            color = c;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.translate((getWidth() - size) / 2, (getHeight() - size) / 2);
+            double m = size / 2.0;
+            if (color != null) {
+                g.setPaint(new java.awt.RadialGradientPaint((float) m, (float) m, (float) m, new float[] {0, 1}, new Color[] {see(color, 150), see(color, 0)}));
+                g.fillOval(0, 0, size, size);
+            }
+            web(g, m, m, m, GOLD, 7);
+            if (color != null) Depth.spider(g, m, m, size * 0.77, color, 0, false);
+            g.dispose();
+        }
+    }
+
+    /** @return the color, seen through */
+    static Color see(Color c, int alpha) { return new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha); }
+
+    /**
+     * Draws a web.
+     *
+     * @param r     how far its threads reach
+     * @param rings how many rings it has
+     */
+    static void web(Graphics2D g, double x, double y, double r, Color color, int rings) {
+        int threads = rings > 4 ? 14 : 10;
+        g.setColor(color);
+        for (int i = 0; i < threads; i++) {
+            double a = 2 * Math.PI * i / threads, b = 2 * Math.PI * (i + 1) / threads, c = (a + b) / 2, end = r * 0.975;
+            g.setStroke(new BasicStroke(rings > 4 ? 1.6f : 1.2f));
+            g.draw(new java.awt.geom.Line2D.Double(x, y, x + end * Math.cos(a), y + end * Math.sin(a)));
+            g.setStroke(new BasicStroke(rings > 4 ? 1.1f : 0.9f));
+            for (int ring = 1; ring <= rings; ring++) {
+                double q = r * 0.91 * ring / rings;
+                g.draw(new java.awt.geom.QuadCurve2D.Double(x + q * Math.cos(a), y + q * Math.sin(a), x + 0.9 * q * Math.cos(c), y + 0.9 * q * Math.sin(c),
+                        x + q * Math.cos(b), y + q * Math.sin(b)));
+            }
+        }
+    }
+
     /** A title in old gold: bone above, bronze below, with a glow like hot metal behind it. */
     static final class Title extends JLabel {
         private static final long serialVersionUID = 1L;

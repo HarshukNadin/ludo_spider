@@ -27,10 +27,11 @@ public class MainFrame extends JFrame {
         protected void paintComponent(java.awt.Graphics g) {
             java.awt.Rectangle side = shown() instanceof GameView v ? v.sidePlace() : null, clip = g.getClipBounds();
             if (side != null && clip != null && side.contains(clip)) gameSide.paint((java.awt.Graphics2D) g, side, getSize());
-            else Scenery.paint((java.awt.Graphics2D) g, getWidth(), getHeight(), menuShown());
+            else if (menuShown()) Scenery.paint((java.awt.Graphics2D) g, getWidth(), getHeight(), true);
+            else hall.paint((java.awt.Graphics2D) g, new java.awt.Rectangle(getSize()), getSize());
         }
     };
-    private final transient Scenery.Part gameSide = new Scenery.Part();
+    private final transient Scenery.Part gameSide = new Scenery.Part(), hall = new Scenery.Part();
 
     private java.awt.Component shown() {
         for (java.awt.Component c : root.getComponents()) if (c.isVisible()) return c;

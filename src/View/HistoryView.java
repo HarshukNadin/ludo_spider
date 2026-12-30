@@ -1,7 +1,6 @@
 package View;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.event.ActionListener;
 import java.util.List;
@@ -13,11 +12,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
-import javax.swing.table.JTableHeader;
 
 import Model.GameRecord;
 import Model.HistoryOrder;
@@ -70,56 +65,28 @@ public class HistoryView extends JPanel {
         }
         add(top, BorderLayout.NORTH);
 
-        JTable t = new JTable(table);
-        t.setRowHeight(30);
-        t.setFont(Theme.BODY);
-        t.setForeground(Theme.TEXT);
-        t.setBackground(Theme.PANEL);
-        t.setGridColor(Theme.LINE);
-        t.setShowVerticalLines(false);
-        t.setSelectionBackground(Theme.LINE);
-        t.setSelectionForeground(Theme.TEXT);
-        t.setFillsViewportHeight(true);
-        t.setDefaultRenderer(Object.class, padded(false));
-        t.setDefaultRenderer(Integer.class, padded(false));
-        int[] widths = {70, 110, 200, 150, 150, 150, 150, 110};
-        for (int i = 0; i < widths.length; i++) t.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
-
-        JTableHeader header = t.getTableHeader();
-        header.setDefaultRenderer(padded(true));
-        header.setReorderingAllowed(false);
-
-        JScrollPane scroll = new JScrollPane(t);
-        scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
-        scroll.getViewport().setBackground(Theme.PANEL);
-        Theme.darkScrollBars(scroll);
-        add(scroll, BorderLayout.CENTER);
+        CardTable t = new CardTable(table, 58, "The web is still empty",
+                (cell, v, row) -> {
+                    cell.setText("#" + v);
+                    cell.setFont(row >= 0 && v.toString().length() > 3 ? Theme.BODY_BOLD : Theme.HEADING);
+                    cell.setForeground(Frame.GOLD_LIGHT);
+                },
+                CardTable::level,
+                (cell, v, row) -> cell.setForeground(Theme.MUTED),
+                place(1), place(2), place(3), place(4), null);
+        t.setRowSelectionAllowed(false);
+        t.widths(92, 130, 170, 180, 160, 160, 160, 100);
+        add(t.scroll(), BorderLayout.CENTER);
     }
 
-    /** Cells with some space on the left; the header row is darker and bold. */
-    private static DefaultTableCellRenderer padded(boolean headerRow) {
-        DefaultTableCellRenderer r = new DefaultTableCellRenderer() {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus, int row, int column) {
-                super.getTableCellRendererComponent(table, value, selected, focus, row, column);
-                setHorizontalAlignment(LEFT);
-                setFont(Theme.styled(getText(), table.getFont()));
-                if (headerRow) {
-                    setBackground(Theme.INK);
-                    setForeground(Theme.MUTED);
-                    setFont(Theme.styled(getText(), Theme.BODY_BOLD));
-                    setBorder(BorderFactory.createCompoundBorder(
-                            BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE), BorderFactory.createEmptyBorder(8, 10, 8, 10)));
-                } else {
-                    setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-                }
-                return this;
-            }
+    /** A name with its medal; the winner stands out. */
+    private static CardTable.Look place(int n) {
+        return (cell, v, row) -> {
+            if (v.toString().isEmpty()) return;
+            cell.setIcon(new CardTable.Medal(n));
+            if (n == 1) cell.setFont(Theme.BODY_BOLD);
+            else cell.setForeground(Theme.MUTED);
         };
-        r.setOpaque(true);
-        return r;
     }
 
     /**

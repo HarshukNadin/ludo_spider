@@ -1,7 +1,6 @@
 package View;
 
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.FlowLayout;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
@@ -13,9 +12,6 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
-import javax.swing.JTable;
-import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 
 import Model.PlayerStats;
@@ -56,51 +52,21 @@ public class StatsView extends JPanel {
         }
         add(top, BorderLayout.NORTH);
 
-        JTable t = new JTable(table);
-        t.setRowHeight(30);
-        t.setFont(Theme.BODY);
-        t.setForeground(Theme.TEXT);
-        t.setBackground(Theme.PANEL);
-        t.setGridColor(Theme.LINE);
-        t.setShowVerticalLines(false);
-        t.setSelectionBackground(Theme.LINE);
-        t.setSelectionForeground(Theme.TEXT);
-        t.setFillsViewportHeight(true);
-        t.getTableHeader().setReorderingAllowed(false);
-        t.setDefaultRenderer(Object.class, cells(false));
-        t.getTableHeader().setDefaultRenderer(cells(true));
-        int[] widths = {40, 260, 90, 90, 100, 90, 130};
-        for (int i = 0; i < widths.length; i++) t.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
-        JScrollPane scroll = new JScrollPane(t);
-        scroll.setBorder(BorderFactory.createLineBorder(Theme.LINE));
-        scroll.getViewport().setBackground(Theme.PANEL);
-        Theme.darkScrollBars(scroll);
-        add(scroll, BorderLayout.CENTER);
-    }
-
-    private static DefaultTableCellRenderer cells(boolean headerRow) {
-        DefaultTableCellRenderer r = new DefaultTableCellRenderer() {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus, int row, int column) {
-                super.getTableCellRendererComponent(table, value, selected, focus, row, column);
-                setHorizontalAlignment(LEFT);
-                setFont(Theme.styled(getText(), table.getFont()));
-                if (headerRow) {
-                    setBackground(Theme.INK);
-                    setForeground(Theme.MUTED);
-                    setFont(Theme.styled(getText(), Theme.BODY_BOLD));
-                    setBorder(BorderFactory.createCompoundBorder(
-                            BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE), BorderFactory.createEmptyBorder(8, 10, 8, 10)));
-                } else {
-                    setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 10));
-                }
-                return this;
-            }
-        };
-        r.setOpaque(true);
-        return r;
+        CardTable t = new CardTable(table, 58, "Nobody has won yet",
+                (cell, v, row) -> {
+                    cell.setText("");
+                    cell.setIcon(new CardTable.Medal((Integer) v));
+                },
+                (cell, v, row) -> {
+                    cell.setFont(Theme.HEADING);
+                    if (row == 0) cell.setForeground(Frame.GOLD_LIGHT);
+                },
+                null, null,
+                (cell, v, row) -> cell.setIcon(new CardTable.Bar(Integer.parseInt(v.toString().replace("%", "")))),
+                null, null);
+        t.setRowSelectionAllowed(false);
+        t.widths(60, 300, 80, 80, 190, 80, 120);
+        add(t.scroll(), BorderLayout.CENTER);
     }
 
     /**

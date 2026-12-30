@@ -39,7 +39,7 @@ public class EndView extends JPanel {
     private final JButton menu = Theme.secondary("Main menu");
     /** Text of the ranking rows, kept for tests. */
     private final List<String> rows = new ArrayList<>();
-    private final Champion champion = new Champion();
+    private final Frame.Emblem champion = new Frame.Emblem(300);
 
     /** Builds the empty screen; {@link #show} fills it in. */
     public EndView() {
@@ -66,63 +66,11 @@ public class EndView extends JPanel {
             c.setAlignmentX(LEFT_ALIGNMENT);
             card.add(c);
         }
-        JPanel both = new JPanel(new java.awt.BorderLayout(44, 0)) {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            protected void paintComponent(Graphics g) { Frame.plate((Graphics2D) g, getWidth(), getHeight(), Theme.PANEL, false, true, false); }
-        };
-        both.setOpaque(false);
+        JPanel both = new Frame.Plate(new java.awt.BorderLayout(44, 0));
         both.setBorder(BorderFactory.createEmptyBorder(38, 40, 38, 48));
         both.add(champion, java.awt.BorderLayout.WEST);
         both.add(card, java.awt.BorderLayout.CENTER);
         add(both);
-    }
-
-    /** The winner's spider on a web of gold, in the light of its color. */
-    private static final class Champion extends JComponent {
-        private static final long serialVersionUID = 1L;
-        private static final int SIZE = 300;
-        private Color color;
-
-        Champion() { setPreferredSize(new Dimension(SIZE, SIZE)); }
-
-        void show(Color c) {
-            color = c;
-            repaint();
-        }
-
-        @Override
-        protected void paintComponent(Graphics g0) {
-            Graphics2D g = (Graphics2D) g0.create();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            g.translate((getWidth() - SIZE) / 2, (getHeight() - SIZE) / 2);
-            double m = SIZE / 2.0;
-            if (color != null) {
-                g.setPaint(new java.awt.RadialGradientPaint((float) m, (float) m, (float) m, new float[] {0, 1},
-                        new Color[] {new Color(color.getRed(), color.getGreen(), color.getBlue(), 150), new Color(color.getRed(), color.getGreen(), color.getBlue(), 0)}));
-                g.fillOval(0, 0, SIZE, SIZE);
-            }
-            web(g, m);
-            if (color != null) Depth.spider(g, m, m, 230, color, 0, false);
-            g.dispose();
-        }
-
-        private static void web(Graphics2D g, double m) {
-            int threads = 14;
-            for (int i = 0; i < threads; i++) {
-                double a = 2 * Math.PI * i / threads, b = 2 * Math.PI * (i + 1) / threads, c = (a + b) / 2;
-                g.setColor(Frame.GOLD);
-                g.setStroke(new java.awt.BasicStroke(1.6f));
-                g.draw(new java.awt.geom.Line2D.Double(m, m, m + (m - 4) * Math.cos(a), m + (m - 4) * Math.sin(a)));
-                g.setStroke(new java.awt.BasicStroke(1.1f));
-                for (int ring = 1; ring <= 7; ring++) {
-                    double r = (m - 14) * ring / 7;
-                    g.draw(new java.awt.geom.QuadCurve2D.Double(m + r * Math.cos(a), m + r * Math.sin(a), m + 0.9 * r * Math.cos(c), m + 0.9 * r * Math.sin(c),
-                            m + r * Math.cos(b), m + r * Math.sin(b)));
-                }
-            }
-        }
     }
 
     /**
