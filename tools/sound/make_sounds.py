@@ -4,6 +4,7 @@ Run from the project folder (needs numpy and scipy):
     python3 tools/sound/make_sounds.py src/View/sounds
 
 Each sound has an attack (what is hit), a body (its weight and pitch) and a tail (the cave around it).
+The files are stereo: what is far away is duller and has more echo, and the walls answer left and right at other times.
 All notes come from D minor, so sounds that follow each other fit together. No recordings are used,
 and the same files come out on every run.
 """
@@ -39,16 +40,36 @@ def low(x, f):
 def put(buf, x, at, gain=1.0):
     i = int(at * RATE)
     n = min(len(x), len(buf) - i)
-    buf[i:i + n] += x[:n] * gain
+    buf[i:i + n] += x[:n] * (gain if x.ndim == buf.ndim else np.asarray(gain))
 
 
-def cave(x, amount, decay=0.45, dark=2600):
-    """Echo of a stone room: noise that dies away, duller than the sound itself."""
-    d = decay * 3
-    room = low(noise(d), dark) * np.exp(-t(d) / decay)
-    room[: int(0.012 * RATE)] = 0
-    room /= np.sqrt(np.sum(room ** 2))
-    return x + fftconvolve(x, room)[: len(x)] * amount
+class Room:
+    """The cave. Every part of a sound is put at a place in it: side from -1 (left) to 1, far from 0 (near) to 1."""
+
+    def __init__(self, seconds):
+        self.dry = np.zeros((len(t(seconds)), 2))
+        self.sent = np.zeros(len(t(seconds)))
+
+    def add(self, x, at, gain=1.0, side=0.0, far=0.0):
+        near = low(x, 14_000 * (1 - far) ** 2 + 900) if far > 0 else x
+        a = (side * 0.8 + 1) * np.pi / 4
+        level = gain * (1 - 0.6 * far)
+        put(self.dry[:, 0], near, at, level * np.cos(a) * 1.414)
+        put(self.dry[:, 1], near, at, level * np.sin(a) * 1.414)
+        put(self.sent, x, at, gain * (0.7 + 0.9 * far))
+
+    def heard(self, amount, decay=0.45, dark=2600):
+        """The sound with its echo: a few walls first, then the whole cave, which is not the same left and right."""
+        out = self.dry.copy()
+        for wall, side, level in ((0.019, 0, 0.30), (0.027, 1, 0.27), (0.041, 1, 0.2), (0.053, 0, 0.17), (0.079, 1, 0.1)):
+            put(out[:, side], low(self.sent, 3800), wall, level * amount)
+        d = decay * 3
+        middle = low(noise(d), 260)
+        for side in (0, 1):
+            room = (low(noise(d), dark) + 1.5 * middle) * np.exp(-t(d) / decay) * np.minimum(1, t(d) / 0.05)
+            room /= np.sqrt(np.sum(room ** 2))
+            out[:, side] += fftconvolve(self.sent, np.concatenate((np.zeros(int(0.03 * RATE)), room)))[: len(out)] * amount
+        return out
 
 
 def glass(f, d, tau):
@@ -66,97 +87,134 @@ def breath(d, lo, hi):
 
 
 def finish(x, peak):
-    x = x - np.mean(x)
-    n = int(0.12 * RATE)
-    x[-n:] *= np.cos(np.linspace(0, np.pi / 2, n)) ** 2
-    x[: int(0.002 * RATE)] *= np.linspace(0, 1, int(0.002 * RATE))
+    x = x - np.mean(x, axis=0)
+    n = int(0.2 * RATE)
+    x[-n:] *= np.cos(np.linspace(0, np.pi / 2, n))[:, None] ** 2
+    x[: int(0.002 * RATE)] *= np.linspace(0, 1, int(0.002 * RATE))[:, None]
     return np.int16(x / np.max(np.abs(x)) * peak * 32767)
 
 
 def roll():
-    """A bone die bouncing on wood, faster and softer each time, with a breath of air under it."""
-    x = np.zeros(len(t(1.25)))
-    at, gap, level = 0.02, 0.15, 1.0
-    for _ in range(7):
-        d = 0.12
-        f = rng.uniform(0.92, 1.08)
-        tap = (band(noise(d), 2200, 7000) * np.exp(-t(d) / 0.003) * 0.7
-               + np.sin(2 * np.pi * 1310 * f * t(d)) * np.exp(-t(d) / 0.014) * 0.7
-               + np.sin(2 * np.pi * 415 * f * t(d)) * np.exp(-t(d) / 0.022) * 0.6)
-        put(x, tap, at, level)
+    """A bone die on wood. It comes from far back on the right, as on the board, and is near when it lies still."""
+    x = Room(1.6)
+    at, gap, level = 0.02, 0.17, 1.0
+    for i in range(8):
+        d, left = 0.14, 0.72 ** i
+        f = rng.uniform(0.93, 1.07)
+        tap = (band(noise(d), 2200, 7000) * np.exp(-t(d) / 0.003) * 0.6
+               + np.sin(2 * np.pi * 1310 * f * t(d)) * np.exp(-t(d) / 0.014) * 0.6
+               + np.sin(2 * np.pi * 415 * f * t(d)) * np.exp(-t(d) / 0.024) * 0.7
+               + np.sin(2 * np.pi * 128 * t(d)) * np.exp(-t(d) / 0.04) * 0.55)
+        x.add(tap, at, level, 0.75 * left, 0.6 * left)
         at += gap
         gap *= 0.76
-        level *= 0.8
-    put(x, breath(1.0, 250, 900), 0.05, 0.1)
-    return finish(cave(x, 0.35, 0.28), 0.6)
+        level *= 0.82
+    x.add(breath(1.2, 220, 800), 0.05, 0.1, -0.3, 0.8)
+    return finish(x.heard(0.42, 0.34), 0.62)
 
 
 def capture():
-    """The queen: her legs skitter closer, she lands, kicks at 0.7 s, and a low note sinks away.
+    """The queen: her legs skitter closer from her corner, she lands, kicks at 0.7 s, and a low note sinks away.
 
     The game shows the kick KICK_MS after the sound starts (Board3D), so the blow has to stay at KICK."""
-    x = np.zeros(len(t(2.1)))
+    x = Room(2.7)
     at, gap = 0.0, 0.062
     while at < 0.42:
-        d = 0.05
-        put(x, band(noise(d), 1500, 5200) * np.exp(-t(d) / 0.006), at, 0.12 + 0.5 * at)
+        d, left = 0.05, 1 - at / 0.45
+        x.add(band(noise(d), 1500, 5200) * np.exp(-t(d) / 0.006), at, 0.16 + 0.5 * at, 0.9 * left, 0.7 * left)
         at += gap * rng.uniform(0.8, 1.2)
         gap *= 0.93
     d = 0.3
-    put(x, np.sin(2 * np.pi * 190 * t(d)) * np.exp(-t(d) / 0.05) + low(noise(d), 500) * np.exp(-t(d) / 0.04), 0.48, 0.35)
+    x.add(np.sin(2 * np.pi * 150 * t(d)) * np.exp(-t(d) / 0.06) + low(noise(d), 500) * np.exp(-t(d) / 0.04), 0.48, 0.4, 0.15, 0.15)
     d = 0.26
     k = t(d) / d
-    whip = band(noise(d), 1400, 6500) * k ** 3 * np.minimum(1, (1 - k) / 0.06)
-    put(x, whip, KICK - 0.25, 1.0)
-    d = 1.1
-    fall = 41 + 62 * np.exp(-t(d) / 0.07)
-    put(x, np.sin(2 * np.pi * np.cumsum(fall) / RATE) * np.exp(-t(d) / 0.12), KICK, 0.7)
-    put(x, band(noise(0.1), 500, 3000) * np.exp(-t(0.1) / 0.012), KICK, 0.9)
+    x.add(band(noise(d), 1400, 6500) * k ** 3 * np.minimum(1, (1 - k) / 0.06), KICK - 0.25, 0.9, 0.25)
+    d = 1.5
+    fall = 38 + 66 * np.exp(-t(d) / 0.07)
+    x.add(np.sin(2 * np.pi * np.cumsum(fall) / RATE) * np.exp(-t(d) / 0.2), KICK, 0.95)
+    x.add(band(noise(0.1), 500, 3000) * np.exp(-t(0.1) / 0.012), KICK, 0.9)
     sink = D4 * 2 ** (-t(d) * 0.75)
-    for off, level in ((0.9985, 0.4), (1.0015, 0.4), (2.01, 0.3), (3.02, 0.15)):
-        put(x, np.sin(2 * np.pi * np.cumsum(sink * off) / RATE) * np.exp(-t(d) / 0.32) * np.minimum(1, t(d) / 0.02), KICK + 0.02, level)
-    return finish(cave(x, 0.5), 0.75)
+    for off, level, side in ((0.9985, 0.2, -0.7), (1.0015, 0.2, 0.7), (2.01, 0.16, -0.4), (3.02, 0.08, 0.4)):
+        x.add(np.sin(2 * np.pi * np.cumsum(sink * off) / RATE) * np.exp(-t(d) / 0.4) * np.minimum(1, t(d) / 0.02), KICK + 0.02, level, side, 0.3)
+    return finish(x.heard(0.5, 0.6), 0.78)
 
 
 def right():
-    """Two glass bells rising by a fifth, like a drop falling into a still pool."""
-    x = np.zeros(len(t(1.7)))
-    put(x, glass(D5, 1.5, 0.35), 0.0, 0.8)
-    put(x, glass(A5, 1.5, 0.45), 0.14, 0.9)
-    put(x, glass(D6, 1.3, 0.3), 0.28, 0.25)
-    return finish(cave(x, 0.55, 0.5, 4500), 0.6)
+    """Two glass bells rising by a fifth, like a drop falling into a still pool, and their answer from far away."""
+    x = Room(2.2)
+    x.add(glass(D5, 1.5, 0.35), 0.0, 0.8, -0.3)
+    x.add(glass(A5, 1.5, 0.45), 0.14, 0.9, 0.3)
+    x.add(glass(D6, 1.3, 0.3), 0.28, 0.25, 0.7, 0.3)
+    x.add(glass(A5, 1.3, 0.3), 0.52, 0.22, -0.8, 0.8)
+    x.add(np.sin(2 * np.pi * D3 * t(1.4)) * np.sin(np.pi * t(1.4) / 1.4) ** 2, 0.05, 0.16)
+    return finish(x.heard(0.55, 0.6, 4500), 0.6)
 
 
 def wrong():
     """Two low notes that rub against each other and sink a half step, over a dull thud."""
-    x = np.zeros(len(t(1.4)))
-    d = 1.2
-    for f, level in ((D3, 0.6), (D4, 0.8), (D4 * 1.4142, 0.6), (D4 * 2.03, 0.35), (D4 * 3.01, 0.15)):
+    x = Room(1.9)
+    d = 1.4
+    for f, level, side in ((D3, 0.7, 0), (D4, 0.75, -0.5), (D4 * 1.4142, 0.55, 0.5), (D4 * 2.03, 0.3, -0.8), (D4 * 3.01, 0.12, 0.8)):
         bend = f * 2 ** (-np.clip((t(d) - 0.16) / 0.12, 0, 1) / 12)
-        put(x, np.sin(2 * np.pi * np.cumsum(bend) / RATE) * np.exp(-t(d) / 0.3) * np.minimum(1, t(d) / 0.012), 0, level * 0.6)
-    put(x, low(noise(0.3), 240) * np.exp(-t(0.3) / 0.05), 0, 0.8)
-    return finish(cave(x, 0.5, 0.4, 1500), 0.7)
+        x.add(np.sin(2 * np.pi * np.cumsum(bend) / RATE) * np.exp(-t(d) / 0.34) * np.minimum(1, t(d) / 0.012), 0, level * 0.6, side)
+    x.add(low(noise(0.3), 240) * np.exp(-t(0.3) / 0.06), 0, 1.0)
+    return finish(x.heard(0.5, 0.5, 1500), 0.7)
 
 
 def win():
-    """Plucked threads climb through D minor and open into D major, over a slow swell."""
-    x = np.zeros(len(t(3.2)))
+    """Plucked threads climb through D minor from left to right and open into D major, over a slow swell."""
+    x = Room(3.4)
     for i, f in enumerate((D4, F4, A4, D5, E5, FS5, A5)):
-        put(x, glass(f, 1.8, 0.4 + 0.05 * i), 0.02 + 0.13 * i, 0.55 + 0.04 * i)
-    for f in (D5, FS5, A5, D6):
-        put(x, glass(f, 2.1, 0.7), 1.05, 0.4)
-    d = 2.9
+        x.add(glass(f, 1.8, 0.4 + 0.05 * i), 0.02 + 0.13 * i, 0.55 + 0.04 * i, -0.8 + 0.27 * i, 0.35 - 0.05 * i)
+    for f, side in ((D5, -0.6), (FS5, 0.2), (A5, 0.6), (D6, -0.1)):
+        x.add(glass(f, 2.1, 0.7), 1.05, 0.4, side)
+    d = 3.1
     swell = np.sin(np.pi * (t(d) / d) ** 0.7) ** 2
-    for f in (D3, A3, D4):
-        for off in (0.997, 1.003):
-            put(x, np.sin(2 * np.pi * f * off * t(d)) * swell, 0.1, 0.16)
-    return finish(cave(x, 0.6, 0.6, 4000), 0.7)
+    for f in (D3 / 2, D3, A3, D4):
+        for off, side in ((0.997, -0.8), (1.003, 0.8)):
+            x.add(np.sin(2 * np.pi * f * off * t(d)) * swell, 0.1, 0.16, side, 0.2)
+    return finish(x.heard(0.6, 0.7, 4000), 0.72)
+
+
+def step():
+    """Four small feet on wood, one after the other. It is heard often, so it is soft and short."""
+    x = Room(0.62)
+    for i, at in enumerate((0.0, 0.021, 0.046, 0.066)):
+        d = 0.05
+        f = rng.uniform(0.85, 1.15)
+        tap = (band(noise(d), 1800, 5200) * np.exp(-t(d) / 0.0025) * 0.5
+               + np.sin(2 * np.pi * 620 * f * t(d)) * np.exp(-t(d) / 0.009) * 0.6 + np.sin(2 * np.pi * 210 * t(d)) * np.exp(-t(d) / 0.014) * 0.5)
+        x.add(tap, 0.003 + at, (1, 0.6, 0.8, 0.5)[i], (-0.35, 0.35)[i % 2])
+    return finish(x.heard(0.3, 0.16, 2200), 0.2)
+
+
+def home():
+    """A spider slides onto the web in the middle: three threads are plucked, and the web hums."""
+    x = Room(2.2)
+    for i, f in enumerate((A4, D5, A5)):
+        x.add(glass(f, 1.7, 0.4), 0.02 + 0.09 * i, 0.7, (-0.5, 0.0, 0.5)[i], 0.1)
+    d = 1.6
+    for off, side in ((0.996, -0.8), (1.004, 0.8)):
+        x.add(np.sin(2 * np.pi * D3 * off * t(d)) * np.sin(np.pi * (t(d) / d) ** 0.5) ** 2, 0.05, 0.3, side)
+    return finish(x.heard(0.55, 0.55, 3800), 0.55)
+
+
+def question():
+    """Something wakes in the dark: air is drawn in, and two bells hang a half step apart."""
+    x = Room(2.0)
+    d = 0.42
+    k = t(d) / d
+    x.add(band(noise(d), 500, 2600) * k ** 2.5 * np.minimum(1, (1 - k) / 0.08), 0, 0.45, -0.5, 0.4)
+    x.add(glass(A4, 1.4, 0.45), 0.4, 0.7, -0.45, 0.15)
+    x.add(glass(A4 * 2 ** (1 / 12), 1.3, 0.35), 0.56, 0.42, 0.55, 0.35)
+    x.add(np.sin(2 * np.pi * D3 * t(1.4)) * np.sin(np.pi * t(1.4) / 1.4) ** 2, 0.3, 0.35)
+    return finish(x.heard(0.6, 0.6, 3000), 0.5)
 
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "sounds"
     os.makedirs(out, exist_ok=True)
-    for make in (roll, capture, right, wrong, win):
+    for make in (roll, capture, right, wrong, win, step, home, question):
         samples = make()
         wavfile.write(os.path.join(out, make.__name__ + ".wav"), RATE, samples)
         print(f"{make.__name__}.wav: {len(samples) / RATE:.2f} s")
