@@ -2,7 +2,7 @@
 
 Product owner: Bothyna Hakroush. SRS version 1.8 (PR #96) added three change requests after the
 Iteration 3 submission. This list checks them against the SRS, together with the two QA tasks of the
-same days (T-19.1 and T-19.2). CR-35, the 3D board, was added on 28/12/2026 in SRS version 1.9, and CR-36 to CR-38 on the same day in version 1.10.
+same days (T-19.1 and T-19.2). CR-35, the 3D board, was added on 28/12/2026 in SRS version 1.9, CR-36 to CR-38 on the same day in version 1.10, and CR-40, the dark look, on 30/12/2026 in version 1.12.
 
 How we ran it: like the Iteration 3 acceptance test. Each check is kept as a JUnit test, so the automatic
 check (GitHub Actions, T-19.2) runs it again on every pull request. Screens were checked at 1280 x 720, the
@@ -63,7 +63,7 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR35-2 | The whole board, the queen and the side panel fit in a 1280 x 720 window on all three levels | EI-UI-2, EI-UI-9 | Figure 4; pictures of all three levels | Pass |
 | CR35-3 | A click on a spider finds that spider, for all 16 spiders on every level | EI-UI-9 | Test program: the place of each spider on the screen is looked up in the 3D scene, 16 of 16 on each level | Pass |
 | CR35-4 | The die ends with the rolled number on top | EI-UI-9 | `Board3DTest` | Pass |
-| CR35-5 | The queen jumps to a captured piece, kicks it into its castle and goes back to her corner | EI-UI-11 | Figure 5; `Board3DTest` checks that she is told which pieces are in their castles; the movement was also looked at picture by picture | Pass |
+| CR35-5 | The mother spider jumps to a captured piece, lifts it, throws it into its castle and goes back to her corner (changed by CR-40) | EI-UI-11 | Figure 5; `Board3DTest` checks that she is told which pieces are in their castles; the movement was also looked at picture by picture | Pass |
 | CR35-6 | While she sits, the queen covers no square, and she does not stop clicks | EI-UI-11 | Figure 4; CR35-3 | Pass |
 | CR35-7 | During play no thread uses more than 50% of a core on average | PERF-6 | 30 s of play on each level: the busiest thread used 20%, 22% and 24% | Pass |
 | CR35-8 | The application uses less than 1 GB, and the light version (`-Dspider.light=true`) less than 500 MB | PERF-6 | Measured on 29/12 with `footprint`, which also counts graphics memory, on Hard with four computer players in a maximized window, 45 s each. Normal version on a Retina display: 918 and 926 MB at most. A whole game to its end at the highest speed: 783 MB at most; the busiest thread used 24% of a core. An earlier run of the whole game with the display off and locked reached 1060 MB. Light version: 489, 491, 493 and 495 MB at most. The first figures of this test (413 and 448 MB) left graphics memory out and were wrong | Pass |
@@ -96,12 +96,25 @@ programs played the game on all three levels, measured it and took pictures of t
 
 | ID | Check | Requirement | How | Result |
 |---|---|---|---|---|
-| CR39-1 | The sounds are in stereo, a step is heard from the side where the spider walks, and the blow of the capture comes with the queen's kick | EI-UI-10 | `SoundTest`, `SpeedTest` | Pass |
+| CR39-1 | The sounds are in stereo, a step is heard from the side where the spider walks, and the sounds of the capture come when the mother spider takes the piece and when it hits the ground | EI-UI-10 | `SoundTest`, `SpeedTest` | Pass |
 | CR39-2 | The new sounds (steps, a question, Final Home) sound good with speakers and headphones, and Mute silences them | EI-UI-10 | **By hand** | Open |
-| CR39-3 | Pieces, the die and the nests throw shadows away from the moon, also in a castle; the squares stay easy to read | EI-UI-9 | `Depth3DTest`; pictures of the board on Hard and of the New game screen | Pass |
+| CR39-3 | Pieces and the die throw shadows, also in a castle; the squares stay easy to read | EI-UI-9 | `Depth3DTest`; pictures of the board on Hard and of the New game screen | Pass |
 | CR39-4 | The board is not slower: busiest thread below 50% of a core, memory below 1 GB | PERF-6 | Four computer players for 150 s: 30%, 489 MB | Pass |
+
+## CR-40: a dark, realistic look, new sounds and a new capture (EI-UI-9 to EI-UI-12, T-24.1)
+
+| ID | Check | Requirement | How it was checked | Result |
+|---|---|---|---|---|
+| CR40-1 | All screens have the same dark look: menu, New game, game, questions, history, statistics, question management, pop-ups and the end screen | EI-UI-9 | Pictures of every screen | Pass |
+| CR40-2 | Protection, Question and Surprise Squares, arrows, castles and the way home can be told apart on the dark board | EI-UI-6, EI-UI-9 | Figure 4. Failed first: the webs of the Protection Squares could not be seen; fixed | Pass |
+| CR40-3 | A captured piece is lifted, thrown and lands in its castle | EI-UI-11 | Figure 5, a test program that takes nine pictures of one capture | Pass |
+| CR40-4 | The sounds of the capture fit the moments in which the piece is taken and hits the ground | EI-UI-10, EI-UI-11 | `SoundTest` | Pass |
+| CR40-5 | The music goes round without a gap and Mute stops it | EI-UI-10 | `MusicTest` | Pass |
+| CR40-6 | A name in Hebrew can be read on the game screen, in the pop-ups and on the end screen | EI-UI-9 | Pictures with a Hebrew name | Pass |
+| CR40-7 | Below 50% of a core for the busiest thread, below 1 GB, and below 500 MB in the light version | PERF-6 | Four computer players on Hard, 30 s: 40%, 748 MB and 434 MB. Failed first with 1096 MB and 527 MB: the big pictures were loaded again for every new board; fixed | Pass |
+| CR40-8 | The new sounds and the music sound good and are not too loud | EI-UI-10 | **By hand** | Open |
 | R-1 | Movement, captures, Double Blocks, safe squares and turns follow Features 3 and 4 | FR-3.01 to FR-4.10 | `RandomGamesTest`: 300 random games on each level, compared after every step with rules written separately from `Game`. It found one fault: after a question, a push or "3 steps back" the message told the full number of steps although the piece was stopped earlier. Fixed in T-22.12 | Pass |
-| R-2 | Two players are on one square only if it is safe, and the message says so | FR-3.08, FR-4.02 | `RandomGamesTest`; on the 3D board a captured spider stays on the square until the queen kicks it, 0.7 s at most at normal speed | Pass |
+| R-2 | Two players are on one square only if it is safe, and the message says so | FR-3.08, FR-4.02 | `RandomGamesTest`; on the 3D board a captured spider stays on the square until the mother spider takes it, 0.7 s at most at normal speed | Pass |
 | R-3 | 10,000 saved games open within 2 s and a new one is saved within 1 s; 500 questions are read and changed within 1 s and one is chosen within 500 ms | PERF-1, PERF-4, PERF-5 | `LimitsTest` | Pass |
 | R-4 | Each surprise comes as often as Table 3.2.4-A says | FR-4.08 | `LimitsTest`: 100,000 draws, each within 0.6 percentage points | Pass |
 | R-5 | The newest jar opens no network connection | EI-CM-1, AVL-1 | `lsof` on the running game in the main menu, three starts: none | Pass |
@@ -134,4 +147,4 @@ Figures 1 to 3 were taken before CR-35, so they show the earlier colors and the 
 - Figure 2: Question management, Most missed first, with the Asked and Right columns (`figures/fig2_question_stats.png`). The counts in this figure come from answers recorded by a test program, not from real players.
 - Figure 3: the game screen during a walk, with the Mute button, here showing Sound on (`figures/fig3_walk_and_mute.png`).
 - Figure 4: the 3D board on Hard, with the zoom buttons (1249 x 800 picture) (`figures/fig4_3d_board.png`).
-- Figure 5: the queen kicks a captured red spider home, from left to right and top to bottom (`figures/fig5_queen_kick.png`). The position was set up by a test program.
+- Figure 5: the mother spider throws a captured red spider home, from left to right and top to bottom (`figures/fig5_capture.png`). The position was set up by a test program.

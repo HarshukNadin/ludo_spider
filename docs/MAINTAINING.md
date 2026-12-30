@@ -100,13 +100,16 @@ Files the game makes in `data/` while it runs (git ignores them): `questions.db`
   memory of the graphics card. JavaFX keeps 16 copies of a window in which something moves, so the light
   version (`-Dspider.light=true`) turns off the Retina resolution (`-Dprism.allowhidpi=false`).
 - **New animations follow the speed.** In `Board3D` everything that belongs to a move gets `play` milliseconds, which
-  run faster or slower; the garden and the camera get real ones. Timers use `Speed.scaled`.
+  run faster or slower; the embers and the camera get real ones. Timers use `Speed.scaled`.
 - **To change a model or a sound,** change its script and run it; do not edit the files in `models/` or `sounds/`:
-  `blender -b --factory-startup -P tools/blender/make_assets.py -- src/View/models` (made with Blender 5.3.1) and
-  `python3 tools/sound/make_sounds.py src/View/sounds` (needs numpy and scipy). `queen.py` and `garden.py` in
-  `tools/blender/` hold the queen and the garden; the places of the lanterns are also in `Board3D.LANTERNS`.
-- **The title font** (`fonts/title.ttf`) has only English letters, digits and signs. Use `Theme.DISPLAY` for fixed titles
-  and `Theme.TITLE` for names that players type.
+  `blender -b --factory-startup -P tools/blender/dark.py -- src/View/models` makes the spiders, the boards and the hall,
+  `make_assets.py` the die and the small things on the squares, and `menu_picture.py` the picture of the menu (Blender 5.3.1).
+  The light is part of the pictures. The places of the lanterns are also in `Board3D.LANTERNS`, and `boards.json` has the
+  squares of each level. `python3 tools/sound/mix_sounds.py src/View/sounds` (needs numpy, scipy and a Mac) mixes the
+  sounds from the ElevenLabs recordings in `tools/sound/takes`; `takes.json` has the text each one was made from.
+- **The game's fonts** have only Latin letters. Text that players type goes through `Theme.styled`, which takes a font of the
+  computer if the game's font cannot write it, for example a Hebrew name.
+- **Load a big picture with `Board3D.picture`.** It keeps the picture, so a new board does not load it again.
 - **Random things take a `Random`.** Pass a seeded `Random` in tests, and use `game.roll(new DiceResult(n, m))`
   to choose the dice.
 - **Saved games have a version.** `SavedGame.VERSION` is written in the file; change it if the file format
