@@ -80,6 +80,7 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR35-19 | The mouse on a special square of the 3D board shows what it does, as on the flat board (found in the review of PR #106) | EI-UI-9 | `Board3DTest`; test program: every kind of square on Medium | Pass |
 | CR35-20 | After the game opens and after the window changes its size, everything is drawn without a click on Windows (found in the review of PR #106) | EI-UI-9 | **By hand** on Windows (Nadin) | Open |
 | CR35-21 | All screens use the same framed buttons and titles; the New game screen fits in the normal window without scrolling; the button with the keyboard focus can be told from the others | EI-UI-9 | Pictures of the menu, New game, game and How to play screens; `KeyboardTest` | Pass |
+| CR35-22 | The questions before leaving and saving a game, the end screen, the login title and the drop-down lists have the style of the game; a winner's name in Hebrew or Arabic can be read; the order lists open and choose | EI-UI-9 | `DialogsTest`; pictures of the end screen, Game history, Question management, login and the leave question | Pass |
 
 ## CR-36 to CR-38: computer players, speed and a scene to touch (T-22.1 to T-22.12)
 
@@ -112,7 +113,7 @@ another folder and creates `data/questions.db` from `data/questions.csv` on the 
 
 After CR-35 all 374 tests pass on the branch `feature/T-21.7-alive` on a Mac. The tests of the game screen use the flat board.
 
-After CR-36 to CR-38 all 418 tests pass on the branch `feature/T-22.1-computer-players` on a Mac.
+After CR-36 to CR-38 all 421 tests pass on the branch `feature/T-22.1-computer-players` on a Mac.
 
 ## Figures
 
