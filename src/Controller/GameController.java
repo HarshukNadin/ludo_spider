@@ -25,6 +25,8 @@ public class GameController {
 
     /** How long the computer seems to think before it rolls, picks or answers, so everybody can follow (CR-36). */
     static final int THINK_DELAY = 900;
+    /** So many actions of instant computers are shown together, because drawing takes much longer than playing. */
+    private static final int ACTIONS_AT_ONCE = 24;
 
     private final AppController app;
     private final Timer autoMove = new Timer(AUTO_MOVE_DELAY, e -> autoMoveNow());
@@ -36,6 +38,11 @@ public class GameController {
     private final SavedGame saved;
     private Game game;
     private HistoryRecorder recorder;
+
+    /** The messages of instant actions that are shown together, or null. */
+    private StringBuilder together;
+    /** True once this game was saved, so the saved file is an older state of it. */
+    private boolean savedBefore;
 
     /**
      * Connects the game screen's buttons and keys to the game.
@@ -62,6 +69,13 @@ public class GameController {
         view.onQuit(e -> {
             if (confirmLeave()) app.showMenu();
         });
+        view.onSave(e -> {
+            if (save()) view.showSaved();
+        });
+        view.onSaveAndLeave(e -> {
+            if (save()) app.showMenu();
+        });
+        view.onLeave(e -> app.showMenu());
     }
 
     /**
@@ -85,9 +99,9 @@ public class GameController {
         return leave;
     }
 
-    /** Saves the game; an older saved game is replaced only after asking. */
+    /** Saves the game; another saved game is replaced only after asking, an older state of this game without asking. */
     private boolean save() {
-        if (saved.exists()) {
+        if (saved.exists() && !savedBefore) {
             String old;
             try {
                 old = saved.describe();
@@ -102,6 +116,7 @@ public class GameController {
             view.showSaveError(e.getMessage());
             return false;
         }
+        savedBefore = true;
         return true;
     }
 
@@ -123,6 +138,8 @@ public class GameController {
     public void open(Game game, String firstMessage) {
         autoMove.stop();
         this.game = game;
+        savedBefore = false;
+        Speed.actionBy(false);
         // Two observers of the same game: the recorder saves it when it ends, the screen shows every event.
         recorder = new HistoryRecorder(history);
         game.addListener(recorder);
@@ -133,30 +150,54 @@ public class GameController {
     }
 
     /** A button, a key or a click on the board; during the computer's turn they do nothing. */
-    private void byPerson(Runnable action) { if (!game.getCurrentPlayer().isComputer()) act(action); }
+    private void byPerson(Runnable action) {
+        if (game.getCurrentPlayer().isComputer()) return;
+        Speed.actionBy(false);
+        act(action);
+    }
 
     // ---------- the computer's turns (CR-36) ----------
 
     /** Starts the computer's next action if it is its turn. A pause or the end of the game stops it. */
     private void letComputerPlay() {
         computerTurn.stop();
-        if (game == null || !game.getCurrentPlayer().isComputer() || game.isPaused() || game.getPhase() == GamePhase.GAME_OVER) return;
-        computerTurn.setInitialDelay(Speed.scaled(THINK_DELAY));
+        if (!isComputersTurn()) return;
+        computerTurn.setInitialDelay(Speed.computers().of(THINK_DELAY));
         computerTurn.start();
     }
 
     /** @return true while the computer is about to do something */
     boolean isComputerThinking() { return computerTurn.isRunning(); }
 
-    /** One action of the computer: a roll, a move, an answer or a choice. It waits until the pieces stand still. */
+    /** One action of the computer, or several if the computers are instant. It waits until the pieces stand still. */
     void computerActs() {
         computerTurn.stop();
-        if (game == null || !game.getCurrentPlayer().isComputer()) return;
-        if (!view.areMovesDone()) {
-            letComputerPlay();
-            return;
-        }
+        if (!isComputersTurn()) return;
+        if (!view.areMovesDone()) letComputerPlay();
+        else if (Speed.computers() == Speed.INSTANT) instantActions();
+        else computerAction(game);
+    }
+
+    /** Several actions, shown together in one picture. */
+    private void instantActions() {
         Game g = game;
+        StringBuilder messages = new StringBuilder();
+        together = messages;
+        try {
+            for (int i = 0; i < ACTIONS_AT_ONCE && isComputersTurn(); i++) computerAction(g);
+        } finally {
+            together = null;
+        }
+        view.render(g, messages.toString());
+    }
+
+    private boolean isComputersTurn() {
+        return game != null && game.getCurrentPlayer().isComputer() && !game.isPaused() && game.getPhase() != GamePhase.GAME_OVER;
+    }
+
+    /** A roll, a move, an answer or a choice. */
+    private void computerAction(Game g) {
+        Speed.actionBy(true);
         act(() -> {
             switch (g.getPhase()) {
                 case WAITING_FOR_ROLL -> g.roll();
@@ -179,12 +220,13 @@ public class GameController {
 
     @SuppressWarnings("PMD.UnusedPrivateMethod") // used as this::onGameChanged, which PMD 7.7 does not see
     private void onGameChanged(Game g, GameEvent event) {
-        view.render(g, event.message());
+        if (together == null) view.render(g, event.message());
+        else if (event.message() != null && !event.message().isBlank()) together.insert(0, event.message() + (together.isEmpty() ? "" : "\n\n"));
         // Every change cancels a waiting automatic move, so it never moves for a later turn.
         autoMove.stop();
         boolean person = !g.getCurrentPlayer().isComputer();
         if (g == game && person && onlyMove(g) != null) {
-            autoMove.setInitialDelay(Speed.scaled(AUTO_MOVE_DELAY));
+            autoMove.setInitialDelay(Speed.people().of(AUTO_MOVE_DELAY));
             autoMove.start();
         }
         if (g == game) letComputerPlay();
@@ -239,7 +281,7 @@ public class GameController {
         autoMove.stop();
         if (game == null) return;
         Piece only = onlyMove(game);
-        if (only != null) act(() -> game.move(only));
+        if (only != null) byPerson(() -> game.move(only));
     }
 
     /** @return true while a single movable piece is waiting to move by itself */
@@ -247,6 +289,13 @@ public class GameController {
 
     /** The game has ended: the recorder has already saved it, so show the end screen (FR-5.03). */
     private void finish() {
+        if (savedBefore) {
+            try {
+                saved.delete();   // it would bring back a game that has ended
+            } catch (IOException e) {
+                view.showMessage("The saved game could not be removed: " + e.getMessage());
+            }
+        }
         app.showEnd(game, recorder.getSaved(), recorder.getError());
     }
 }

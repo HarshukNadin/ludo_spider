@@ -30,9 +30,11 @@ final class Drama {
     /** Bars: how far they are in, 0 to 1, and where they go. The others: the time since they began, or their end. */
     private double bars, toBars, light = FLASH_MS, said = 1, last, glow;
     private Color edge = INK;
+    private final SubScene scene;
 
     /** @param scene the 3D scene; this always covers the same place */
     Drama(SubScene scene) {
+        this.scene = scene;
         Font f = Font.loadFont(Drama.class.getResourceAsStream("fonts/title.ttf"), 120);
         word.setFont(f == null ? Font.font(120) : f);
         word.setStrokeWidth(5);
@@ -71,6 +73,7 @@ final class Drama {
      * @param ms    how long it stays
      */
     void say(String what, Color color, double ms) {
+        if (Speed.current() == Speed.INSTANT) return;
         word.setText(what);
         word.setFill(color.interpolate(CREAM, 0.25));
         said = 0;
@@ -109,6 +112,8 @@ final class Drama {
 
     /** @return true while something is shown */
     boolean tick(double ms) {
+        // Something can still begin just after the board was hidden, for example the word for the winner.
+        if (!scene.isVisible()) stop();
         if (bars == toBars && bars == 0 && light >= FLASH_MS && said >= last) {
             if (node.isVisible()) node.setVisible(false);
             return false;

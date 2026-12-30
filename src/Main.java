@@ -72,14 +72,15 @@ public class Main {
 
     /**
      * The pictures of the window grow with the screen. With too little graphics memory they are loaded again for every
-     * picture (measured: 9 instead of 190 pictures a second), and with too small a heap Java only collects garbage.
+     * picture (measured: 9 instead of 190 pictures a second). With a little more, the panel of the game screen could stay
+     * white until something in it changed (measured with 112 MB). With too small a heap Java only collects garbage.
      *
      * @param megapixels how many million points the game draws in a window that fills the screen, or 0 for the light version
      * @return the limits for the Java heap and the graphics memory
      */
     static List<String> limits(double megapixels) {
         long heap = megapixels == 0 ? 124 : Math.round(Math.min(320, 122 + 8 * megapixels));
-        long graphics = Math.round(Math.max(96, Math.min(512, 20 * megapixels)));
+        long graphics = megapixels == 0 ? 144 : Math.round(Math.max(192, Math.min(512, 40 * megapixels)));
         return List.of("-Xmx" + heap + "m", "-Dprism.maxvram=" + graphics + "m");
     }
 

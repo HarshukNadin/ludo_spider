@@ -101,6 +101,19 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR39-3 | Pieces and the die throw shadows, also in a castle; the squares stay easy to read | EI-UI-9 | `Depth3DTest`; pictures of the board on Hard and of the New game screen | Pass |
 | CR39-4 | The board is not slower: busiest thread below 50% of a core, memory below 1 GB | PERF-6 | Four computer players for 150 s: 30%, 489 MB | Pass |
 
+## CR-41 and CR-42: pause menu and speed of the computer players (T-24.4)
+
+| ID | Check | Requirement | How | Result |
+|---|---|---|---|---|
+| CR41-1 | Pause stops the game and offers Continue, Save, Save and leave and Leave without saving; the keys 1 to 4 and P work | FR-5.11, FR-5.17 | `SaveAndLeaveTest`; a test program in the real window: no event while paused | Pass |
+| CR41-2 | Save keeps the players in the game; saving the same game again does not ask, replacing another saved game does | FR-5.15, FR-5.17 | `SaveAndLeaveTest` | Pass |
+| CR41-3 | A saved game that is then finished is not offered by Resume game any more | FR-5.15 | Test program: no saved file after the end | Pass |
+| CR42-1 | Computer players have their own speed, slow to instant; the turns of people keep theirs | FR-5.16 | `SpeedTest`, `GameControllerTest` | Pass |
+| CR42-2 | With Instant four computers finish a game in about 10 s | FR-5.16 | Test program: Hard 6 s, Easy 10 s | Pass |
+| CR42-3 | Instant games stay below 50% of a core for the busiest thread | PERF-6 | 42% on Hard, 34% on Easy. Failed first with 81%: the background was drawn again for every text; fixed | Pass |
+| CR42-4 | The panel of the game screen is always drawn | EI-UI-9 | Failed first with 112 MB of graphics memory: it could stay white until something changed. The limit is now 192 MB or more; test program with extra big pictures. Memory: 737 MB, light version 430 MB | Pass |
+| CR42-5 | No word of the 3D board stays over the end screen | EI-UI-14 | Failed first with an instant game; fixed; picture of the end screen | Pass |
+
 ## CR-40: a dark, realistic look, new sounds and a new capture (EI-UI-9 to EI-UI-12, T-24.1)
 
 | ID | Check | Requirement | How it was checked | Result |

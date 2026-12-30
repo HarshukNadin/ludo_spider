@@ -100,7 +100,9 @@ Files the game makes in `data/` while it runs (git ignores them): `questions.db`
   memory of the graphics card. JavaFX keeps 16 copies of a window in which something moves, so the light
   version (`-Dspider.light=true`) turns off the Retina resolution (`-Dprism.allowhidpi=false`).
 - **New animations follow the speed.** In `Board3D` everything that belongs to a move gets `play` milliseconds, which
-  run faster or slower; the embers and the camera get real ones. Timers use `Speed.scaled`.
+  run faster or slower; the embers and the camera get real ones. Timers use `Speed.scaled`. `Speed.actionBy`
+  says whether a person or a computer made the last action, because both have their own speed. Instant computers play 24
+  actions for one picture (`GameController.instantActions`).
 - **To change a model or a sound,** change its script and run it; do not edit the files in `models/` or `sounds/`:
   `blender -b --factory-startup -P tools/blender/dark.py -- src/View/models` makes the spiders, the boards and the hall,
   `make_assets.py` the die and the small things on the squares, and `menu_picture.py` the picture of the menu (Blender 5.3.1).
@@ -138,7 +140,8 @@ of the SRS, so check the requirement before changing the test.
 
 - `GameWindow.FINE`: on a display with normal resolution everything is drawn 1.5 times finer (1.25 in the light version) and made smaller at the end, so edges are smooth. It is set once at the start; changing it later makes JavaFX keep the old pictures too. More than 1.25 brings a maximized window of the light version over 500 MB.
 - Measure memory on a Mac with `footprint -p <pid>`. `ps` leaves graphics memory out and shows far too little.
-- `Main.LIGHT` holds the memory options and `Main.limits` the limits for the Java heap and the graphics memory, which grow with the screen. With too little graphics memory (56 MB on a Retina display) the pictures were loaded again all the time and the board fell to 9 pictures a second; with `-Xmx120m` an earlier version ran out of memory. Check a whole game in a maximized window after a change.
+- The panel of the game screen draws on a finished part of the hall (`Scenery.Part`). An opaque or repainted Swing panel under the 3D board costs a lot and is never seen, so `BoardPanel` does not repaint in 3D.
+- `Main.LIGHT` holds the memory options and `Main.limits` the limits for the Java heap and the graphics memory, which grow with the screen. With too little graphics memory (56 MB on a Retina display) the pictures were loaded again all the time and the board fell to 9 pictures a second, and with 112 MB the panel could turn white until something in it changed; with `-Xmx120m` an earlier version ran out of memory. Check a whole game in a maximized window after a change.
 - The check on GitHub also runs on Windows (`tools/windows_start.ps1` starts the game there). The picture of its window is under Artifacts of the run, `windows-picture`.
 - `Drama` draws the big words, bars and the flash over the scene; `Board3D.View` is the camera with zoom and turning.
 - `RandomGamesTest` holds the rules a second time, on purpose without using `Game`. When a rule changes, change both.

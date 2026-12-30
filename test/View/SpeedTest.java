@@ -12,7 +12,22 @@ import org.junit.jupiter.api.Test;
 /** The speed of the game (CR-37). */
 class SpeedTest {
     @AfterEach
-    void backToNormal() { Speed.set(Speed.NORMAL); }
+    void backToNormal() {
+        Speed.set(Speed.NORMAL);
+        Speed.setComputers(Speed.FAST);
+        Speed.actionBy(false);
+    }
+
+    @Test
+    void theComputersHaveTheirOwnSpeed() {
+        Speed.setComputers(Speed.INSTANT);
+        assertEquals(700, Speed.scaled(700), "a person's turn keeps its speed");
+        Speed.actionBy(true);
+        assertTrue(Speed.scaled(700) < 140, "a computer's turn is over at once");
+        assertEquals(Speed.SLOW, Speed.INSTANT.nextForComputers());
+        assertEquals(Speed.INSTANT, Speed.FASTEST.nextForComputers());
+        assertEquals(Speed.SLOW, Speed.FASTEST.next(), "people have no instant speed");
+    }
 
     @Test
     void theNormalSpeedChangesNothingAndTheOthersDo() {

@@ -178,23 +178,24 @@ public class BoardPanel extends JPanel {
         }
         // A roll moves nothing, so a walk still going from the last move ends at once:
         // the glowing pieces that can be clicked are then drawn where they really are.
-        if (game.getPhase() == GamePhase.CHOOSING_PIECE) walking.finish();
+        // Instant computers do not walk at all.
+        if (game.getPhase() == GamePhase.CHOOSING_PIECE || Speed.current() == Speed.INSTANT) walking.finish();
         stepMs = Walk.delayFor(walking.longestWalk());
         walk.setDelay(Speed.scaled(stepMs));
         walk.setInitialDelay(walk.getDelay());
-        if (board3d != null) show3D(!same);
+        if (board3d != null) show3D(!same || Speed.current() == Speed.INSTANT);
         // Pause stops a walk at the square it reached (EI-UI-10, FR-5.11).
         if (game.isPaused()) walk.stop();
         else if (!walking.isStill()) walk.start();
         else runWhenStill();
-        repaint();
+        if (board3d == null) repaint();   // the 3D board lies over this place
     }
 
     /** One tick of the walk. */
     private void step() {
         if (walking.step()) onCapture.run();
         if (board3d != null) show3D(false);
-        repaint();
+        if (board3d == null) repaint();   // the 3D board lies over this place
         if (walking.isStill()) {
             walk.stop();
             if (board3d == null) runWhenStill();
@@ -241,7 +242,7 @@ public class BoardPanel extends JPanel {
         walking.finish();
         walk.stop();
         if (board3d != null) show3D(false);
-        repaint();
+        if (board3d == null) repaint();   // the 3D board lies over this place
         runWhenStill();
     }
 

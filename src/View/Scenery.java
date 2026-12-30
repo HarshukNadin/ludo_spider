@@ -73,4 +73,34 @@ final class Scenery {
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
         g.drawImage(im, new java.awt.geom.AffineTransform(w / im.getWidth(), 0, 0, h / im.getHeight(), x, y), null);
     }
+
+    /**
+     * A part of the dark hall, kept as a finished picture. Behind the panel of the game screen it was made again for every
+     * change of a text, which took most of the time of the Swing thread.
+     */
+    static final class Part {
+        private BufferedImage picture;
+        private java.awt.Rectangle at;
+        private java.awt.Dimension of;
+
+        /**
+         * @param place  which part, seen from the corner of the window
+         * @param window the size of the window
+         */
+        void paint(Graphics2D g, java.awt.Rectangle place, java.awt.Dimension window) {
+            double fine = g.getTransform().getScaleX();
+            int w = (int) Math.ceil(place.width * fine), h = (int) Math.ceil(place.height * fine);
+            if (picture == null || picture.getWidth() != w || picture.getHeight() != h || !place.equals(at) || !window.equals(of)) {
+                picture = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
+                Graphics2D p = picture.createGraphics();
+                p.scale(fine, fine);
+                p.translate(-place.x, -place.y);
+                Scenery.paint(p, window.width, window.height, false);
+                p.dispose();
+                at = place;
+                of = window;
+            }
+            g.drawImage(picture, new java.awt.geom.AffineTransform(1 / fine, 0, 0, 1 / fine, place.x, place.y), null);
+        }
+    }
 }

@@ -25,14 +25,19 @@ public class MainFrame extends JFrame {
 
         @Override
         protected void paintComponent(java.awt.Graphics g) {
-            Scenery.paint((java.awt.Graphics2D) g, getWidth(), getHeight(), menuShown());
+            java.awt.Rectangle side = shown() instanceof GameView v ? v.sidePlace() : null, clip = g.getClipBounds();
+            if (side != null && clip != null && side.contains(clip)) gameSide.paint((java.awt.Graphics2D) g, side, getSize());
+            else Scenery.paint((java.awt.Graphics2D) g, getWidth(), getHeight(), menuShown());
         }
     };
+    private final transient Scenery.Part gameSide = new Scenery.Part();
 
-    private boolean menuShown() {
-        for (java.awt.Component c : root.getComponents()) if (c.isVisible()) return c instanceof MainMenuView;
-        return false;
+    private java.awt.Component shown() {
+        for (java.awt.Component c : root.getComponents()) if (c.isVisible()) return c;
+        return null;
     }
+
+    private boolean menuShown() { return shown() instanceof MainMenuView; }
 
     /** Creates the empty window; screens are added with {@link #addScreen}. */
     public MainFrame() {
