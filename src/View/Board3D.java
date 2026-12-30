@@ -133,6 +133,7 @@ final class Board3D {
     /** The small movements between the turns are drawn this often, and end when nobody has done anything for a while. */
     private static final double LIFE_MS = 16, SLEEP_MS = 120_000;
 
+    private static final Map<String, java.lang.ref.WeakReference<Image>> PICTURES = new HashMap<>();
     private final Map<String, ObjModel> models = new HashMap<>();
     private final Map<String, TriangleMesh> meshes = new HashMap<>();
     private final Map<String, PhongMaterial> materials = new HashMap<>();
@@ -514,7 +515,18 @@ final class Board3D {
         return g;
     }
 
-    private static Image picture(String file) { return new Image(Board3D.class.getResource("models/" + file).toExternalForm()); }
+    /** The pictures are the biggest things in memory, so a board that is built again uses the ones that are there. */
+    private static Image picture(String file) {
+        synchronized (PICTURES) {
+            java.lang.ref.WeakReference<Image> known = PICTURES.get(file);
+            Image im = known == null ? null : known.get();
+            if (im == null) {
+                im = new Image(Board3D.class.getResource("models/" + file).toExternalForm());
+                PICTURES.put(file, new java.lang.ref.WeakReference<>(im));
+            }
+            return im;
+        }
+    }
 
     /** A picture that lies flat; its upper edge is at the back. */
     private static Node lying(Image im, double wide, double deep, Transform... place) {

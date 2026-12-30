@@ -426,7 +426,7 @@ def floor():
     silk.net(middle, ends, 24, 0.022, 2, 0.05)
     silk.net((-14, -4, -1.03), [(-14 + 6 * math.cos(k * math.pi / 7), -4 + 6 * math.sin(k * math.pi / 7), -1.03) for k in range(14)], 9, 0.015, 3, 0.08)
     silk.make("silk", material("silk", (0.75, 0.70, 0.60), 0.4, glow=shapes.linear("e8dcc0"), power=0.07))
-    from_above("floor", 34, 2048, 24)
+    from_above("floor", 34, 1536, 32)
 
 
 def props():
