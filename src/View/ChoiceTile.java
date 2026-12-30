@@ -1,10 +1,8 @@
 package View;
 
-import java.awt.BasicStroke;
 import java.awt.Cursor;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
 import javax.swing.BorderFactory;
 import javax.swing.JToggleButton;
 import javax.swing.SwingConstants;
@@ -38,18 +36,7 @@ public class ChoiceTile extends JToggleButton {
     @Override
     protected void paintComponent(Graphics g0) {
         Graphics2D g = (Graphics2D) g0.create();
-        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        int w = getWidth(), h = getHeight(), arc = 14;
-        boolean over = getModel().isRollover();
-        g.setColor(isSelected() ? Theme.PAPER : over ? Theme.mix(Theme.PANEL, Theme.PAPER, 0.06f) : Theme.PANEL);
-        g.fillRoundRect(0, 0, w - 1, h - 1, arc, arc);
-        g.setColor(isSelected() ? Theme.PAPER : over ? Theme.MUTED : Theme.LINE);
-        g.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
-        if (isFocusOwner()) {
-            g.setColor(Theme.FOCUS);
-            g.setStroke(new BasicStroke(2f));
-            g.drawRoundRect(1, 1, w - 3, h - 3, arc, arc);
-        }
+        Frame.plate(g, getWidth(), getHeight(), isSelected() ? Theme.PAPER : Theme.PANEL, getModel().isRollover(), isEnabled(), isFocusOwner());
         g.dispose();
         super.paintComponent(g0);
     }

@@ -19,7 +19,7 @@ class SoundButton extends Theme.RoundButton {
     private static final long serialVersionUID = 1L;
 
     SoundButton() {
-        super("", Theme.PANEL, Theme.TEXT, Theme.LINE);
+        super("", Theme.PANEL, Theme.TEXT);
         setFont(Theme.SMALL);
         setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
         setIcon(new Speaker());

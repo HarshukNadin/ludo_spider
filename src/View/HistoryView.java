@@ -62,7 +62,7 @@ public class HistoryView extends JPanel {
         sortRow.add(sortLabel);
         sortRow.add(order);
         for (JComponent c : new JComponent[] {backRow, (JComponent) Box.createVerticalStrut(16),
-                Theme.label("Game history", Theme.DISPLAY, Theme.TEXT), (JComponent) Box.createVerticalStrut(6), status,
+                Theme.title("Game history"), (JComponent) Box.createVerticalStrut(6), status,
                 (JComponent) Box.createVerticalStrut(12), sortRow}) {
             c.setAlignmentX(LEFT_ALIGNMENT);
             top.add(c);

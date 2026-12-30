@@ -77,41 +77,44 @@ public final class Theme {
     }
 
     /**
+     * @param text a fixed English title
+     * @return the title of a screen, in letters that look carved
+     */
+    public static JLabel title(String text) { return new Frame.Title(text, DISPLAY.getSize2D()); }
+
+    /**
      * The main action of a screen: light button with dark text.
      *
      * @param text the button text, saying what happens when it is clicked
      * @return the button
      */
     public static JButton primary(String text) {
-        return new RoundButton(text, PAPER, INK, PAPER);
+        return new RoundButton(text, PAPER, INK);
     }
 
     /**
-     * Any other action: dark button with a thin border.
+     * Any other action: dark button in a gold frame.
      *
      * @param text the button text
      * @return the button
      */
     public static JButton secondary(String text) {
-        return new RoundButton(text, PANEL, TEXT, LINE);
+        return new RoundButton(text, PANEL, TEXT);
     }
 
-    /** A rounded button that paints itself, with hover, pressed, disabled and keyboard focus states. */
+    /** A button in a gold frame that paints itself, with hover, pressed, disabled and keyboard focus states. */
     public static class RoundButton extends JButton {
         private static final long serialVersionUID = 1L;
         private final Color fill;
-        private final Color border;
 
         /**
          * @param text   button text (HTML is allowed)
          * @param fill   background color
          * @param fg     text color
-         * @param border border color
          */
-        public RoundButton(String text, Color fill, Color fg, Color border) {
+        public RoundButton(String text, Color fill, Color fg) {
             super(text);
             this.fill = fill;
-            this.border = border;
             setForeground(fg);
             setFont(BODY_BOLD);
             setContentAreaFilled(false);
@@ -126,21 +129,10 @@ public final class Theme {
         @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
-            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            int w = getWidth(), h = getHeight(), arc = 14;
             Color bg = fill;
             if (!isEnabled()) bg = mix(fill, INK, 0.55f);
             else if (getModel().isPressed()) bg = mix(fill, INK, 0.25f);
-            else if (getModel().isRollover()) bg = mix(fill, PAPER, fill == PAPER ? 0f : 0.08f);
-            g.setColor(bg);
-            g.fillRoundRect(0, 0, w - 1, h - 1, arc, arc);
-            g.setColor(getModel().isRollover() && isEnabled() ? mix(border, PAPER, 0.3f) : border);
-            g.drawRoundRect(0, 0, w - 1, h - 1, arc, arc);
-            if (isFocusOwner()) {
-                g.setColor(FOCUS);
-                g.setStroke(new BasicStroke(2f));
-                g.drawRoundRect(1, 1, w - 3, h - 3, arc, arc);
-            }
+            Frame.plate(g, getWidth(), getHeight(), bg, getModel().isRollover(), isEnabled(), isFocusOwner());
             g.dispose();
             super.paintComponent(g0);
         }

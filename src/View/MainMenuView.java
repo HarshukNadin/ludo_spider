@@ -41,7 +41,7 @@ public class MainMenuView extends JPanel {
         JPanel left = new JPanel();
         left.setOpaque(false);
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
-        left.add(Theme.label("Spider Ludo", Theme.DISPLAY.deriveFont(58f), Theme.TEXT));
+        left.add(new Frame.Title("Spider Ludo", 66f));
         left.add(Box.createVerticalStrut(10));
         left.add(Theme.label("<html><body style='width:330px'>Roll the dice, answer the question, get all four pieces home first. "
                 + "The questions are about development methods, requirements, reviews, architecture, testing and maintenance.</body></html>", Theme.BODY, Theme.MUTED));
