@@ -18,6 +18,12 @@ public class MainFrame extends JFrame {
         private static final long serialVersionUID = 1L;
 
         @Override
+        public void paint(java.awt.Graphics g) {
+            Theme.sharpText(g);
+            super.paint(g);
+        }
+
+        @Override
         protected void paintComponent(java.awt.Graphics g) {
             Theme.paintBackdrop((java.awt.Graphics2D) g, getWidth(), getHeight());
         }

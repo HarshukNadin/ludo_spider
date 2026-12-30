@@ -105,10 +105,11 @@ public class HistoryView extends JPanel {
             public Component getTableCellRendererComponent(JTable table, Object value, boolean selected, boolean focus, int row, int column) {
                 super.getTableCellRendererComponent(table, value, selected, focus, row, column);
                 setHorizontalAlignment(LEFT);
+                setFont(Theme.styled(getText(), table.getFont()));
                 if (headerRow) {
                     setBackground(Theme.INK);
                     setForeground(Theme.MUTED);
-                    setFont(Theme.BODY_BOLD);
+                    setFont(Theme.styled(getText(), Theme.BODY_BOLD));
                     setBorder(BorderFactory.createCompoundBorder(
                             BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE), BorderFactory.createEmptyBorder(8, 10, 8, 10)));
                 } else {

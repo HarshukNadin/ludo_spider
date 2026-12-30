@@ -27,6 +27,11 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
 public final class Theme {
     private Theme() {}
 
+    static {
+        // Smooth gray edges. The colored edges for old LCD screens look dirty on a sharp display (CR-40).
+        javax.swing.UIManager.put(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+    }
+
     /** Screen background. */
     public static final Color INK = new Color(0x0B0A0C);
     /** Raised panels on the background. */
@@ -50,9 +55,9 @@ public final class Theme {
     /** For the fixed English titles only: Cinzel (SIL Open Font License, see fonts/OFL.txt) has only Latin letters. */
     public static final Font DISPLAY = display();
     public static final Font HEADING = new Font(FAMILY, Font.BOLD, 20);
-    public static final Font BODY = new Font(FAMILY, Font.PLAIN, 15);
-    public static final Font BODY_BOLD = new Font(FAMILY, Font.BOLD, 15);
-    public static final Font SMALL = new Font(FAMILY, Font.PLAIN, 13);
+    public static final Font BODY = new Font(FAMILY, Font.PLAIN, 16);
+    public static final Font BODY_BOLD = new Font(FAMILY, Font.BOLD, 16);
+    public static final Font SMALL = new Font(FAMILY, Font.PLAIN, 14);
 
     /** For what is short and important (Rajdhani), and for longer text (Barlow); null if they cannot be read. */
     private static final Font HUD = load("hud"), TEXT_FONT = load("text");
@@ -88,6 +93,39 @@ public final class Theme {
         return f.deriveFont(font.getSize2D() * (font.isBold() ? 1.17f : 1.06f));
     }
 
+    /** Letters are placed exactly and not on whole pixels, so the words keep their shape. */
+    static void sharpText(Graphics g) {
+        if (g instanceof Graphics2D g2) {
+            g2.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            g2.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        }
+    }
+
+    /** Swing measures text for a normal display; on a sharp one the same words are a little wider and lost their last letter. */
+    static Dimension roomy(Dimension d) { return new Dimension(d.width + Math.max(3, d.width / 24), d.height); }
+
+    /**
+     * Writes a text field in the game's font as long as that font has all the letters.
+     *
+     * @param field the field
+     * @param font  one of the theme fonts
+     */
+    static void typed(javax.swing.text.JTextComponent field, Font font) {
+        field.setFont(styled(field.getText(), font));
+        field.getDocument().addDocumentListener(new javax.swing.event.DocumentListener() {
+            private void fit() { field.setFont(styled(field.getText(), font)); }
+
+            @Override
+            public void insertUpdate(javax.swing.event.DocumentEvent e) { fit(); }
+
+            @Override
+            public void removeUpdate(javax.swing.event.DocumentEvent e) { fit(); }
+
+            @Override
+            public void changedUpdate(javax.swing.event.DocumentEvent e) { fit(); }
+        });
+    }
+
     /** A label in the game's font, whatever is written on it later. */
     private static final class GameLabel extends JLabel {
         private static final long serialVersionUID = 1L;
@@ -102,6 +140,15 @@ public final class Theme {
         public void setText(String text) {
             if (wanted != null) super.setFont(styled(text, wanted));
             super.setText(text);
+        }
+
+        @Override
+        public Dimension getPreferredSize() { return isPreferredSizeSet() ? super.getPreferredSize() : roomy(super.getPreferredSize()); }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            sharpText(g);
+            super.paintComponent(g);
         }
     }
 
@@ -183,6 +230,9 @@ public final class Theme {
         }
 
         @Override
+        public Dimension getPreferredSize() { return isPreferredSizeSet() ? super.getPreferredSize() : roomy(super.getPreferredSize()); }
+
+        @Override
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             Color bg = fill;
@@ -190,6 +240,7 @@ public final class Theme {
             else if (getModel().isPressed()) bg = mix(fill, INK, 0.25f);
             Frame.plate(g, getWidth(), getHeight(), bg, getModel().isRollover(), isEnabled(), isFocusOwner());
             g.dispose();
+            sharpText(g0);
             super.paintComponent(g0);
         }
     }
@@ -226,6 +277,7 @@ public final class Theme {
                 setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
                 setBackground(selected ? FOCUS : PAPER);
                 setForeground(INK);
+                setFont(styled(getText(), list.getFont()));
                 return this;
             }
         });
@@ -310,7 +362,7 @@ public final class Theme {
 
     /**
      * The background behind every screen: black stone in the light of a lamp from the upper left, big torn webs in
-     * two corners, a spider on its thread and a few embers. The screens are see-through.
+     * two corners, a spider on its thread and, where no text is, a few embers. The screens are see-through.
      *
      * @param g the window's graphics
      * @param w width
@@ -421,8 +473,8 @@ public final class Theme {
     /** Embers in the air, always at the same places. */
     private static void paintEmbers(Graphics2D g, int w, int h) {
         java.util.Random random = new java.util.Random(11);
-        for (int i = 0; i < 46; i++) {
-            double x = random.nextDouble() * w, y = random.nextDouble() * h, r = 0.7 + 1.1 * random.nextDouble();
+        for (int i = 0; i < 22; i++) {
+            double x = (0.7 + 0.3 * random.nextDouble()) * w, y = random.nextDouble() * h, r = 0.7 + 1.1 * random.nextDouble();
             int bright = 60 + random.nextInt(130);
             g.setColor(new Color(255, 140, 50, bright / 7));
             g.fill(new java.awt.geom.Ellipse2D.Double(x - 3 * r, y - 3 * r, 6 * r, 6 * r));

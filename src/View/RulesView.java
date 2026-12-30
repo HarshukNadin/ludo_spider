@@ -27,7 +27,7 @@ public class RulesView extends JPanel {
                 + "pieces on the shared route move normal × boost. Pieces in your home path use the normal die only."},
         {"Rolling a 6", "A 6 gives you another roll. Three 6s in a row cancel the third roll and the turn passes."},
         {"Capturing", "Land on a square with one opponent piece and it goes back to its castle. "
-                + "Start, protection (★, a web on the 3D board) and surprise squares are safe."},
+                + "Start, protection squares (with a web) and surprise squares are safe."},
         {"Double Block", "Two of your pieces on one square make a wall. Opponents can't land on it or pass it, "
                 + "forward or back, so they stop on the square before it."},
         {"Getting home", "You need the exact number to reach the Final Home. If it is too big, move another piece or the turn passes."},
@@ -40,7 +40,7 @@ public class RulesView extends JPanel {
                 + "a game can also have only computers."},
         {"Speed", "The Speed button on the game screen makes everything slow, normal, fast or very fast. The 30 seconds for a question stay the same."},
         {"The 3D board", "Keep the mouse on a square to read what it does. Drag to look around. Zoom in and out with the wheel, the + and - buttons or the keys + and -; 0 or a double click shows the whole board again. "
-                + "Click the die to roll and a glowing spider to move it. Try the lanterns, the trees, the water and the queen."},
+                + "Click the die to roll and a glowing spider to move it. Try the lanterns and the mother spider."},
     };
 
     /** The keys, separated by spaces, and what they do. */

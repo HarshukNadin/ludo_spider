@@ -192,7 +192,7 @@ public class SetupView extends JPanel {
         row.add(seat(i), c);
 
         JTextField name = new JTextField(11);
-        name.setFont(Theme.BODY);
+        Theme.typed(name, Theme.BODY);
         name.setBackground(Theme.PAPER);
         name.setForeground(Theme.INK);
         name.setCaretColor(Theme.INK);

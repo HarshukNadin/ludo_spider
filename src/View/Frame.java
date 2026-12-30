@@ -120,6 +120,9 @@ final class Frame {
         }
 
         @Override
+        public Dimension getPreferredSize() { return Theme.roomy(super.getPreferredSize()); }
+
+        @Override
         protected void paintComponent(Graphics g0) {
             if (getText().isBlank()) return;
             Graphics2D g = (Graphics2D) g0.create();
