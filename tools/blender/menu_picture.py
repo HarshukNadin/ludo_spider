@@ -1,99 +1,241 @@
-import sys,os,math,json,random
-R="/Users/bothyna.hakroush/Documents/GitHub/ludo_spider/tools/blender"; sys.path.insert(0,R); sys.dont_write_bytecode=True
-import bpy; from mathutils import Vector,Matrix,noise
-import queen as Q
-out,W,H,N=sys.argv[-4],int(sys.argv[-3]),int(sys.argv[-2]),int(sys.argv[-1])
-S="/private/tmp/claude-501/s/415588742864/scratchpad"; B=json.load(open(S+"/board.json")); random.seed(3)
-for o in list(bpy.data.objects): bpy.data.objects.remove(o,do_unlink=True)
-def lin(h): return Q.linear(h)
-COL={"d63031":"ff1f2e","279b4a":"16d07a","e6b414":"ff9d14","2864d2":"2f7bff"}
-def mat(name,base,rough=.5,metal=0,emit=None,power=0,bump=0,scale=8,vary=0,coat=0):
-    m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree; p=nt.nodes["Principled BSDF"]
-    p.inputs["Base Color"].default_value=(*base,1); p.inputs["Roughness"].default_value=rough; p.inputs["Metallic"].default_value=metal; p.inputs["Coat Weight"].default_value=coat; p.inputs["Coat Roughness"].default_value=.12
-    if emit: p.inputs["Emission Color"].default_value=(*emit,1); p.inputs["Emission Strength"].default_value=power
-    if bump or vary:
-        g=nt.nodes.new("ShaderNodeNewGeometry"); n=nt.nodes.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value=scale; n.inputs["Detail"].default_value=9; n.inputs["Roughness"].default_value=.62; nt.links.new(g.outputs["Position"],n.inputs["Vector"])
-        b=nt.nodes.new("ShaderNodeBump"); b.inputs["Strength"].default_value=bump; b.inputs["Distance"].default_value=.05; nt.links.new(n.outputs[0],b.inputs["Height"]); nt.links.new(b.outputs[0],p.inputs["Normal"])
-        r=nt.nodes.new("ShaderNodeMapRange"); r.inputs["From Min"].default_value=.3; r.inputs["From Max"].default_value=.7; r.inputs["To Min"].default_value=max(.05,rough-vary); r.inputs["To Max"].default_value=min(1,rough+vary); nt.links.new(n.outputs[0],r.inputs["Value"]); nt.links.new(r.outputs[0],p.inputs["Roughness"])
-    return m
-def chitin(name,glow,power,base=(.012,.010,.011)):
-    m=mat(name,base,.34,0,bump=.35,scale=60,vary=.16,coat=.35); nt=m.node_tree; p=nt.nodes["Principled BSDF"]
-    v=nt.nodes.new("ShaderNodeVertexColor"); v.layer_name="skin"; sp=nt.nodes.new("ShaderNodeSeparateColor"); nt.links.new(v.outputs[0],sp.inputs[0])
-    r=nt.nodes.new("ShaderNodeMapRange"); r.inputs["From Min"].default_value=.17; r.inputs["From Max"].default_value=.42; r.inputs["To Max"].default_value=power; nt.links.new(sp.outputs[0],r.inputs["Value"]); p.inputs["Emission Color"].default_value=(*glow,1); nt.links.new(r.outputs[0],p.inputs["Emission Strength"]); return m
-def put(o,m): o.data.materials.clear(); o.data.materials.append(m); return o
-def box(x,y,z,sx,sy,sz,m,bev=.03):
-    bpy.ops.mesh.primitive_cube_add(size=1,location=(x,y,z)); o=bpy.context.object; o.scale=(sx,sy,sz); bpy.ops.object.transform_apply(location=False,scale=True)
-    if bev: b=o.modifiers.new("b","BEVEL"); b.width=bev; b.segments=3
-    return put(o,m)
-def bristles(o,n,length,seed=1):
-    rnd=random.Random(seed); me=o.data; ps=list(me.polygons); w=[p.area for p in ps]; vs,fs=[],[]
-    for p in rnd.choices(ps,w,k=n):
-        c=[me.vertices[i].co for i in p.vertices]; a,b=rnd.random(),rnd.random(); q=c[0].lerp(c[1],a).lerp(c[-1].lerp(c[2] if len(c)>3 else c[1],a),b); nn=p.normal
-        d=(nn+Vector((rnd.uniform(-.35,.35),-.55+rnd.uniform(-.3,.3),rnd.uniform(-.3,.3)))).normalized(); L=length*rnd.uniform(.5,1.3); t=d.cross(Vector((.3,.2,1))).normalized()*L*.035; i=len(vs); vs+= [q-t,q+t,q+d*L]; fs.append((i,i+1,i+2))
-    m=bpy.data.meshes.new("br"); m.from_pydata([tuple(v) for v in vs],[],fs); h=bpy.data.objects.new("br",m); bpy.context.collection.objects.link(h); return h
-body,up,lo,eyes=Q.body(),Q.upper(),Q.lower(),Q.eyes()
-for o in (body,up,lo): 
-    s=o.modifiers.new("s","SUBSURF"); s.levels=s.render_levels=1
-hb,hu,hl=bristles(body,9000,.034),bristles(up,900,.028,2),bristles(lo,900,.024,3)
-base=[body,up,lo,eyes,hb,hu,hl]
-def spider(at,scale,turn,glow,power,pose=0,rear=0,hair=True,eye=None):
-    small=scale<3; skin=chitin("sk",glow,power,tuple(.035+c*.16 for c in glow) if small else (.030,.022,.022)); fur=mat("fur",tuple(.05+c*.35 for c in glow) if small else (.10,.055,.035),.5); em=mat("eye",(.004,.004,.004),.05,0,eye or glow,.25 if not eye else 1.6,coat=1)
-    M=Matrix.Translation(at)@Matrix.Rotation(math.radians(turn),4,"Z")@Matrix.Scale(scale,4)
-    T=M@Matrix.Translation((0,0,.02+rear*.10))@Matrix.Rotation(math.radians(rear*20),4,"X")
-    def add(src,m,mt): o=src.copy(); o.data=src.data.copy(); o.matrix_world=mt; bpy.context.collection.objects.link(o); put(o,m)
-    add(body,skin,T); add(eyes,em,T)
-    if hair: add(hb,fur,T)
-    for s in (1,-1):
-        for i,(x,y,yaw) in enumerate(Q.HIPS):
-            rnd=random.Random(i*7+s+pose); lift=(32 if rear and i==0 else 0)+rnd.uniform(-5,5); a=yaw+rnd.uniform(-7,7); a=a if s>0 else 180-a
-            hip=T@Matrix.Translation((x*s,y,Q.HIP_HEIGHT))@Matrix.Rotation(math.radians(a),4,"Z")@Matrix.Rotation(math.radians(-lift),4,"Y"); knee=hip@Matrix.Translation(Q.KNEE)@Matrix.Rotation(math.radians(lift*(.4 if rear else 1)),4,"Y")
-            add(up,skin,hip); add(lo,skin,knee)
-            if hair: add(hu,fur,hip); add(hl,fur,knee)
-# --- board
-stone=mat("stone",(.016,.015,.017),.34,bump=.35,scale=2.2,vary=.2); tile=mat("tile",(.030,.028,.031),.30,bump=.25,scale=3.5,vary=.18); gold=mat("gold",lin("c99a4a"),.28,1,bump=.15,scale=30,vary=.12); web=mat("web",(.6,.55,.45),.4,emit=lin("ffd9a0"),power=.8)
-hard=B["HARD"]; lo_,hi=-2,16; box(0,0,-.55,20.4,20.4,1.0,stone,.12); box(0,0,-.10,19.6,19.6,.12,mat("slab",(.010,.010,.011),.22,bump=.3,scale=1.6,vary=.12),.05)
-for k in (9.86,): 
-    for a,b,sx,sy in ((0,k,2*k+.05,.05),(0,-k,2*k+.05,.05),(k,0,.05,2*k+.05),(-k,0,.05,2*k+.05)): box(a,b,-.02,sx,sy,.05,gold,.01)
-tint={h:mat("t"+h,tuple(c*.10+.004 for c in lin(g)),.3,emit=lin(g),power=.10,bump=.2,scale=4,vary=.15) for h,g in COL.items()}; line={h:mat("l"+h,(0,0,0),.4,emit=lin(g),power=5) for h,g in COL.items()}
-def frame(x,y,r,z,w,m):
-    for a,b,sx,sy in ((0,r,2*r+w,w),(0,-r,2*r+w,w),(r,0,w,2*r-w),(-r,0,w,2*r-w)): box(x+a,y+b,z,sx,sy,.02,m,0)
-for x,y,c,mark,t,turn in hard:
-    X,Y=x-7,7-y; k=c or t; dz=random.uniform(-.012,.012); box(X,Y,.02+dz,.93,.93,.12,tint.get(k,tile),.035); frame(X,Y,.40,.082+dz,.012,line[k] if k in line else gold)
-    if mark!="NONE":
-        for a in range(4):
-            o=box(X,Y,.085+dz,.62,.012,.012,web,0); o.rotation_euler.z=a*math.pi/4
-        for r in (.12,.22,.30):
-            bpy.ops.mesh.primitive_circle_add(vertices=8,radius=r,location=(X,Y,.09+dz)); o=bpy.context.object; bpy.ops.object.convert(target="CURVE"); o.data.bevel_depth=.007; put(o,web)
-for x,y,c in B["castles"]:
-    X,Y=x-7.5,7.5-y; box(X,Y,.05,4.0,4.0,.16,stone,.06); frame(X,Y,1.88,.135,.03,line[c]); frame(X,Y,1.74,.135,.012,gold)
-    for a,b in ((-.85,.85),(.85,.85),(-.85,-.85),(.85,-.85)):
-        bpy.ops.mesh.primitive_cylinder_add(vertices=48,radius=.66,depth=.08,location=(X+a,Y+b,.15)); put(bpy.context.object,tile); bpy.ops.mesh.primitive_torus_add(major_radius=.64,minor_radius=.014,major_segments=64,location=(X+a,Y+b,.19)); put(bpy.context.object,line[c]); 
-        spider(Vector((X+a,Y+b,.18)),1.62,math.degrees(math.atan2(-Y-b,-X-a))-90+random.uniform(-15,15),lin(COL[c]),5,pose=int(a*10+b*100))
-for x,y,c,t in ((.0,-4,"d63031",0),(-4,1,"2864d2",-80),(1,4,"279b4a",170)): spider(Vector((x,y,.09)),1.75,t,lin(COL[c]),5,pose=x)
-# die: black stone with gold pips
-d=Vector((2.0,-1.0,.62)); o=box(*d,.95,.95,.95,mat("die",(.018,.016,.018),.18,bump=.12,scale=9,vary=.08,coat=.6),.11); o.rotation_euler.z=.5; rot=Matrix.Translation(d)@Matrix.Rotation(.5,4,"Z")
-for face,pips in ((Vector((0,0,1)),[(-1,-1),(1,1),(0,0),(-1,1),(1,-1)]),(Vector((0,-1,0)),[(-1,1),(1,-1)]),(Vector((1,0,0)),[(0,0)]),(Vector((-1,0,0)),[(-1,-1),(-1,1),(1,-1),(1,1)])):
-    u=Vector((1,0,0)) if abs(face.x)<.5 else Vector((0,1,0)); v=face.cross(u)
-    for a,b in pips: bpy.ops.mesh.primitive_uv_sphere_add(radius=.075,location=rot@(face*.45+u*a*.24+v*b*.24)); put(bpy.context.object,mat("pip",lin("ffcf7a"),.25,1,lin("ffb040"),1.2))
-spider(Vector((8.3,6.6,.0)),7.6,140,lin("ff3a12"),1.6,rear=1,eye=lin("ff2a08"))
-# --- place: wet floor, pillars, lanterns, mist, embers
-bpy.ops.mesh.primitive_plane_add(size=120,location=(0,10,-1.05)); put(bpy.context.object,mat("floor",(.012,.012,.014),.22,bump=.6,scale=.8,vary=.2))
-pil=mat("pillar",(.030,.026,.024),.7,bump=.9,scale=1.4,vary=.2)
-for x,y,h in ((-15,13,16),(-6,19,17),(17,16,16),(6,24,18),(-19,2,14),(21,3,14),(-16,26,18),(16,30,18)):
-    bpy.ops.mesh.primitive_cylinder_add(vertices=24,radius=1.15,depth=h,location=(x,y,h/2-1)); put(bpy.context.object,pil); box(x,y,-.5,3.4,3.4,1.2,pil,.15)
-for x,y in ((-12.2,9.5),(-12.6,-6),(13,-5)):
-    box(x,y,.0,.9,.9,2.0,pil,.1); box(x,y,1.45,.8,.8,.7,mat("fl",(1,.4,.1),.5,emit=lin("ff8a2a"),power=14),.05); box(x,y,1.95,1.5,1.5,.18,pil,.05); bpy.ops.object.light_add(type="POINT",location=(x*.93,y*.95,1.9)); l=bpy.context.object.data; l.energy=420; l.color=lin("ff9a45"); l.shadow_soft_size=.4
-rnd=random.Random(5)
-for _ in range(150):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=rnd.uniform(.015,.04),location=(rnd.uniform(-16,16),rnd.uniform(-8,18),rnd.uniform(.4,9))); put(bpy.context.object,line["e6b414"])
-v=bpy.data.materials.new("mist"); v.use_nodes=True; nt=v.node_tree; nt.nodes.clear(); vs=nt.nodes.new("ShaderNodeVolumePrincipled"); vs.inputs["Color"].default_value=(.75,.72,.8,1); vs.inputs["Density"].default_value=.012; e=nt.nodes.new("ShaderNodeOutputMaterial"); nt.links.new(vs.outputs[0],e.inputs["Volume"])
-def area(loc,to,e,c,s):
-    bpy.ops.object.light_add(type="AREA",location=loc); o=bpy.context.object; o.data.energy=e; o.data.color=lin(c); o.data.size=s; o.rotation_euler=(Vector(to)-Vector(loc)).to_track_quat("-Z","Y").to_euler()
-area((-13,16,17),(0,0,0),5200,"ffc78a",5); area((15,17,10),(3,3,1),6500,"8fa4ff",5); area((-16,-4,8),(0,0,0),1500,"ffb070",3); area((2,-17,13),(0,-1,0),1100,"ffd9b8",9)
-w=bpy.context.scene.world or bpy.data.worlds.new("w"); bpy.context.scene.world=w; w.use_nodes=True; w.node_tree.nodes["Background"].inputs[0].default_value=(.006,.007,.012,1)
-for o in base: o.hide_render=True
-sc=bpy.context.scene; a=math.radians(47); dist=36
-bpy.ops.object.camera_add(location=(.9,-dist*math.cos(a)-.6,dist*math.sin(a))); cam=bpy.context.object; cam.rotation_euler=(Vector((.9,.9,0))-cam.location).to_track_quat("-Z","Y").to_euler(); cam.data.lens_unit="FOV"; cam.data.angle=math.radians(47); sc.camera=cam
-sc.render.engine="CYCLES"; pr=bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type="METAL"; pr.get_devices(); [setattr(x,"use",x.type=="METAL") for x in pr.devices]; sc.cycles.device="GPU"; sc.cycles.samples=N; sc.cycles.max_bounces=5; sc.cycles.use_denoising=True; sc.cycles.volume_step_rate=4
-sc.render.resolution_x,sc.render.resolution_y=W,H; sc.view_settings.view_transform="AgX"; sc.view_settings.look="AgX - Medium High Contrast"; sc.view_settings.exposure=.5
-sc.render.filepath=out; sc.render.image_settings.file_format="PNG"; bpy.ops.render.render(write_still=True); print("DONE")
+"""Renders the scene behind the main menu (CR-40): the mother spider in front of her web, seen from close by.
+
+Run from the project folder (Blender 5):
+    blender -b --factory-startup -P tools/blender/menu_picture.py -- src/View/models [width] [samples]
+It makes scene.jpg (the place) and three see-through pictures of the spider: her body and her two front legs,
+which the game moves on their own. It prints where they belong and around which point the legs turn; that is in MenuScene.
+"""
+import json
+import math
+import os
+import random
+import sys
+
+import bpy
+from bpy_extras.object_utils import world_to_camera_view
+from mathutils import Matrix, Vector
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import dark
+import queen as shapes
+
+WIDTH = int(dark.PARTS[0]) if dark.PARTS else 1920
+SAMPLES = int(dark.PARTS[1]) if len(dark.PARTS) > 1 else 96
+HEIGHT = round(WIDTH * 0.625)
+rnd = random.Random(11)
+place, body, legs = [], [], ([], [])
+
+
+def put(o, m, group):
+    o.data.materials.clear()
+    o.data.materials.append(m)
+    group.append(o)
+    return o
+
+
+def box(at, size, m, bevel=0.01, turn=0.0):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=at, rotation=(0, 0, turn))
+    o = bpy.context.object
+    o.scale = size
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    b = o.modifiers.new("bevel", "BEVEL")
+    b.width, b.segments = bevel, 3
+    return put(o, m, place)
+
+
+def copy(o, m, at, group):
+    c = o.copy()
+    c.matrix_world = at
+    c.data = o.data.copy()
+    bpy.context.collection.objects.link(c)
+    return put(c, m, group)
+
+
+def strand(points, r, m):
+    c = bpy.data.curves.new("strand", "CURVE")
+    c.dimensions, c.bevel_depth, c.bevel_resolution = "3D", r, 1
+    s = c.splines.new("POLY")
+    s.points.add(len(points) - 1)
+    for p, q in zip(s.points, points):
+        p.co = (*q, 1)
+    o = bpy.data.objects.new("strand", c)
+    bpy.context.collection.objects.link(o)
+    put(o, m, place)
+
+
+def web(center, right, up, size, rings, spokes, r, m):
+    """An old orb web: uneven threads that hang a little between the spokes, and some are gone."""
+    ends = []
+    for i in range(spokes):
+        a = 2 * math.pi * (i + rnd.uniform(-0.18, 0.18)) / spokes
+        ends.append((right * math.cos(a) + up * math.sin(a)) * size * rnd.uniform(0.9, 1.25))
+        strand([center, center + ends[-1]], r * 1.3, m)
+    for k in range(1, rings + 1):
+        f = (k / rings) ** 0.85 * 0.9
+        for i in range(spokes):
+            if rnd.random() < 0.07:
+                continue
+            a, b = ends[i] * f, ends[(i + 1) % spokes] * f
+            strand([center + a.lerp(b, t / 8) * (1 - 0.13 * math.sin(math.pi * t / 8)) for t in range(9)], r, m)
+
+
+def mother(parts, eyes, skin, shine):
+    """She faces the viewer, a little to the left, with her front legs raised."""
+    at = Matrix.Rotation(math.radians(16), 4, "Z") @ Matrix.Translation((0, 0, 0.03)) @ Matrix.Rotation(math.radians(9), 4, "X")
+    copy(parts["body"], skin, at, body)
+    copy(eyes, shine, at, body)
+    turns = {}
+    for side in (1, -1):
+        for i, (x, y, yaw) in enumerate(shapes.HIPS):
+            a = yaw + rnd.uniform(-5, 5)
+            lift = 34 if i == 0 else (6 if i == 1 else rnd.uniform(-4, 4))
+            hip = at @ Matrix.Translation((x * side, y, shapes.HIP_HEIGHT)) @ Matrix.Rotation(math.radians(a if side > 0 else 180 - a), 4, "Z") \
+                @ Matrix.Rotation(math.radians(-lift), 4, "Y")
+            knee = hip @ Matrix.Translation(shapes.KNEE) @ Matrix.Rotation(math.radians(lift * (0.15 if i == 0 else 1)), 4, "Y")
+            group = legs[side < 0] if i == 0 else body
+            copy(parts["upper"], skin, hip, group)
+            copy(parts["lower"], skin, knee, group)
+            if i == 0:
+                turns[side < 0] = hip.translation.copy()
+    return turns
+
+
+def build():
+    stone = dark.material("stone", (0.030, 0.028, 0.030), 0.34, bump=0.5, scale=5, vary=0.2)
+    tile = dark.material("tile", (0.045, 0.041, 0.043), 0.26, bump=0.35, scale=9, vary=0.16)
+    pillar = dark.material("pillar", (0.050, 0.043, 0.038), 0.75, bump=1.0, scale=4, vary=0.2)
+    gold = dark.material("gold", shapes.linear("c99a4a"), 0.25, 1, bump=0.15, scale=40, vary=0.12)
+    silk = dark.material("silk", (0.75, 0.75, 0.8), 0.4, glow=shapes.linear("a9b8e8"), power=0.45)
+    # The board she stands on: black tiles with thin gold frames.
+    for i in range(-9, 8):
+        for j in range(-9, 5):
+            x, y = i * 0.34 + 0.05, j * 0.34 + 0.1
+            box((x, y, -0.03 + rnd.uniform(-0.004, 0.004)), (0.325, 0.325, 0.06), tile, 0.012)
+            for a, b, w, h in ((0, 0.135, 0.274, 0.004), (0, -0.135, 0.274, 0.004), (0.135, 0, 0.004, 0.274), (-0.135, 0, 0.004, 0.274)):
+                box((x + a, y + b, 0.0012), (w, h, 0.004), gold, 0.0008)
+    # Pieces of the four colors behind her and a die in front.
+    parts = dark.spider_parts(26000, 0.030)
+    eyes = shapes.eyes()
+    for (x, y, turn), code in zip(((0.62, -1.25, -10), (-1.02, -1.05, 25), (-0.62, -1.62, 5), (1.12, -1.75, -15)), dark.GLOWS.values()):
+        glow = shapes.linear(code)
+        skin = dark.chitin("piece" + code, glow, 2.2, tuple(0.02 + 0.34 * c for c in glow))
+        at = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(turn), 4, "Z") @ Matrix.Scale(0.42, 4)
+        copy(parts["body"], skin, at, place)
+        for side in (1, -1):
+            for hx, hy, yaw in shapes.HIPS:
+                hip = at @ Matrix.Translation((hx * side, hy, shapes.HIP_HEIGHT)) @ Matrix.Rotation(math.radians(yaw if side > 0 else 180 - yaw), 4, "Z")
+                copy(parts["upper"], skin, hip, place)
+                copy(parts["lower"], skin, hip @ Matrix.Translation(shapes.KNEE), place)
+    d = Matrix.Translation((0.52, 0.80, 0.085)) @ Matrix.Rotation(0.55, 4, "Z")
+    o = box((0, 0, 0), (0.17, 0.17, 0.17), dark.material("die", (0.018, 0.016, 0.018), 0.16, bump=0.1, scale=30, vary=0.06, coat=0.6), 0.02)
+    o.matrix_world = d
+    pip = dark.material("pip", shapes.linear("ffcf7a"), 0.25, 1, shapes.linear("ffb040"), 1.4)
+    for face, spots in (((0, 0, 1), ((-1, -1), (1, 1), (-1, 1), (1, -1), (-1, 0), (1, 0))), ((0, 1, 0), ((-1, 1), (1, -1), (0, 0))), ((1, 0, 0), ((-1, 1), (1, -1))), ((-1, 0, 0), ((-1, -1), (-1, 1), (0, 0), (1, -1), (1, 1)))):
+        f = Vector(face)
+        u = Vector((1, 0, 0)) if abs(f.x) < 0.5 else Vector((0, 1, 0))
+        for a, b in spots:
+            bpy.ops.mesh.primitive_uv_sphere_add(radius=0.011, location=d @ (f * 0.0775 + u * a * 0.043 + f.cross(u) * b * 0.043))
+            put(bpy.context.object, pip, place)
+    # The hall: pillars, lanterns and her web in the moonlight.
+    for x, y in ((-2.6, -3.0), (2.5, -3.4), (-1.1, -5.6), (4.4, -5.4), (-4.6, -5.0), (1.2, -7.0)):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=0.34, depth=6, location=(x, y, 2.6))
+        put(bpy.context.object, pillar, place)
+        for z in (0.05, 0.22):
+            box((x, y, z), (0.98 - z, 0.98 - z, 0.17), pillar, 0.03)
+    fire = dark.material("fire", (1, 0.4, 0.1), 0.5, glow=shapes.linear("ff8a2a"), power=30)
+    for x, y, z in ((-1.28, -1.35, 0.62), (0.80, -2.05, 0.80)):
+        box((x, y, z / 2 - 0.1), (0.13, 0.13, z), pillar, 0.02)
+        box((x, y, z + 0.06), (0.12, 0.12, 0.16), fire, 0.02)
+        for a, b in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+            box((x + a * 0.075, y + b * 0.075, z + 0.06), (0.018, 0.018, 0.2), gold, 0.003)
+        box((x, y, z + 0.18), (0.26, 0.26, 0.04), pillar, 0.012)
+        lamp = bpy.data.lights.new("lamp", "POINT")
+        lamp.energy, lamp.color, lamp.shadow_soft_size = 26, shapes.linear("ff9a45"), 0.08
+        at = bpy.data.objects.new("lamp", lamp)
+        bpy.context.collection.objects.link(at)
+        at.location = (x, y + 0.22, z + 0.08)
+    web(Vector((0.05, -1.75, 1.02)), Vector((1, 0, 0)), Vector((0, 0.08, 1)).normalized(), 1.75, 17, 21, 0.0010, silk)
+    # Moonlight in the mist at the far end of the hall.
+    bpy.ops.mesh.primitive_plane_add(size=40, location=(0, -14, 6), rotation=(math.radians(90), 0, 0))
+    put(bpy.context.object, dark.material("mist", (0, 0, 0), 1, glow=shapes.linear("3a4f96"), power=0.045), place)
+    dust = dark.material("ground", (0.02, 0.02, 0.023), 0.3, bump=0.7, scale=3, vary=0.2)
+    bpy.ops.mesh.primitive_plane_add(size=60, location=(0, -8, -0.35))
+    put(bpy.context.object, dust, place)
+    turns = mother(parts, eyes, dark.chitin("mother", shapes.linear("ff2408"), 0.13, (0.030, 0.021, 0.019)),
+                   dark.material("eyes", (0.05, 0.002, 0.001), 0.04, glow=shapes.linear("ff1a06"), power=0.10, coat=1))
+    for o in [*parts.values(), eyes]:
+        o.hide_render = True
+    # Moon behind her, a warm lamp from the left, a little light on her face.
+    dark.area((0.5, -3.2, 3.2), (0, -0.1, 0.3), 260, "8ea6ff", 1.4)
+    dark.area((1.9, -0.6, 1.3), (0, 0, 0.3), 34, "7f9bff", 0.7)
+    dark.area((-1.6, 1.2, 1.3), (0, 0.1, 0.25), 34, "ffb878", 0.6)
+    dark.area((0.4, 2.2, 0.35), (0, 0.2, 0.28), 7, "ffd9b8", 0.6)
+    return turns
+
+
+def look():
+    sc = dark.cycles(SAMPLES)
+    sc.view_settings.exposure = 0.35
+    data = bpy.data.cameras.new("eye")
+    data.lens_unit, data.angle, data.shift_x, data.shift_y = "FOV", math.radians(47), -0.145, 0.03
+    data.clip_start = 0.02
+    data.dof.use_dof, data.dof.focus_distance, data.dof.aperture_fstop = True, 1.72, 4.0
+    cam = bpy.data.objects.new("eye", data)
+    bpy.context.collection.objects.link(cam)
+    cam.location = (0.10, 1.98, 0.50)
+    cam.rotation_euler = (Vector((0, 0, 0.30)) - cam.location).to_track_quat("-Z", "Y").to_euler()
+    sc.camera = cam
+    sc.render.resolution_x, sc.render.resolution_y = WIDTH, HEIGHT
+    return sc, cam
+
+
+def show(sc, seen, name, clear):
+    """Only what is in seen can be looked at; the rest still throws light and shadows."""
+    for o in [*place, *body, *legs[0], *legs[1]]:
+        o.visible_camera = any(o is s for s in seen)
+    sc.render.film_transparent = clear
+    f = sc.render.image_settings
+    if clear:
+        f.file_format, f.color_mode = "PNG", "RGBA"
+    else:
+        f.file_format, f.color_mode, f.quality = "JPEG", "RGB", 92
+    sc.render.filepath = os.path.join(dark.OUT, name)
+    bpy.ops.render.render(write_still=True)
+    print("PICTURE", name, flush=True)
+    return trim(sc.render.filepath) if clear else None
+
+
+def trim(path):
+    """Cuts the empty edge off a see-through picture. Returns where the rest was: x, y and width, as parts of the whole."""
+    import numpy as np
+    whole = bpy.data.images.load(path)
+    w, h = whole.size
+    p = np.empty(w * h * 4, dtype=np.float32)
+    whole.pixels.foreach_get(p)
+    p = p.reshape(h, w, 4)
+    ys, xs = np.where(p[:, :, 3] > 0.004)
+    x0, x1, y0, y1 = xs.min(), xs.max() + 1, ys.min(), ys.max() + 1
+    part = bpy.data.images.new("part", int(x1 - x0), int(y1 - y0), alpha=True)
+    part.pixels.foreach_set(p[y0:y1, x0:x1].copy().ravel())
+    part.filepath_raw, part.file_format = path, "PNG"
+    part.save()
+    return [round(float(v), 5) for v in (x0 / w, (h - y1) / h, (x1 - x0) / w)]
+
+
+if __name__ == "__main__":
+    dark.clear()
+    hips = build()
+    scene, eye = look()
+    bpy.context.view_layer.update()
+    turn = {}
+    for i, name in ((False, "left"), (True, "right")):
+        v = world_to_camera_view(scene, eye, hips[i])
+        turn[name] = [round(v.x, 4), round(1 - v.y, 4)]
+    if "one" in dark.PARTS:
+        show(scene, [*place, *body, *legs[0], *legs[1]], "all.jpg", False)
+    else:
+        show(scene, place, "scene.jpg", False)
+        at = {"body": show(scene, body, "scene_body.png", True)}
+        at["left"] = show(scene, legs[0], "scene_left.png", True) + turn["left"]
+        at["right"] = show(scene, legs[1], "scene_right.png", True) + turn["right"]
+        print("PLACES for MenuScene:", json.dumps(at), flush=True)

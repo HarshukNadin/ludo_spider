@@ -1,57 +1,34 @@
 package View;
 
-import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.RenderingHints;
+import java.awt.geom.Rectangle2D;
 import java.awt.image.BufferedImage;
-import java.io.IOException;
-import java.io.InputStream;
-import java.util.logging.Level;
-import java.util.logging.Logger;
-import javax.imageio.ImageIO;
 import javax.swing.JComponent;
 
-/** The mother spider over the board, for the main menu; rendered in Blender (CR-35). */
+/** The mother spider in the menu on a computer without 3D: the pictures of {@link MenuScene}, standing still. */
 class SpiderPicture extends JComponent {
     private static final long serialVersionUID = 1L;
-    private final transient BufferedImage picture = load();
+    private static final String[] NAMES = {"body", "right", "left"};
+    private final JComponent menu;
+    private final transient BufferedImage[] parts = new BufferedImage[NAMES.length];
 
-    SpiderPicture() { setPreferredSize(new Dimension(600, 400)); }
-
-    private static BufferedImage load() {
-        try (InputStream in = SpiderPicture.class.getResourceAsStream("models/spider_hero.png")) {
-            return in == null ? null : faded(ImageIO.read(in));
-        } catch (IOException e) {
-            Logger.getLogger(SpiderPicture.class.getName()).log(Level.WARNING, "the menu picture cannot be read", e);
-            return null;
-        }
-    }
-
-    /** Lets the picture fade into the background toward all its sides. */
-    private static BufferedImage faded(BufferedImage from) {
-        int w = from.getWidth(), h = from.getHeight();
-        // The same picture is changed when its kind allows it: two of them would need 9 MB.
-        BufferedImage to = from.getType() == BufferedImage.TYPE_4BYTE_ABGR ? from : new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                double r = Math.cbrt(Math.pow(Math.abs(2.0 * x / w - 1), 3) + Math.pow(Math.abs(2.0 * y / h - 1), 3));
-                double keep = Math.max(0, Math.min(1, (1 - r) / 0.34));
-                int p = from.getRGB(x, y);
-                to.setRGB(x, y, (int) ((p >>> 24) * keep) << 24 | p & 0xFFFFFF);
-            }
-        }
-        return to;
+    SpiderPicture(JComponent menu) {
+        this.menu = menu;
+        for (int i = 0; i < NAMES.length; i++) parts[i] = Scenery.load("scene_" + NAMES[i] + ".png");
     }
 
     @Override
     protected void paintComponent(Graphics g0) {
-        if (picture == null) return;
         Graphics2D g = (Graphics2D) g0.create();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        double k = Math.min(getWidth() / (double) picture.getWidth(), getHeight() / (double) picture.getHeight());
-        int w = (int) (picture.getWidth() * k), h = (int) (picture.getHeight() * k);
-        g.drawImage(picture, (getWidth() - w) / 2, (getHeight() - h) / 2, w, h, null);
+        Rectangle2D.Double r = Scenery.place(menu.getWidth(), menu.getHeight());
+        java.awt.Point here = javax.swing.SwingUtilities.convertPoint(menu, 0, 0, this);
+        double[][] places = {MenuPlaces.BODY, MenuPlaces.RIGHT, MenuPlaces.LEFT};
+        for (int i = 0; i < parts.length; i++) {
+            if (parts[i] == null) continue;
+            double w = places[i][2] * r.width;
+            Scenery.draw(g, parts[i], here.x + r.x + places[i][0] * r.width, here.y + r.y + places[i][1] * r.height, w, w * parts[i].getHeight() / parts[i].getWidth());
+        }
         g.dispose();
     }
 }
