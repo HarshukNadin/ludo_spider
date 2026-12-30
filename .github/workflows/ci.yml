@@ -1,4 +1,5 @@
 # Runs on every pull request and on main: build the jar, run all JUnit tests, run static analysis (PMD).
+# The same on Windows, where the game is also started once; its picture is kept with the run (windows-picture).
 # A pull request should be merged only when this check is green.
 name: Build and test
 
@@ -40,3 +41,43 @@ jobs:
           curl -sSfL -o pmd.zip "https://github.com/pmd/pmd/releases/download/pmd_releases%2F$PMD/pmd-dist-$PMD-bin.zip"
           unzip -q pmd.zip
           "pmd-bin-$PMD/bin/pmd" check -d src -R config/pmd-rules.xml -f text --no-progress
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env:
+      JUNIT: 1.10.0
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Java 17 (the version in the SDP)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Build the jar with build.bat
+        shell: cmd
+        run: call build.bat
+
+      - name: Start the game from another folder, like a double click
+        shell: pwsh
+        run: ./tools/windows_start.ps1
+
+      - name: Keep the picture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-picture
+          path: windows/
+
+      - name: Run the JUnit tests
+        shell: bash
+        run: |
+          curl -sSfL -o junit.jar "https://repo1.maven.org/maven2/org/junit/platform/junit-platform-console-standalone/$JUNIT/junit-platform-console-standalone-$JUNIT.jar"
+          mkdir -p out/test/View
+          CP="junit.jar;$(ls lib/*.jar | tr '\n' ';')"
+          find src test -name '*.java' > out/tests.txt
+          javac --release 17 -encoding UTF-8 -cp "$CP" -d out/test @out/tests.txt
+          cp -R src/View/models src/View/sounds src/View/fonts out/test/View/
+          java -jar junit.jar -cp "out/test;$CP" --scan-classpath --fail-if-no-tests --disable-banner --details=summary
