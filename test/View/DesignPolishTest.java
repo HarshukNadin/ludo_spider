@@ -39,8 +39,17 @@ class DesignPolishTest {
     @Test
     void thePictureFillsEveryWindow() {
         for (int[] s : new int[][] {{1280, 800}, {1920, 1080}, {1180, 1000}}) {
-            java.awt.geom.Rectangle2D.Double r = Scenery.place(s[0], s[1]);
+            java.awt.geom.Rectangle2D.Double r = Scenery.place(s[0], s[1], false);
             assertTrue(r.contains(new java.awt.geom.Rectangle2D.Double(0.001, 0.001, s[0] - 0.002, s[1] - 0.002)), s[0] + "x" + s[1]);
+        }
+    }
+
+    @Test
+    void theSpiderKeepsOffTheOptionsInEveryWindow() {
+        for (int[] s : new int[][] {{1470, 831}, {1920, 1080}, {1180, 720}, {1024, 697}, {1180, 1000}}) {
+            java.awt.geom.Rectangle2D.Double r = Scenery.place(s[0], s[1], true);
+            assertTrue(r.x + MenuPlaces.BODY[0] * r.width >= Scenery.OPTIONS - 0.01, s[0] + "x" + s[1]);
+            assertTrue(r.getMaxX() >= s[0], "no gap on the right");
         }
     }
 

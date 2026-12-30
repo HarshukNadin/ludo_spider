@@ -21,7 +21,7 @@ class SpiderPicture extends JComponent {
     @Override
     protected void paintComponent(Graphics g0) {
         Graphics2D g = (Graphics2D) g0.create();
-        Rectangle2D.Double r = Scenery.place(menu.getWidth(), menu.getHeight());
+        Rectangle2D.Double r = Scenery.place(menu.getWidth(), menu.getHeight(), true);
         java.awt.Point here = javax.swing.SwingUtilities.convertPoint(menu, 0, 0, this);
         double[][] places = {MenuPlaces.BODY, MenuPlaces.RIGHT, MenuPlaces.LEFT};
         for (int i = 0; i < parts.length; i++) {
