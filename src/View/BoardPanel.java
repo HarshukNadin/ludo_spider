@@ -284,7 +284,11 @@ public class BoardPanel extends JPanel {
             List<Board3D.Cell> cells = cells3D();
             List<Board3D.Castle> castles = castles3D();
             int rings = game.getBoard().getRoutes().size() - 1;
-            Board3D.later(() -> b.build(cells, castles, rings));
+            Map<Long, String> tips = tips3D();
+            Board3D.later(() -> {
+                b.build(cells, castles, rings);
+                b.setTips(tips);
+            });
         }
         List<Board3D.Spot> spots = spots3D();
         Color active = game.getPhase() == GamePhase.GAME_OVER ? null : Colors.of(game.getCurrentPlayer().getColor());
@@ -354,7 +358,7 @@ public class BoardPanel extends JPanel {
             for (Piece pc : pl.getPieces()) {
                 Point2D.Double at = placeAt(pl, pc.getNumber(), shownProgress(pc));
                 spots.add(new Board3D.Spot(spots.size(), pc.getNumber(), Colors.of(pl.getColor()), at.x, at.y, movable.contains(pc),
-                        shownProgress(pc) == Piece.IN_CASTLE, shownProgress(pc) == pl.getFinalIndex()));
+                        shownProgress(pc) == Piece.IN_CASTLE, shownProgress(pc) == pl.getFinalIndex(), shownProgress(pc) != pc.getProgress()));
             }
         }
         return spots;
@@ -563,7 +567,23 @@ public class BoardPanel extends JPanel {
     @Override
     public String getToolTipText(MouseEvent e) {
         if (game == null || cellSize == 0) return null;
-        Point p = new Point(Math.floorDiv(e.getX() - originX, cellSize), Math.floorDiv(e.getY() - originY, cellSize));
+        return tip(new Point(Math.floorDiv(e.getX() - originX, cellSize), Math.floorDiv(e.getY() - originY, cellSize)));
+    }
+
+    /** The same texts for the 3D board, by the place of the square. */
+    Map<Long, String> tips3D() {
+        Map<Long, String> tips = new HashMap<>();
+        for (Route r : game.getBoard().getRoutes()) {
+            for (Square sq : r.getSquares()) {
+                Point p = cellOf(sq);
+                String text = tip(p);
+                if (text != null) tips.put(Board3D.key(p.x, p.y), text);
+            }
+        }
+        return tips;
+    }
+
+    private String tip(Point p) {
         for (Route r : game.getBoard().getRoutes()) {
             for (Square sq : r.getSquares()) {
                 if (!cellOf(sq).equals(p)) continue;

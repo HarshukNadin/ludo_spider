@@ -39,7 +39,7 @@ public class RulesView extends JPanel {
         {"Computer players", "On the New game screen choose Person or Computer for each player. The computer rolls, moves and answers by itself; "
                 + "a game can also have only computers."},
         {"Speed", "The Speed button on the game screen makes everything slow, normal, fast or very fast. The 30 seconds for a question stay the same."},
-        {"The 3D board", "Drag to look around. Zoom in and out with the wheel, the + and - buttons or the keys + and -; 0 or a double click shows the whole board again. "
+        {"The 3D board", "Keep the mouse on a square to read what it does. Drag to look around. Zoom in and out with the wheel, the + and - buttons or the keys + and -; 0 or a double click shows the whole board again. "
                 + "Click the die to roll and a glowing spider to move it. Try the lanterns, the trees, the water and the queen."},
         {"Keyboard", "R or Space rolls the dice, 1 to 4 moves that piece, and Enter or N passes when no piece can move. "
                 + "A to D answer a question, 1 to 3 choose an opponent to push, P pauses, M turns the sound on or off, S changes the speed and Esc quits to the menu "

@@ -80,8 +80,12 @@ final class Board3D {
      * @param movable true if the player can choose it now
      * @param castle  true if it waits in its castle
      * @param home    true if it reached the Final Home
+     * @param walks   true if it only passes this square on its way
      */
-    record Spot(int id, int number, java.awt.Color color, double x, double y, boolean movable, boolean castle, boolean home) { }
+    record Spot(int id, int number, java.awt.Color color, double x, double y, boolean movable, boolean castle, boolean home, boolean walks) {
+        /** @return true if it stands on a square of the track, where others can stand too */
+        boolean shares() { return !castle && !home && !walks; }
+    }
 
     /** How big a spider in the Final Home is: up to 16 of them have to fit around the web in the middle. */
     static final double HOME_SIZE = 0.5;
@@ -128,6 +132,8 @@ final class Board3D {
     private final Burst burst = new Burst();
     private final Puffs puffs = new Puffs();
     private final Map<Long, Node> marks = new HashMap<>();
+    private Map<Long, String> tips = Map.of();
+    private final Hint hint;
     private final List<MeshView> glows = new ArrayList<>();
     private final List<Spider> spiders = new ArrayList<>();
     private final Die die;
@@ -212,6 +218,7 @@ final class Board3D {
         scene = new SubScene(all, 600, 600, true, GameWindow.isFine() ? SceneAntialiasing.DISABLED : SceneAntialiasing.BALANCED);
         scene.setFill(Color.TRANSPARENT);
         drama = new Drama(scene);
+        hint = new Hint(scene);
         camera.setFieldOfView(FIELD);
         camera.setNearClip(1);
         camera.setFarClip(200);
@@ -232,6 +239,7 @@ final class Board3D {
             scene.setCursor(pickable(e) > 0 || castle || thingAt(eye, way) != null ? Cursor.HAND : Cursor.DEFAULT);
             view.lean(2 * e.getX() / scene.getWidth() - 1, 2 * e.getY() / scene.getHeight() - 1);
             life.mouse = Motion.meet(eye, way, 0);
+            hint.show(tipAt(life.mouse), e.getX(), e.getY());
         });
         scene.setOnMousePressed(e -> {
             pressX = e.getX();
@@ -250,6 +258,7 @@ final class Board3D {
         scene.setOnMouseExited(e -> {
             view.lean(0, 0);
             life.mouse = null;
+            hint.show(null, 0, 0);
         });
         scene.visibleProperty().addListener(o -> { if (scene.isVisible()) wake(); });
     }
@@ -258,6 +267,9 @@ final class Board3D {
 
     /** @return what is drawn flat over the scene */
     Node drama() { return drama.node(); }
+
+    /** @return the text about the square under the mouse */
+    Node hint() { return hint.node(); }
 
     /**
      * One step closer or farther, for the buttons and keys (EI-UI-12).
@@ -335,6 +347,26 @@ final class Board3D {
         return 0;
     }
 
+    /**
+     * @param i    which of the spiders on one square, from 0
+     * @param many how many spiders stand on it
+     * @return how far it stands from the middle of the square, to the side and to the back, and its size
+     */
+    static double[] beside(int i, int many) {
+        if (many <= 1) return new double[] {0, 0, 1};
+        int across = (int) Math.ceil(Math.sqrt(many)), rows = (many + across - 1) / across, row = i / across;
+        int inRow = Math.min(across, many - row * across);
+        return new double[] {(i % across - (inRow - 1) / 2.0) / across, ((rows - 1) / 2.0 - row) / across, 1.16 / across};
+    }
+
+    /** @param t what each square does, by {@link #key}; shown when the mouse stays on it */
+    void setTips(Map<Long, String> t) { tips = t; }
+
+    /** @return what the square at this place of the table does, or null */
+    private String tipAt(Point3D p) {
+        return p == null ? null : tips.get(key((int) Math.floor(p.getX() - worldX(0)), (int) Math.floor(worldZ(0) - p.getZ())));
+    }
+
     /** Moves the camera so that the whole board and the die in front of it fit. */
     private void aim() {
         view.far = distance(half + 0.8, scene.getWidth(), scene.getHeight());
@@ -371,6 +403,8 @@ final class Board3D {
         pieces.getChildren().clear();
         spiders.clear();
         marks.clear();
+        tips = Map.of();
+        hint.show(null, 0, 0);
         glows.clear();
         life.pulses.clear();
         yards.clear();
@@ -595,22 +629,25 @@ final class Board3D {
      */
     void show(List<Spot> spots, java.awt.Color active, int stepMs, boolean now) {
         for (MeshView g : glows) g.setVisible(g.getUserData().equals(active));
-        Map<Long, Integer> here = new HashMap<>();
+        Map<Long, Integer> all = new HashMap<>(), here = new HashMap<>();
+        for (Spot s : spots) if (s.shares()) all.merge(key((int) Math.floor(s.x), (int) Math.floor(s.y)), 1, Integer::sum);
         for (Spot s : spots) {
             if (s.id >= spiders.size()) {
                 Spider made = new Spider(s);
                 spiders.add(made);
                 pieces.getChildren().add(made.node);
             }
-            // Spiders that share a square stand next to each other.
-            int before = here.merge(key((int) Math.floor(s.x * 4), (int) Math.floor(s.y * 4)), 1, Integer::sum) - 1;
-            double dx = before == 0 ? 0 : 0.24 * (before % 2 == 1 ? 1 : -1), dz = before == 0 ? 0 : 0.2 * (before > 1 ? 1 : -1);
+            // Spiders that share a square stand next to each other and get smaller, so each one can be seen.
+            long square = key((int) Math.floor(s.x), (int) Math.floor(s.y));
+            int many = s.shares() ? all.get(square) : 1, before = s.shares() ? here.merge(square, 1, Integer::sum) - 1 : 0;
+            double[] aside = beside(before, many);
             Spider spider = spiders.get(s.id);
             // A spider that goes back to its castle was captured: the queen kicks it there.
             if (s.castle && !spider.castle && !now) queen.kick(spider);
             spider.castle = s.castle;
             spider.setHome(s.home);
-            spider.go(worldX(s.x) + dx, worldZ(s.y) + dz, stepMs, now);
+            spider.setSize(s.home ? HOME_SIZE : aside[2]);
+            spider.go(worldX(s.x) + aside[0], worldZ(s.y) + aside[1], stepMs, now);
             spiders.get(s.id).setMovable(s.movable);
         }
         marks.values().forEach(m -> m.setVisible(true));
@@ -666,7 +703,7 @@ final class Board3D {
         clock.start();
     }
 
-    private static long key(int x, int y) { return x * 10_000L + y; }
+    static long key(int x, int y) { return x * 10_000L + y; }
 
     private static double worldX(double cell) { return cell - 7.5; }
 
@@ -909,16 +946,19 @@ final class Board3D {
             for (Spider s : spiders) if (s.home && s.color.equals(color)) s.greet();
         }
 
-        /** In the Final Home it gets smaller, and its number is not needed any more. */
+        /** In the Final Home its number is not needed any more. */
         private void setHome(boolean h) {
             if (home == h) return;
             home = h;
-            double big = h ? HOME_SIZE : 1;
+            label.setVisible(!h);
+            if (h && !Double.isNaN(goalX)) arriving = true;
+        }
+
+        private void setSize(double big) {
+            if (size.getX() == big) return;
             size.setX(big);
             size.setY(big);
             size.setZ(big);
-            label.setVisible(!h);
-            if (h && !Double.isNaN(goalX)) arriving = true;
             blend.cut(SOFT_MS);
         }
 
