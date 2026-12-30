@@ -113,6 +113,7 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR42-3 | Instant games stay below 50% of a core for the busiest thread | PERF-6 | 42% on Hard, 34% on Easy. Failed first with 81%: the background was drawn again for every text; fixed | Pass |
 | CR42-4 | The panel of the game screen is always drawn | EI-UI-9 | Failed first with 112 MB of graphics memory: it could stay white until something changed. The limit is now 192 MB or more; test program with extra big pictures. Memory: 737 MB, light version 430 MB | Pass |
 | CR42-5 | No word of the 3D board stays over the end screen | EI-UI-14 | Failed first with an instant game; fixed; picture of the end screen | Pass |
+| CR42-6 | The Speed button goes through all speeds and back to Normal, also after a computer played | FR-5.16 | Failed first: it stayed on Very fast, because it started from the speed of the computers; fixed. `SpeedTest` | Pass |
 
 ## CR-40: a dark, realistic look, new sounds and a new capture (EI-UI-9 to EI-UI-12, T-24.1)
 

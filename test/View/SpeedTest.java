@@ -56,6 +56,19 @@ class SpeedTest {
         assertEquals("Fast,Very fast,Slow,Normal,", seen.toString());
     }
 
+    @Test
+    void theButtonAlsoWorksAfterAComputerPlayed() {
+        GameView view = new GameView();
+        Speed.actionBy(true);
+        StringBuilder seen = new StringBuilder();
+        for (int i = 0; i < 4; i++) {
+            button(view).doClick();
+            seen.append(view.getSpeedText().substring(7)).append(',');
+        }
+        assertEquals("Fast,Very fast,Slow,Normal,", seen.toString());
+        assertEquals(Speed.FAST, Speed.computers(), "the computers keep their speed");
+    }
+
     private static JButton button(Container c) {
         for (Component x : c.getComponents()) {
             if (x instanceof JButton b && b.getText().startsWith("Speed")) return b;

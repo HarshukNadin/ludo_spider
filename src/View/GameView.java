@@ -119,7 +119,7 @@ public class GameView extends JPanel {
         speed.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
         speed.setToolTipText("Slow, normal, fast or very fast (S)");
         speed.addActionListener(e -> {
-            Speed.set(Speed.current().next());
+            Speed.set(Speed.people().next());
             showSpeed();
         });
         showSpeed();
