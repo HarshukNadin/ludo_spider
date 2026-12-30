@@ -22,7 +22,7 @@ import javax.swing.text.JTextComponent;
 public class LoginView extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private final JLabel title = Theme.label(" ", Theme.TITLE, Theme.TEXT);
+    private final JLabel title = Theme.title(" ");
     private final JLabel subtitle = Theme.label(" ", Theme.BODY, Theme.MUTED);
     private final JTextField name = new JTextField(18);
     private final JPasswordField password = new JPasswordField(18);
