@@ -77,6 +77,7 @@ public class MainFrame extends JFrame {
      */
     public void showScreen(String name) {
         cards.show(root, name);
+        if (GameWindow.isReady()) GameWindow.freshen();
         root.revalidate();
         root.repaint();
     }

@@ -41,6 +41,10 @@ final class GameWindow {
     /** Everything is drawn finer than the window shows it. */
     private static volatile boolean fine;
     private static JComponent root;
+    /** The Swing screens as JavaFX shows them, the running timer of {@link #freshen}, and the waits between its pictures. */
+    private static SwingNode picture;
+    private static Timer freshen;
+    private static final int[] FRESHEN_MS = {120, 200, 400, 800, 1500};
     /** The one 3D board of the program and the component it lies over now: a second one would cost twice the memory. */
     private static Board3D board;
     private static Component holder;
@@ -86,20 +90,15 @@ final class GameWindow {
      */
     static void show(JComponent screens, String title, Runnable onClose) {
         root = screens;
-        // After a change of size some computers keep showing parts of the old picture, so everything is drawn once more.
-        Timer again = new Timer(180, e -> {
-            screens.revalidate();
-            screens.repaint();
-        });
-        again.setRepeats(false);
         screens.addComponentListener(new ComponentAdapter() {
             @Override
-            public void componentResized(ComponentEvent e) { again.restart(); }
+            public void componentResized(ComponentEvent e) { freshen(); }
         });
         screens.setMinimumSize(new java.awt.Dimension(1, 1));   // the window decides, or the screens hang over its edge
         Platform.runLater(() -> {
             Platform.setImplicitExit(false);
             SwingNode swing = new SwingNode();
+            picture = swing;
             layer.setPickOnBounds(false);
             Stage stage = new Stage();
             stage.setTitle(title);
@@ -110,6 +109,8 @@ final class GameWindow {
                 e.consume();
                 SwingUtilities.invokeLater(() -> { if (!isBlocked()) onClose.run(); });
             });
+            stage.maximizedProperty().addListener(o -> SwingUtilities.invokeLater(GameWindow::freshen));
+            stage.iconifiedProperty().addListener(o -> SwingUtilities.invokeLater(GameWindow::freshen));
             stage.show();
             // Where the window has normal resolution, everything is drawn finer and made smaller at the end:
             // smooth edges for one bigger picture, and not for all the copies of the window that JavaFX keeps.
@@ -120,8 +121,33 @@ final class GameWindow {
                 stage.setRenderScaleX(FINE);
                 stage.setRenderScaleY(FINE);
             }
-            SwingUtilities.invokeLater(() -> swing.setContent(screens));
+            SwingUtilities.invokeLater(() -> {
+                swing.setContent(screens);
+                freshen();
+            });
         });
+    }
+
+    /**
+     * Shows the Swing screens again, a few times in the next seconds. On some Windows computers the window keeps an old or
+     * empty picture after it opens or changes its size, until something is clicked (found in the review of PR #106).
+     */
+    static void freshen() {
+        if (root == null) return;   // the window is not open yet
+        if (freshen != null) freshen.stop();
+        int[] left = {FRESHEN_MS.length};
+        Timer t = new Timer(FRESHEN_MS[0], null);
+        t.addActionListener(e -> {
+            left[0]--;
+            if (left[0] == 0) t.stop();
+            else t.setDelay(FRESHEN_MS[FRESHEN_MS.length - left[0]]);
+            root.revalidate();
+            root.repaint();
+            // The screens may be drawn already and only the window does not know it: a change too small to see tells it.
+            Platform.runLater(() -> { if (picture != null) picture.setOpacity(left[0] % 2 == 0 ? 1 : 0.999); });
+        });
+        freshen = t;
+        t.start();
     }
 
     /**
