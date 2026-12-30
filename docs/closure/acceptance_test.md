@@ -76,6 +76,9 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR35-15 | The 3D board runs on Windows, started with `run.bat` | EI-SW-1 | **By hand** on Windows 10 or later (nobody assigned yet) | Open |
 | CR35-16 | The new sounds are short, start and end quietly and never hold up the game | EI-UI-10 | `SoundTest`; how they sound is CR33-8 | Pass |
 | CR35-17 | The feet of a walking spider stand still on the board while they carry it, a spring comes to rest, and a bouncing thing ends at its goal | EI-UI-9 | `MotionTest` | Pass |
+| CR35-18 | Up to 16 spiders on one square stand next to each other and get smaller, so each can be seen (found in the review of PR #106) | EI-UI-9 | `Board3DTest`; pictures of two, three and four on a square | Pass |
+| CR35-19 | The mouse on a special square of the 3D board shows what it does, as on the flat board (found in the review of PR #106) | EI-UI-9 | `Board3DTest`; test program: every kind of square on Medium | Pass |
+| CR35-20 | After the window changes its size, the side panels are drawn correctly on Windows (found in the review of PR #106) | EI-UI-9 | **By hand** on Windows (Nadin) | Open |
 
 ## CR-36 to CR-38: computer players, speed and a scene to touch (T-22.1 to T-22.12)
 
@@ -108,7 +111,7 @@ another folder and creates `data/questions.db` from `data/questions.csv` on the 
 
 After CR-35 all 374 tests pass on the branch `feature/T-21.7-alive` on a Mac. The tests of the game screen use the flat board.
 
-After CR-36 to CR-38 all 415 tests pass on the branch `feature/T-22.1-computer-players` on a Mac.
+After CR-36 to CR-38 all 418 tests pass on the branch `feature/T-22.1-computer-players` on a Mac.
 
 ## Figures
 
