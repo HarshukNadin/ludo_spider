@@ -78,7 +78,8 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR35-17 | The feet of a walking spider stand still on the board while they carry it, a spring comes to rest, and a bouncing thing ends at its goal | EI-UI-9 | `MotionTest` | Pass |
 | CR35-18 | Up to 16 spiders on one square stand next to each other and get smaller, so each can be seen (found in the review of PR #106) | EI-UI-9 | `Board3DTest`; pictures of two, three and four on a square | Pass |
 | CR35-19 | The mouse on a special square of the 3D board shows what it does, as on the flat board (found in the review of PR #106) | EI-UI-9 | `Board3DTest`; test program: every kind of square on Medium | Pass |
-| CR35-20 | After the window changes its size, the side panels are drawn correctly on Windows (found in the review of PR #106) | EI-UI-9 | **By hand** on Windows (Nadin) | Open |
+| CR35-20 | After the game opens and after the window changes its size, everything is drawn without a click on Windows (found in the review of PR #106) | EI-UI-9 | **By hand** on Windows (Nadin) | Open |
+| CR35-21 | All screens use the same framed buttons and titles; the New game screen fits in the normal window without scrolling; the button with the keyboard focus can be told from the others | EI-UI-9 | Pictures of the menu, New game, game and How to play screens; `KeyboardTest` | Pass |
 
 ## CR-36 to CR-38: computer players, speed and a scene to touch (T-22.1 to T-22.12)
 
