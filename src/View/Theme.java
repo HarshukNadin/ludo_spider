@@ -124,6 +124,7 @@ public final class Theme {
             setMargin(new Insets(12, 18, 12, 18));
             setBorder(BorderFactory.createEmptyBorder(12, 18, 12, 18));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            addActionListener(e -> Sound.play(Sound.Effect.CLICK));
         }
 
         @Override

@@ -95,6 +95,7 @@ final class GameWindow {
             public void componentResized(ComponentEvent e) { freshen(); }
         });
         screens.setMinimumSize(new java.awt.Dimension(1, 1));   // the window decides, or the screens hang over its edge
+        Music.start();
         Platform.runLater(() -> {
             Platform.setImplicitExit(false);
             SwingNode swing = new SwingNode();

@@ -19,13 +19,13 @@ import javax.sound.sampled.AudioSystem;
 import javax.sound.sampled.SourceDataLine;
 
 /**
- * Short game sounds (EI-UI-10, CR-33, CR-35), made by tools/sound/make_sounds.py: a dark, quiet cave, in stereo.
+ * Short game sounds (EI-UI-10, CR-33, CR-35), CR-40), mixed by tools/sound/mix_sounds.py from takes that were made with ElevenLabs.
  * Sounds play on their own threads and never hold up the game; up to three can sound at once. A computer without sound simply stays quiet.
  * Mute is kept until the application closes.
  */
 public final class Sound {
     /** The moments that have a sound. */
-    public enum Effect { ROLL, CAPTURE, RIGHT, WRONG, WIN, STEP, HOME, QUESTION }
+    public enum Effect { ROLL, CAPTURE, RIGHT, WRONG, WIN, STEP, HOME, QUESTION, CLICK, LEAP }
 
     private static final Logger LOG = Logger.getLogger(Sound.class.getName());
     private static final float RATE = 44_100f;
