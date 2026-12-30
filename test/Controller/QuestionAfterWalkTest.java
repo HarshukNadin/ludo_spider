@@ -45,6 +45,7 @@ class QuestionAfterWalkTest {
     }
 
     private AnsweringView view;
+    private GameController controller;
     private Game game;
     private Piece red1;
     private DiceResult roll;
@@ -58,7 +59,7 @@ class QuestionAfterWalkTest {
             for (int k = 0; k < 5; k++)
                 bank.add(new Question(id++, d, "Testing", d + " question " + k, List.of("a", "b", "c", "d"), 2), "setup");
         view = new AnsweringView();
-        GameController controller = new GameController(null, view, new GameHistory(dir.resolve("history.csv")),
+        controller = new GameController(null, view, new GameHistory(dir.resolve("history.csv")),
                 new SavedGame(dir.resolve("saved_game.txt")));
         // Special squares are placed at random: take the first fixed seed with a Question square in reach of Start.
         for (int seed = 1; roll == null; seed++) {
@@ -107,5 +108,68 @@ class QuestionAfterWalkTest {
         assertEquals(List.of(true), view.movesDoneWhenAsked, "asked once, after the walk");
         SwingUtilities.invokeAndWait(() -> { });
         assertNotEquals(GamePhase.ANSWERING_QUESTION, game.getPhase(), "the answer went to the game");
+    }
+
+    private void walkToTheQuestion() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            game.roll(roll);
+            if (game.getPhase() == GamePhase.CHOOSING_PIECE) game.move(red1);
+        });
+        assertEquals(GamePhase.ANSWERING_QUESTION, game.getPhase());
+        assertTrue(view.movesDoneWhenAsked.isEmpty());
+    }
+
+    private void waitForTheWalk() throws Exception {
+        long end = System.currentTimeMillis() + 5000;
+        while (!view.areMovesDone() && System.currentTimeMillis() < end) Thread.sleep(50);
+        Thread.sleep(300);
+        SwingUtilities.invokeAndWait(() -> { });
+    }
+
+    @Test
+    void aPauseDuringTheWalkKeepsTheQuestionForLater() throws Exception {
+        walkToTheQuestion();
+        SwingUtilities.invokeAndWait(() -> game.pause());
+        waitForTheWalk();
+        assertTrue(view.movesDoneWhenAsked.isEmpty(), "no question while the game is paused");
+        SwingUtilities.invokeAndWait(() -> game.resume());
+        waitForTheWalk();
+        assertEquals(1, view.movesDoneWhenAsked.size(), "asked once after Continue");
+        assertNotEquals(GamePhase.ANSWERING_QUESTION, game.getPhase(), "the game goes on");
+    }
+
+    @Test
+    void aPauseThatEndsDuringTheWalkDoesNotAskTwice() throws Exception {
+        walkToTheQuestion();
+        SwingUtilities.invokeAndWait(() -> {
+            game.pause();
+            game.resume();
+        });
+        waitForTheWalk();
+        assertEquals(1, view.movesDoneWhenAsked.size());
+    }
+
+    @Test
+    void aQuestionThatArrivesDuringAPauseWaits() throws Exception {
+        waitForTheWalk();   // the piece that came out in setUp
+        assertTrue(view.areMovesDone());
+        List<String> ran = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            game.pause();
+            view.afterMoves(() -> ran.add("asked"));   // the pieces stand still already
+        });
+        SwingUtilities.invokeAndWait(() -> { });
+        assertTrue(ran.isEmpty(), "a paused game refuses the answer, so it must not ask");
+        SwingUtilities.invokeAndWait(() -> game.resume());
+        SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(List.of("asked"), ran);
+    }
+
+    @Test
+    void aGameThatWasLeftDuringTheWalkAsksNothing() throws Exception {
+        walkToTheQuestion();
+        SwingUtilities.invokeAndWait(() -> controller.close());
+        waitForTheWalk();
+        assertTrue(view.movesDoneWhenAsked.isEmpty(), "no question over the main menu");
     }
 }
