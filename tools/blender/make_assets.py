@@ -16,6 +16,9 @@ import sys
 import bpy
 from mathutils import Vector
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import queen
+
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["models"]
 OUT = os.path.abspath(ARGS[0])
 PREVIEW = os.path.abspath(ARGS[ARGS.index("--preview") + 1]) if "--preview" in ARGS else None
@@ -184,6 +187,24 @@ def leg_lower():
                 [0.019, 0.017, 0.011, 0.004])
 
 
+# ---------- the queen (queen.py) wears this ----------
+
+def queen_crown():
+    """A band with seven points, a pearl on each."""
+    parts, n, at = [], 7, Vector((0, 0.115, 0.335))
+    parts.append(ring(0.068, 0.008, 0, 28, 6))
+    parts.append(ring(0.071, 0.006, 0.022, 28, 6))
+    for i in range(n):
+        a = 2 * math.pi * i / n + math.pi / 2
+        c, s = math.cos(a), math.sin(a)
+        parts.append(tube([(0.069 * c, 0.069 * s, 0), (0.075 * c, 0.075 * s, 0.045), (0.085 * c, 0.085 * s, 0.095)], [0.019, 0.013, 0.003], 6))
+        parts.append(ball((0.086 * c, 0.086 * s, 0.1), (0.01, 0.01, 0.01), 8, 6))
+    o = join(parts, "queen_crown")
+    for v in o.data.vertices:
+        v.co += at
+    return o
+
+
 # ---------- the board ----------
 
 def tile():
@@ -288,6 +309,7 @@ def die_pips():
 MODELS = {
     "spider_body": spider_body, "spider_marking": spider_marking, "spider_eyes": spider_eyes,
     "leg_upper": leg_upper, "leg_lower": leg_lower,
+    "queen_crown": queen_crown,
     "tile": tile, "egg_sac": egg_sac, "egg_silk": egg_silk, "dewdrop": dewdrop, "nest": nest,
     "web_small": lambda: web(0.40, 8, 3, 0.012, "web_small"),
     "web_large": lambda: web(12.0, 24, 13, 0.03, "web_large"),
@@ -297,13 +319,16 @@ MODELS = {
 
 def export(name):
     clear()
-    o = MODELS[name]()
+    write(name, MODELS[name]())
+
+
+def write(name, o, textured=False):
     bpy.ops.object.select_all(action="DESELECT")
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
     o.data.calc_loop_triangles()
     bpy.ops.wm.obj_export(filepath=os.path.join(OUT, name + ".obj"), export_selected_objects=True,
-                          export_materials=False, export_uv=False, export_normals=True,
+                          export_materials=False, export_uv=textured, export_normals=True,
                           export_triangulated_mesh=True, forward_axis="NEGATIVE_Z", up_axis="Y")
     print(f"MODEL {name}: {len(o.data.loop_triangles)} triangles, size "
           + " x ".join(f"{d:.2f}" for d in o.dimensions))
@@ -353,6 +378,35 @@ def standing_spider(at, color, silk, black, turn=0.0):
     root.rotation_euler.z = turn
 
 
+def queen_scene(parts, at, turn, size):
+    """The queen's parts put together: eight copies of each leg part."""
+    root = bpy.data.objects.new("queen", None)
+    bpy.context.collection.objects.link(root)
+    fur = material("fur", (74, 44, 34), 0.6)
+    crown = queen_crown()
+    crown.data.materials.append(material("queen gold", (222, 178, 84), 0.25, 0.9))
+    parts["queen_eyes"].data.materials.append(material("queen eyes", (30, 4, 8), 0.02))
+    for name in ("queen_body_hair", "queen_upper_hair", "queen_lower_hair"):
+        parts[name].data.materials.append(fur)
+    for o in (parts["queen_body"], parts["queen_body_hair"], parts["queen_eyes"], crown):
+        o.parent = root
+    for side in (-1, 1):
+        for x, y, yaw in queen.HIPS:
+            hip = bpy.data.objects.new("hip", None)
+            bpy.context.collection.objects.link(hip)
+            hip.location = (x * side, y, queen.HIP_HEIGHT)
+            hip.rotation_euler.z = math.radians(yaw if side > 0 else 180 - yaw)
+            hip.parent = root
+            for name, pos in (("queen_upper", (0, 0, 0)), ("queen_upper_hair", (0, 0, 0)), ("queen_lower", queen.KNEE), ("queen_lower_hair", queen.KNEE)):
+                o = parts[name].copy()
+                bpy.context.collection.objects.link(o)
+                o.location = pos
+                o.parent = hip
+    for name in ("queen_upper", "queen_upper_hair", "queen_lower", "queen_lower_hair"):
+        parts[name].hide_render = True
+    root.location, root.rotation_euler.z, root.scale = at, turn, (size, size, size)
+
+
 def shoot(path, eye, target, lens, size, samples=48):
     bpy.ops.object.camera_add(location=eye)
     cam = bpy.context.object
@@ -396,7 +450,7 @@ def preview(path):
     for part, mat in ((die_body(), silk), (die_pips(), black)):
         part.scale = (0.55, 0.55, 0.55)
         place(part, (1.5, -0.5, 0.28), mat, 0.5)
-    shoot(path, (0, -4.6, 4.4), (0, 0, 0.05), 50, (1200, 760))
+    shoot(path, (0, -5.4, 5.6), (0, 0.9, 0.2), 42, (1200, 900))
 
 
 def hero(path):
@@ -411,5 +465,11 @@ def hero(path):
 for model in MODELS:
     export(model)
 hero(os.path.join(OUT, "spider_hero.png"))
+clear()
+queen_parts = queen.make(OUT)
+for part, obj in queen_parts.items():
+    write(part, obj, part in ("queen_body", "queen_upper", "queen_lower"))
 if PREVIEW:
+    queen_scene(queen_parts, (0, 0, 0), math.pi * 1.12, 2.9)
+    shoot(PREVIEW.replace(".png", "_queen.png"), (0.3, -4.2, 3.0), (0, 0.1, 0.55), 50, (1200, 900))
     preview(PREVIEW)

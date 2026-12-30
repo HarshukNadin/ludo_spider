@@ -14,8 +14,8 @@ class SoundTest {
     void everySoundIsShortAndNotEmpty() {
         for (Sound.Effect e : Sound.Effect.values()) {
             byte[] s = Sound.samples(e);
-            double seconds = s.length / 2 / 22_050.0;
-            assertTrue(seconds > 0.1 && seconds < 1.0, e + " lasts " + seconds + " s");
+            double seconds = s.length / 2 / 44_100.0;
+            assertTrue(seconds > 0.5 && seconds < 3.5, e + " lasts " + seconds + " s");
             boolean loud = false;
             for (int i = 0; i < s.length; i += 2) if (Math.abs((short) ((s[i] & 0xFF) | (s[i + 1] << 8))) > 3000) loud = true;
             assertTrue(loud, e + " can be heard");

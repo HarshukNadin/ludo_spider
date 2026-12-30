@@ -7,8 +7,12 @@ import java.awt.event.WindowEvent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 
-/** The single application window. Screens are swapped with a CardLayout. */
+/**
+ * The single application window. Screens are swapped with a CardLayout.
+ * When 3D works, the screens are shown in the JavaFX {@link GameWindow} instead of this Swing window (CR-35).
+ */
 public class MainFrame extends JFrame {
+    private Runnable close = () -> { };
     private final CardLayout cards = new CardLayout();
     private final JPanel root = new JPanel(cards) {
         private static final long serialVersionUID = 1L;
@@ -34,11 +38,27 @@ public class MainFrame extends JFrame {
      * @param l runs when the window's close button is clicked; the window stays open until it exits
      */
     public void onClose(Runnable l) {
+        close = l;
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) { l.run(); }
         });
     }
+
+    /**
+     * Gets the 3D window ready. Called once, before the screens are made; without it, or on a computer
+     * without 3D, the game uses this Swing window and the flat board.
+     */
+    public static void prepare3D() { GameWindow.start(); }
+
+    /** Shows the window. */
+    public void open() {
+        if (GameWindow.isReady()) GameWindow.show(root, getTitle(), close);
+        else setVisible(true);
+    }
+
+    /** @return what pop-ups are centered on */
+    public java.awt.Component popupParent() { return GameWindow.isReady() ? root : this; }
 
     /**
      * @param name   name used to show the screen later

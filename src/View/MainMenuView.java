@@ -64,7 +64,7 @@ public class MainMenuView extends JPanel {
         c.fill = GridBagConstraints.BOTH;
         c.weightx = c.weighty = 1;
         c.insets = new Insets(0, 48, 0, 0);
-        art.add(new BoardArt(), c);
+        art.add(new SpiderPicture(), c);
         add(art, BorderLayout.CENTER);
     }
 
@@ -114,7 +114,7 @@ public class MainMenuView extends JPanel {
     }
 
     private static String html(String title, String hint, boolean main) {
-        String hintColor = main ? "#4A5578" : "#A3AECB";
+        String hintColor = main ? "#7A4A58" : "#CDB3B0";
         return "<html><div style='font-size:14pt'><b>" + title + "</b></div>"
                 + "<div style='font-size:10pt; color:" + hintColor + "'>" + hint + "</div></html>";
     }

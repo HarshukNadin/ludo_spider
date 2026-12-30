@@ -28,21 +28,21 @@ public final class Theme {
     private Theme() {}
 
     /** Screen background. */
-    public static final Color INK = new Color(0x172038);
+    public static final Color INK = new Color(0x24101A);
     /** Raised panels on the background. */
-    public static final Color PANEL = new Color(0x1F2A47);
+    public static final Color PANEL = new Color(0x371A27);
     /** Borders and separators on dark surfaces. */
-    public static final Color LINE = new Color(0x34416A);
+    public static final Color LINE = new Color(0x66394A);
     /** Light surface: the board, form fields and the main button. */
-    public static final Color PAPER = new Color(0xEEF1F6);
+    public static final Color PAPER = new Color(0xF6EFE2);
     /** Main text on dark surfaces. */
-    public static final Color TEXT = new Color(0xF2F4F8);
+    public static final Color TEXT = new Color(0xFBF6EC);
     /** Secondary text on dark surfaces. */
-    public static final Color MUTED = new Color(0xA3AECB);
+    public static final Color MUTED = new Color(0xCDB3B0);
     /** Error text on dark surfaces. */
     public static final Color ERROR = new Color(0xFF8A80);
     /** Keyboard focus ring. */
-    public static final Color FOCUS = new Color(0x8AB4FF);
+    public static final Color FOCUS = new Color(0xE3BE6E);
 
     /** SansSerif maps to a clean system font on both Windows and macOS (EI-SW-1). */
     private static final String FAMILY = Font.SANS_SERIF;
@@ -220,13 +220,13 @@ public final class Theme {
         float r = (float) Math.max(w, h);
         g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Float(w * 0.33f, h * 0.38f), r * 0.85f,
                 new float[] {0f, 0.55f, 1f},
-                new Color[] {new Color(0x2A3868), INK, new Color(0x0F1528)}));
+                new Color[] {new Color(0x54203A), INK, new Color(0x150810)}));
         g.fillRect(0, 0, w, h);
 
         // A faint web, anchored in the top-right corner: threads from the corner and curved rings.
         Graphics2D web = (Graphics2D) g.create();
         web.translate(w, 0);
-        web.setColor(new Color(255, 255, 255, 11));
+        web.setColor(new Color(227, 190, 110, 34));
         web.setStroke(new BasicStroke(1.2f));
         int threads = 7;
         double len = Math.min(w, h) * 0.45;

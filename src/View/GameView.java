@@ -240,7 +240,7 @@ public class GameView extends JPanel {
         move.setText(rolled ? "Move " + game.getLastRoll().total() : " ");
 
         List<Piece> movable = phase == GamePhase.CHOOSING_PIECE ? game.legalMoves() : List.of();
-        instruction.setText("<html><body style='width:250px'>" + switch (phase) {
+        instruction.setText("<html><body style='width:225px'>" + switch (phase) {
             case WAITING_FOR_ROLL -> "Roll the dice to start your turn.";
             case CHOOSING_PIECE -> movable.size() == 1 ? "Only one piece can move, so it moves by itself." : "Choose one of the " + movable.size() + " glowing pieces.";
             case NO_MOVE -> game.getNoMoveReason() + " The turn passes.";
@@ -283,7 +283,7 @@ public class GameView extends JPanel {
             boolean active = pl == game.getCurrentPlayer() && game.getPhase() != GamePhase.GAME_OVER;
             PlayerRow row = new PlayerRow(Colors.of(pl.getColor()), active);
             row.add(new Dot(Colors.of(pl.getColor()), active), BorderLayout.WEST);
-            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b><br><span style='font-size:9pt; color:#A3AECB'>"
+            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b><br><span style='font-size:9pt; color:#CDB3B0'>"
                     + castle + " in castle, " + onBoard + " on board, " + home + " home</span></html>",
                     Theme.SMALL, Theme.TEXT), BorderLayout.CENTER);
             // The four pieces at a glance: faded in the castle, full color on the board, a gold ring when home.
@@ -646,7 +646,7 @@ public class GameView extends JPanel {
         }
     }
 
-    /** A player's four pieces as small pawns, so the race can be read at a glance. */
+    /** A player's four pieces as small spiders, so the race can be read at a glance. */
     static class PieceStrip extends JComponent {
         private static final long serialVersionUID = 1L;
         private static final Color GOLD = new Color(0xE8B923);
@@ -675,7 +675,7 @@ public class GameView extends JPanel {
                     g.drawOval(x - 9, y + 1, 18, 7);
                 }
                 Color c = s == PieceState.IN_CASTLE ? Theme.mix(color, Theme.PANEL, 0.62f) : color;
-                Depth.pawn(g, x, y, 18, c, 0, false);
+                Depth.spider(g, x, y, 18, c, 0, false);
             }
             g.dispose();
         }

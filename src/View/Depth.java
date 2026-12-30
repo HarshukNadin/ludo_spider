@@ -131,62 +131,63 @@ final class Depth {
     }
 
     /**
-     * A pawn standing on its square, seen from above and a little in front: a shadow on the board,
-     * a round base, a body and a shiny head with the piece number on it.
+     * A spider standing on its square, seen from above (CR-35): eight legs, a head with two eyes, and an
+     * abdomen with the piece number on it.
      *
      * @param cx      middle of the square
      * @param cy      middle of the square
-     * @param d       how wide the pawn is
-     * @param movable true to draw a glowing ring around the base, for a piece that can be picked
+     * @param d       how wide the spider is
+     * @param number  the piece number, or 0 for none
+     * @param movable true to draw a glowing ring around it, for a piece that can be picked
      */
-    static void pawn(Graphics2D g, double cx, double cy, double d, Color col, int number, boolean movable) {
-        double baseY = cy + d * 0.26, baseW = d * 0.86, baseH = d * 0.32;
+    static void spider(Graphics2D g, double cx, double cy, double d, Color col, int number, boolean movable) {
         if (movable) {
-            g.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(), 130));
-            g.fill(new Ellipse2D.Double(cx - baseW * 0.85, baseY - baseH * 0.95, baseW * 1.7, baseH * 1.9));
-            g.setColor(Color.WHITE);
+            double r = d * 0.52;
+            g.setColor(new Color(col.getRed(), col.getGreen(), col.getBlue(), 110));
+            g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
+            g.setColor(Theme.FOCUS);
             g.setStroke(new BasicStroke(2.5f));
-            g.draw(new Ellipse2D.Double(cx - baseW * 0.78, baseY - baseH * 0.85, baseW * 1.56, baseH * 1.7));
-            g.setStroke(new BasicStroke(1f));
+            g.draw(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
         }
         g.setColor(SHADOW);
-        g.fill(new Ellipse2D.Double(cx - baseW / 2 + d * 0.08, baseY - baseH / 2 + d * 0.06, baseW, baseH));
-
-        // base: a flat disc, its side darker than its top
-        g.setColor(dark(col, 0.4f));
-        g.fill(new Ellipse2D.Double(cx - baseW / 2, baseY - baseH / 2 + d * 0.05, baseW, baseH));
-        g.setColor(dark(col, 0.08f));
-        g.fill(new Ellipse2D.Double(cx - baseW / 2, baseY - baseH / 2, baseW, baseH));
-
-        // body: from the base up to a narrow neck under the head
-        double headR = d * 0.3, headY = cy - d * 0.24;
-        Path2D.Double body = new Path2D.Double();
-        body.moveTo(cx - d * 0.3, baseY);
-        body.curveTo(cx - d * 0.26, baseY - d * 0.22, cx - d * 0.1, headY + headR * 0.6, cx - d * 0.1, headY + headR * 0.4);
-        body.lineTo(cx + d * 0.1, headY + headR * 0.4);
-        body.curveTo(cx + d * 0.1, headY + headR * 0.6, cx + d * 0.26, baseY - d * 0.22, cx + d * 0.3, baseY);
-        body.closePath();
-        g.setPaint(new GradientPaint((float) (cx - d * 0.3), 0, light(col, 0.3f), (float) (cx + d * 0.3), 0, dark(col, 0.3f)));
-        g.fill(body);
-
-        // head: a ball lit from the top left
-        g.setPaint(new RadialGradientPaint(new Point2D.Double(cx - headR * 0.4, headY - headR * 0.45), (float) (headR * 1.3),
-                new float[] {0f, 0.35f, 1f}, new Color[] {light(col, 0.65f), col, dark(col, 0.35f)}));
-        g.fill(new Ellipse2D.Double(cx - headR, headY - headR, 2 * headR, 2 * headR));
-        g.setColor(new Color(255, 255, 255, 150));
+        g.fill(new Ellipse2D.Double(cx - d * 0.24, cy - d * 0.2, d * 0.56, d * 0.56));
+        // legs: from the waist up to a knee and down to a foot, four on each side
+        g.setColor(dark(col, 0.35f));
+        g.setStroke(new BasicStroke((float) Math.max(1.2, d * 0.055), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        double[][] legs = {{0.26, 0.20, 0.36, 0.46}, {0.34, 0.08, 0.48, 0.18}, {0.34, -0.10, 0.48, -0.16}, {0.27, -0.22, 0.38, -0.42}};
+        for (int side = -1; side <= 1; side += 2) {
+            for (double[] l : legs) {
+                Path2D.Double leg = new Path2D.Double();
+                leg.moveTo(cx, cy + d * 0.08);
+                leg.lineTo(cx + side * d * l[0], cy + d * l[1]);
+                leg.lineTo(cx + side * d * l[2], cy + d * l[3]);
+                g.draw(leg);
+            }
+        }
         g.setStroke(new BasicStroke(1f));
-        g.draw(new Ellipse2D.Double(cx - headR + 0.5, headY - headR + 0.5, 2 * headR - 1, 2 * headR - 1));
+        ball(g, cx, cy + d * 0.23, d * 0.16, col);
+        ball(g, cx, cy - d * 0.1, d * 0.27, col);
+        double eye = d * 0.045;
+        g.setColor(Color.BLACK);
+        for (int side = -1; side <= 1; side += 2)
+            g.fill(new Ellipse2D.Double(cx + side * d * 0.065 - eye, cy + d * 0.3 - eye, 2 * eye, 2 * eye));
 
         // the piece number, so players can match it to the keys 1 to 4 (0 draws no number)
         if (number <= 0) return;
-        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, (int) Math.max(9, headR * 1.25)));
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, (int) Math.max(9, d * 0.36)));
         FontMetrics fm = g.getFontMetrics();
         String t = String.valueOf(number);
-        int tx = (int) Math.round(cx - fm.stringWidth(t) / 2.0), ty = (int) Math.round(headY + fm.getAscent() / 2.0 - 1);
-        g.setColor(new Color(0, 0, 0, 120));
-        g.drawString(t, tx + 1, ty + 1);
+        float x = (float) (cx - fm.stringWidth(t) / 2.0), y = (float) (cy - d * 0.1 + fm.getAscent() / 2.0 - fm.getDescent() / 2.0);
+        g.setColor(new Color(0, 0, 0, 150));
+        g.drawString(t, x + 1, y + 1);
         g.setColor(Color.WHITE);
-        g.drawString(t, tx, ty);
+        g.drawString(t, x, y);
+    }
+
+    private static void ball(Graphics2D g, double cx, double cy, double r, Color col) {
+        g.setPaint(new RadialGradientPaint(new Point2D.Double(cx - r * 0.4, cy - r * 0.45), (float) (r * 1.4),
+                new float[] {0f, 0.4f, 1f}, new Color[] {light(col, 0.55f), col, dark(col, 0.35f)}));
+        g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
     }
 
     /**

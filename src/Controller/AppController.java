@@ -112,7 +112,7 @@ public class AppController {
         // Question Management is behind the administrator login (FR-6.01, SEC-1).
         menu.onQuestions(e -> {
             if (loginController.open()) show(LOGIN);
-            else JOptionPane.showMessageDialog(frame, "The administrator file could not be read, so nobody can log in.",
+            else JOptionPane.showMessageDialog(frame.popupParent(), "The administrator file could not be read, so nobody can log in.",
                     "Question management", JOptionPane.ERROR_MESSAGE);
         });
         menu.onExit(e -> System.exit(0));
@@ -124,7 +124,7 @@ public class AppController {
 
     /** Shows the window with the main menu. */
     public void start() {
-        frame.setVisible(true);
+        frame.open();
         showMenu();
     }
 
@@ -155,7 +155,7 @@ public class AppController {
         try {
             game = saved.load(questionBank, new SecureRandom());
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(frame, e.getMessage() + "\nIt cannot be resumed, so it was removed.",
+            JOptionPane.showMessageDialog(frame.popupParent(), e.getMessage() + "\nIt cannot be resumed, so it was removed.",
                     "Resume game", JOptionPane.ERROR_MESSAGE);
             deleteSavedGame();
             showMenu();
@@ -170,7 +170,7 @@ public class AppController {
         try {
             saved.delete();
         } catch (IOException e) {
-            JOptionPane.showMessageDialog(frame, "The saved game file could not be removed: " + e.getMessage());
+            JOptionPane.showMessageDialog(frame.popupParent(), "The saved game file could not be removed: " + e.getMessage());
         }
     }
     /** Opens the New game screen with an empty form. */

@@ -62,7 +62,7 @@ public class BoardArt extends JComponent {
         Depth.well(g, x + c + c / 4, y + c + c / 4, 4 * c - c / 2, 4 * c - c / 2, c, Theme.PAPER);
         int near = 9 * c / 4, far = 15 * c / 4;
         int[][] centers = {{near, near}, {far, near}, {near, far}, {far, far}};
-        for (int[] p : centers) Depth.pawn(g, x + p[0], y + p[1], c * 1.25, col, 0, false);
+        for (int[] p : centers) Depth.spider(g, x + p[0], y + p[1], c * 1.25, col, 0, false);
     }
 
     private static void cell(Graphics2D g, Color col, int x, int y, int c) {
