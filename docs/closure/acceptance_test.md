@@ -144,6 +144,8 @@ programs played the game on all three levels, measured it and took pictures of t
 | R-4 | Each surprise comes as often as Table 3.2.4-A says | FR-4.08 | `LimitsTest`: 100,000 draws, each within 0.6 percentage points | Pass |
 | R-5 | The newest jar opens no network connection | EI-CM-1, AVL-1 | `lsof` on the running game in the main menu, three starts: none | Pass |
 | R-6 | The SRS agrees with itself and with the game | - | Read through on 29/12. Corrected: FR-4.02 now names the Start Square as protected, as the glossary and the game already did; EI-UI-1 names Resume Game | Pass |
+| R-7 | Leaving a game while a piece walks to a Question square asks nothing over the menu | FR-5.12, FR-4.10 | Failed first: the question opened over the main menu; fixed. `QuestionAfterWalkTest` | Pass |
+| R-8 | A pause at the moment a piece arrives keeps the question for later | FR-5.11, FR-4.10 | Failed first: the question opened in the paused game, which refuses the answer; fixed. `QuestionAfterWalkTest` | Pass |
 
 ## QA beyond the requirements (T-19.1, T-19.2)
 

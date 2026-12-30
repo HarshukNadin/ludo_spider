@@ -63,19 +63,20 @@ public class GameController {
         view.onNext(e -> byPerson(() -> game.passTurn()));
         view.onPiece(n -> byPerson(() -> game.move(game.getCurrentPlayer().getPiece(n))));
         view.onPause(e -> act(() -> {
+            if (game == null) return;
             if (game.isPaused()) game.resume();
             else game.pause();
         }));
         view.onQuit(e -> {
-            if (confirmLeave()) app.showMenu();
+            if (confirmLeave()) leave();
         });
         view.onSave(e -> {
             if (save()) view.showSaved();
         });
         view.onSaveAndLeave(e -> {
-            if (save()) app.showMenu();
+            if (save()) leave();
         });
-        view.onLeave(e -> app.showMenu());
+        view.onLeave(e -> leave());
     }
 
     /**
@@ -149,9 +150,35 @@ public class GameController {
         letComputerPlay();
     }
 
+    /** Back to the menu; a game that has just ended goes on to its end screen. */
+    private void leave() {
+        if (game != null && game.getPhase() == GamePhase.GAME_OVER) {
+            finish();
+            return;
+        }
+        close();
+        app.showMenu();
+    }
+
+    /** Lets go of the game, so nothing that still waits for a walking piece opens over another screen. */
+    void close() {
+        autoMove.stop();
+        computerTurn.stop();
+        game = null;
+    }
+
+    /** Runs something once the pieces have arrived; not in a game that was left, and after a pause only when it goes on. */
+    private void whenArrived(Game g, Runnable r) {
+        view.afterMoves(() -> {
+            if (g != game) return;
+            if (g.isPaused()) whenArrived(g, r);
+            else r.run();
+        });
+    }
+
     /** A button, a key or a click on the board; during the computer's turn they do nothing. */
     private void byPerson(Runnable action) {
-        if (game.getCurrentPlayer().isComputer()) return;
+        if (game == null || game.getCurrentPlayer().isComputer()) return;
         Speed.actionBy(false);
         act(action);
     }
@@ -233,17 +260,15 @@ public class GameController {
         switch (event.type()) {
             case ROLLED, NO_MOVE -> view.playSound(Sound.Effect.ROLL);
             // Ask once the piece has walked onto the Question square (EI-UI-10).
-            case QUESTION -> view.afterMoves(() -> {
-                if (g != game) return;
+            case QUESTION -> whenArrived(g, () -> {
                 view.playSound(Sound.Effect.QUESTION);
                 if (person) ask(g);
             });
             // The push surprise (CR-06): ask after the piece arrived, like a question.
-            case CHOOSE_OPPONENT -> view.afterMoves(() -> {
-                if (g == game && person) act(() -> g.chooseOpponent(view.askOpponent(g.getCurrentPlayer(), g.pushTargets())));
+            case CHOOSE_OPPONENT -> whenArrived(g, () -> {
+                if (person) act(() -> g.chooseOpponent(view.askOpponent(g.getCurrentPlayer(), g.pushTargets())));
             });
-            case GAME_OVER -> view.afterMoves(() -> {
-                if (g != game) return;
+            case GAME_OVER -> whenArrived(g, () -> {
                 view.playSound(Sound.Effect.WIN);
                 finish();
             });
@@ -296,6 +321,8 @@ public class GameController {
                 view.showMessage("The saved game could not be removed: " + e.getMessage());
             }
         }
-        app.showEnd(game, recorder.getSaved(), recorder.getError());
+        Game ended = game;
+        close();
+        app.showEnd(ended, recorder.getSaved(), recorder.getError());
     }
 }

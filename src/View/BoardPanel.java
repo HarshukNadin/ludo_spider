@@ -228,7 +228,8 @@ public class BoardPanel extends JPanel {
     }
 
     private void runWhenStill() {
-        if (whenStill.isEmpty()) return;
+        // A paused game takes no answers, so a question waits until it goes on.
+        if (whenStill.isEmpty() || game != null && game.isPaused()) return;
         List<Runnable> now = new ArrayList<>(whenStill);
         whenStill.clear();
         for (Runnable r : now) SwingUtilities.invokeLater(r);
