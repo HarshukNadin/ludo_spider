@@ -116,6 +116,11 @@ final class Board3D {
     private static final double[][] LANTERNS = {{-5.5, 12.4, 1.5, 1}, {-3.3, 12.4, 1.5, 1}, {-9.4, 9.4, 1.9, 0}, {3.4, 10.6, 1.2, 0}};
     /** The cherry trees: x, z and size. */
     private static final double[][] TREES = {{-10.7, 5.6, 0.84}, {12.3, 1.2, 0.78}};
+    /** The moon stands behind the board on the right, so shadows fall to the front and a little to the left. */
+    private static final double CAST_X = -0.19, CAST_Z = -0.36;
+    /** Mist between the board and the mountains: x, height above the water, z, width, height. The first ones are behind the gate. */
+    private static final double[][] MIST = {{-5, 1.9, 15.5, 19, 5}, {9.5, 1.9, 14.5, 13, 5}, {-13, 1.6, 6, 14, 4}, {14, 1.6, 4.5, 13, 4}, {-14.5, 1.3, -4, 12, 3.2}, {15, 1.3, -5, 12, 3.2}};
+    private static final int MIST_BEHIND = 2;
     /** Height of the water. */
     private static final double WATER = 2.0;
     /** How high the threads begin on which the spiders come down. */
@@ -127,7 +132,7 @@ final class Board3D {
     private final Map<String, TriangleMesh> meshes = new HashMap<>();
     private final Map<String, PhongMaterial> materials = new HashMap<>();
     private final Map<Integer, WritableImage> numbers = new HashMap<>();
-    private final WritableImage glowPicture = glow();
+    private final WritableImage glowPicture = glow(), spiderShadow = Depth3D.spider(), dieShadow = Depth3D.block(), mistPicture = Depth3D.mist();
     private final Group board = new Group(), pieces = new Group();
     private final Burst burst = new Burst();
     private final Puffs puffs = new Puffs();
@@ -214,7 +219,7 @@ final class Board3D {
         die = new Die();
         queen = new Queen();
         // Anime has no soft light: every color is drawn as it is, and the shadows are part of the pictures.
-        Group all = new Group(new AmbientLight(Color.WHITE), board, die.node, queen.node, pieces, puffs.node, life.petals, life.halos, burst.node);
+        Group all = new Group(new AmbientLight(Color.WHITE), board, die.node, queen.node, pieces, puffs.node, life.farMist, life.petals, life.halos, life.nearMist, burst.node);
         scene = new SubScene(all, 600, 600, true, GameWindow.isFine() ? SceneAntialiasing.DISABLED : SceneAntialiasing.BALANCED);
         scene.setFill(Color.TRANSPARENT);
         drama = new Drama(scene);
@@ -463,6 +468,11 @@ final class Board3D {
         board.getChildren().addAll(all, moving);
         for (Cell c : cells) if (c.mark != Mark.NONE && c.mark != Mark.WEB) board.getChildren().add(mark(c));
         for (Castle c : castles) castle(c);
+        double s = half / 7.5;
+        // The water shines around the moon, and the table stands above it in its own shadow.
+        board.getChildren().add(1, lying(Depth3D.water(2.6 * s, 14.6 * s, size / 2, APRON), 2 * Depth3D.WIDE, 2 * Depth3D.WIDE, new Translate(0, WATER * s - 0.012, 0)));
+        board.getChildren().add(lying(Depth3D.table(size / 2, APRON, castles.stream().map(c -> new double[] {worldX(c.x), worldZ(c.y)}).toList()),
+                size, size + APRON, new Translate(0, -0.003, -APRON / 2)));
 
         aim();
     }
@@ -499,6 +509,17 @@ final class Board3D {
         life.sways.clear();
         life.swings.clear();
         life.halos.getChildren().clear();
+        life.farMist.getChildren().clear();
+        life.nearMist.getChildren().clear();
+        life.drifts.clear();
+        for (double[] m : MIST) {
+            ImageView v = new ImageView(mistPicture);
+            Translate drift = new Translate();
+            v.getTransforms().addAll(big, new Translate(m[0], WATER - m[1], m[2]), drift, new Rotate(-PITCH, Rotate.X_AXIS),
+                    new Scale(m[3] / mistPicture.getWidth(), m[4] / mistPicture.getHeight(), 1), new Translate(-mistPicture.getWidth() / 2, -mistPicture.getHeight() / 2, 0));
+            (life.drifts.size() < MIST_BEHIND ? life.farMist : life.nearMist).getChildren().add(v);
+            life.drifts.add(drift);
+        }
         for (boolean across : new boolean[] {true, false}) {
             Drawing d = new Drawing();
             for (int i = 0; i < (across ? 4 : 5); i++)
@@ -553,6 +574,15 @@ final class Board3D {
         life.scatter(s);
         g.setMouseTransparent(true);
         return g;
+    }
+
+    /** A picture that lies flat; its upper edge is at the back. */
+    private static Node lying(Image im, double wide, double deep, Transform... place) {
+        ImageView v = new ImageView(im);
+        v.getTransforms().addAll(place);
+        v.getTransforms().addAll(new Rotate(-90, Rotate.X_AXIS), new Scale(wide / im.getWidth(), deep / im.getHeight(), 1), new Translate(-im.getWidth() / 2, -im.getHeight() / 2, 0));
+        v.setMouseTransparent(true);
+        return v;
     }
 
     /** The glow around a lantern: a picture that looks at the camera. */
@@ -833,6 +863,8 @@ final class Board3D {
         private final Translate liftNow = new Translate();
         private boolean onLegs;
         private final Cylinder shadow = new Cylinder(0.33, 0.004, 24);
+        private final Translate thrown = new Translate(CAST_X, -0.036, CAST_Z);
+        private final Scale thrownSize = new Scale(1, 1, 1);
         private final List<MeshView> skins = new ArrayList<>();
         private final PhongMaterial open, shut;
         private double nextBlink = 600 + 5000 * Math.random(), blink = -1;
@@ -895,7 +927,7 @@ final class Board3D {
             blend.add(lift.yProperty(), liftNow.yProperty());
             body.getTransforms().addAll(liftNow, drawn(heading, blend), drawn(roll, blend), drawn(lean, blend), drawn(shape, blend), new Translate(0, -0.25, 0), tumble, new Translate(0, 0.25, 0), new Scale(1.56, 1.56, 1.56));
             shadow.setMaterial(paint(SHADE));
-            shadow.setTranslateY(-0.006);
+            shadow.setTranslateY(-0.033);   // above the floor of a castle
             ring.setMaterial(paint(GOLD.brighter()));
             ring.setTranslateY(-0.01);
             ring.setVisible(false);
@@ -913,7 +945,7 @@ final class Board3D {
             label.getTransforms().addAll(new Translate(0, -0.80, 0.34), new Rotate(-PITCH, Rotate.X_AXIS),
                     new Scale(0.0068, 0.0068, 0.0068), new Translate(-w / 2, -h / 2, 0));
             label.translateYProperty().bind(liftNow.yProperty());   // or a hop would hide the number
-            node.getChildren().addAll(shadow, ring, body, thread, label);
+            node.getChildren().addAll(shadow, lying(spiderShadow, 1.5, 1.7, thrown, thrownSize), ring, body, thread, label);
             node.getTransforms().addAll(at, drawn(size, blend));
             node.setUserData(this);
             goalX = Double.NaN;
@@ -938,6 +970,7 @@ final class Board3D {
         private void celebrate() {
             arriving = false;
             boolean all = spiders.stream().filter(s -> s.color.equals(color)).allMatch(s -> s.home && !s.arriving);
+            Sound.play(Sound.Effect.HOME);
             drama.say(all ? "WINNER!" : "HOME!", fx(color), all ? 1700 : 850);
             view.glance(at.getX(), at.getZ());
             burst.lines(at.getX(), at.getZ());
@@ -1092,11 +1125,15 @@ final class Board3D {
             shape.setZ(1 + 0.5 * q);
         }
 
-        /** The shadow gets smaller while the spider is above the board. */
+        /** Under the spider it is darkest. The moon throws a second shadow, which moves away while the spider is above the board. */
         private void shadow(double height) {
             double size = 1 / (1 + 0.45 * height);
             shadow.setScaleX(size);
             shadow.setScaleZ(size);
+            thrown.setX(CAST_X * (1 + 2.2 * height));
+            thrown.setZ(CAST_Z * (1 + 2.2 * height));
+            thrownSize.setX(1 / (1 + 0.12 * height));
+            thrownSize.setY(1 / (1 + 0.12 * height));
         }
 
         /** In the air the feet hang down under the body. */
@@ -1199,6 +1236,7 @@ final class Board3D {
                 // The time that is left over belongs to the next square.
                 done -= hop.ms;
                 place(1);
+                sound();
                 next(false);
             }
             double k = Math.min(1, done / hop.ms);
@@ -1207,6 +1245,7 @@ final class Board3D {
             else walk(k, ms);
             if (k >= 1) {
                 boolean walked = !hop.jump;
+                if (walked) sound();
                 hop = null;
                 if (castle || home) heading.setAngle(heading.getAngle() + Math.IEEEremainder(180 - heading.getAngle(), 360));
                 if (way.isEmpty()) {
@@ -1219,6 +1258,8 @@ final class Board3D {
             }
             return true;
         }
+
+        private void sound() { Sound.step(at.getX() / (half + 1), 0.5 + at.getZ() / (2 * half + 2)); }
 
         /** Takes the next square. @param stands true if it stood before */
         private void next(boolean stands) {
@@ -1386,7 +1427,7 @@ final class Board3D {
                 }
             }
             body.getTransforms().addAll(lift, drawn(shape, blend), new Translate(0, 0, -0.2), drawn(rear, blend), new Translate(0, 0, 0.2));
-            node.getChildren().addAll(shade, body);
+            node.getChildren().addAll(shade, lying(spiderShadow, 1.25, 1.4, new Translate(0.6 * CAST_X, -0.005, 0.6 * CAST_Z)), body);
             node.getTransforms().addAll(at, heading, new Scale(SIZE, SIZE, SIZE));
             node.setMouseTransparent(true);   // she never gets in the way of choosing a spider
         }
@@ -1965,7 +2006,8 @@ final class Board3D {
         private final List<Translate> waves = new ArrayList<>();
         private final List<Scale> twinkles = new ArrayList<>();
         private final List<Rotate> sways = new ArrayList<>();
-        private final Group petals = new Group(), halos = new Group();
+        private final Group petals = new Group(), halos = new Group(), farMist = new Group(), nearMist = new Group();
+        private final List<Translate> drifts = new ArrayList<>();
         /** Of every petal: where it is, how it tumbles, and how fast it falls. */
         private final List<Translate> places = new ArrayList<>();
         private final javafx.geometry.Point3D[] axes = new javafx.geometry.Point3D[PETALS];
@@ -2016,6 +2058,8 @@ final class Board3D {
             petals.getChildren().add(v);
             petals.setMouseTransparent(true);
             halos.setMouseTransparent(true);
+            farMist.setMouseTransparent(true);
+            nearMist.setMouseTransparent(true);
         }
 
         /** Spreads the petals over a board of this size. */
@@ -2225,6 +2269,7 @@ final class Board3D {
             }
             halos.setOpacity(0.86 + 0.09 * Math.sin(now * 0.004) + 0.05 * Math.sin(now * 0.011));
             for (int i = 0; i < waves.size(); i++) waves.get(i).setX(waves.get(i).getX() + 0.0007 * waited * Math.cos(now * 0.0006 + i));
+            for (int i = 0; i < drifts.size(); i++) drifts.get(i).setX((i % 2 == 0 ? 0.9 : -0.9) * Math.sin(now * 0.00013 + 1.7 * i));
             for (int i = 0; i < pulses.size(); i++) {
                 double p = 1 + 0.09 * Math.max(0, Math.sin(now * 0.003 + 1.7 * i));
                 pulses.get(i).setX(p);
@@ -2273,6 +2318,7 @@ final class Board3D {
         private final Rotate tumble = new Rotate(0, new javafx.geometry.Point3D(1, 0.35, 0.6)), slant = new Rotate(18, Rotate.Y_AXIS);
         private final Translate lift = new Translate();
         private final Cylinder shade = new Cylinder(0.56, 0.004, 24);
+        private final Translate cast = new Translate(CAST_X, -0.015, CAST_Z);
         private double done = ROLL_MS;
         private int touched;
         /** It can be clicked to roll; then it lies on the front edge and hops now and then. */
@@ -2308,7 +2354,7 @@ final class Board3D {
             thrown.getTransforms().addAll(lift, tumble, slant, new Scale(0.95, 0.95, 0.95));
             shade.setMaterial(paint(SHADE));
             shade.setTranslateY(-0.012);
-            node.getChildren().addAll(ring, shade, thrown);
+            node.getChildren().addAll(ring, shade, lying(dieShadow, 1.9, 1.9, cast), thrown);
             node.getTransforms().add(at);
             node.setVisible(false);
         }
@@ -2346,6 +2392,8 @@ final class Board3D {
             tumble.setAngle(turn);
             lift.setY(-0.36 - f.height() - 0.2 * Math.abs(Math.sin(Math.toRadians(2 * turn))) * Math.min(1, turn / 30));
             double size = 1 / (1 + 0.3 * f.height());
+            cast.setX(CAST_X * (1 + 2 * f.height()));
+            cast.setZ(CAST_Z * (1 + 2 * f.height()));
             shade.setScaleX(size);
             shade.setScaleZ(size);
             if (touched < 2 && k >= DIE_TIMES[touched]) puffs.at(at.getX(), at.getZ(), touched++ == 0 ? 0.9 : 0.5);

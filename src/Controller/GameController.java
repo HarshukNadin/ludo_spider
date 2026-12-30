@@ -191,7 +191,11 @@ public class GameController {
         switch (event.type()) {
             case ROLLED, NO_MOVE -> view.playSound(Sound.Effect.ROLL);
             // Ask once the piece has walked onto the Question square (EI-UI-10).
-            case QUESTION -> view.afterMoves(() -> { if (g == game && person) ask(g); });
+            case QUESTION -> view.afterMoves(() -> {
+                if (g != game) return;
+                view.playSound(Sound.Effect.QUESTION);
+                if (person) ask(g);
+            });
             // The push surprise (CR-06): ask after the piece arrived, like a question.
             case CHOOSE_OPPONENT -> view.afterMoves(() -> {
                 if (g == game && person) act(() -> g.chooseOpponent(view.askOpponent(g.getCurrentPlayer(), g.pushTargets())));

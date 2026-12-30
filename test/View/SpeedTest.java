@@ -52,10 +52,10 @@ class SpeedTest {
 
     @Test
     void aSoundCanStartLaterOrLeaveOutItsBeginning() {
-        byte[] s = new byte[2 * 44_100];
-        s[2 * 4_410] = 7;   // after 100 ms
+        byte[] s = new byte[4 * 44_100];
+        s[4 * 4_410] = 7;   // after 100 ms
         assertEquals(7, Sound.shifted(s, 100)[0]);
-        assertEquals(7, Sound.shifted(s, -50)[2 * (4_410 + 2_205)]);
+        assertEquals(7, Sound.shifted(s, -50)[4 * (4_410 + 2_205)]);
         assertEquals(0, Sound.shifted(s, 5000).length, "nothing is left");
     }
 }

@@ -14,7 +14,7 @@ class SoundTest {
     void everySoundIsShortAndNotEmpty() {
         for (Sound.Effect e : Sound.Effect.values()) {
             byte[] s = Sound.samples(e);
-            double seconds = s.length / 2 / 44_100.0;
+            double seconds = s.length / 4 / 44_100.0;
             assertTrue(seconds > 0.5 && seconds < 3.5, e + " lasts " + seconds + " s");
             boolean loud = false;
             for (int i = 0; i < s.length; i += 2) if (Math.abs((short) ((s[i] & 0xFF) | (s[i + 1] << 8))) > 3000) loud = true;
@@ -31,6 +31,38 @@ class SoundTest {
             int last = s.length - 2;
             assertTrue(Math.abs((short) ((s[last] & 0xFF) | (s[last + 1] << 8))) < 500, e + " ends quietly");
         }
+    }
+
+    @Test
+    void aStepIsHeardWhereTheSpiderIs() {
+        byte[] step = Sound.samples(Sound.Effect.STEP);
+        double[] left = power(Sound.placed(step, 1, -1, 1)), right = power(Sound.placed(step, 1, 1, 1)), back = power(Sound.placed(step, 1, 0, 0.45)), front = power(Sound.placed(step, 1, 0, 1));
+        assertTrue(left[0] > 4 * left[1], "on the left");
+        assertTrue(right[1] > 4 * right[0], "on the right");
+        assertTrue(front[0] > 2 * back[0], "softer at the back");
+        assertTrue(Sound.placed(step, 1.1, 0, 1).length < step.length, "a higher step is shorter");
+        assertEquals(0, Sound.placed(new byte[0], 1.1, 0, 1).length, "a missing sound stays quiet");
+    }
+
+    /** @return the power of the left and the right side */
+    private static double[] power(byte[] s) {
+        double[] p = new double[2];
+        for (int i = 0; i < s.length; i += 2) p[i / 2 % 2] += Math.pow((short) ((s[i] & 0xFF) | (s[i + 1] << 8)), 2);
+        return p;
+    }
+
+    @Test
+    void theBlowIsHeardWhenTheQueenKicks() {
+        byte[] s = Sound.samples(Sound.Effect.CAPTURE);
+        int loudest = 0, most = 0;
+        for (int i = 0; i < s.length; i += 2) {
+            int v = Math.abs((short) ((s[i] & 0xFF) | (s[i + 1] << 8)));
+            if (v > most) {
+                most = v;
+                loudest = i;
+            }
+        }
+        assertEquals(700, loudest / 4 / 44.1, 30, "the loudest moment, in ms");
     }
 
     @Test
