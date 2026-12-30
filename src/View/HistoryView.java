@@ -40,6 +40,7 @@ public class HistoryView extends JPanel {
     /** Builds the screen with an empty table. */
     public HistoryView() {
         super(new BorderLayout(0, 16));
+        Theme.paperList(order);
         Theme.bindKey(this, "ESCAPE", back);   // Esc goes back (CR-29)
         setBackground(Theme.INK);
         setBorder(BorderFactory.createEmptyBorder(24, 48, 32, 48));
@@ -126,7 +127,7 @@ public class HistoryView extends JPanel {
     public void showRecords(List<GameRecord> records) {
         table.setRowCount(0);
         for (GameRecord r : records)
-            table.addRow(new Object[] {r.gameId(), r.difficulty().csvName(), r.timestamp(), r.place(1), r.place(2), r.place(3), r.place(4), r.duration()});
+            table.addRow(new Object[] {r.gameId(), r.difficulty().csvName(), r.timestamp().replace(";", "  "), r.place(1), r.place(2), r.place(3), r.place(4), r.duration()});
         status.setForeground(Theme.MUTED);
         status.setText(records.isEmpty() ? "No games have been played yet. Finished games show up here."
                 : records.size() == 1 ? "1 finished game."

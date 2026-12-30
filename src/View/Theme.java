@@ -139,12 +139,55 @@ public final class Theme {
     }
 
     /**
+     * Gives a drop-down list the light paper color of the text fields, the same on every system.
+     *
+     * @param list the drop-down list
+     */
+    static void paperList(javax.swing.JComboBox<?> list) {
+        list.setUI(new javax.swing.plaf.basic.BasicComboBoxUI() {
+            @Override
+            protected JButton createArrowButton() {
+                JButton b = new javax.swing.plaf.basic.BasicArrowButton(javax.swing.SwingConstants.SOUTH, PAPER, PAPER, PANEL, PAPER);
+                b.setBorder(BorderFactory.createEmptyBorder());
+                return b;
+            }
+
+            @Override
+            public void paintCurrentValueBackground(Graphics g, java.awt.Rectangle r, boolean focus) {
+                g.setColor(focus ? mix(PAPER, FOCUS, 0.35f) : PAPER);
+                g.fillRect(r.x, r.y, r.width, r.height);
+            }
+
+            @Override
+            public void paintCurrentValue(Graphics g, java.awt.Rectangle r, boolean focus) { super.paintCurrentValue(g, r, false); }
+        });
+        list.setRenderer(new javax.swing.DefaultListCellRenderer() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> all, Object value, int index, boolean selected, boolean focus) {
+                super.getListCellRendererComponent(all, value, index, selected, false);
+                setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
+                setBackground(selected ? FOCUS : PAPER);
+                setForeground(INK);
+                return this;
+            }
+        });
+        list.setBackground(PAPER);
+        list.setForeground(INK);
+        list.setBorder(BorderFactory.createLineBorder(LINE));
+    }
+
+    /**
      * Gives a scroll pane a thin dark scroll bar that fits the ink-blue screens,
      * instead of the light default one.
      *
      * @param scroll the scroll pane to style
      */
     public static void darkScrollBars(JScrollPane scroll) {
+        javax.swing.JPanel corner = new javax.swing.JPanel();
+        corner.setBackground(INK);
+        scroll.setCorner(JScrollPane.UPPER_RIGHT_CORNER, corner);
         for (JScrollBar bar : new JScrollBar[] {scroll.getVerticalScrollBar(), scroll.getHorizontalScrollBar()}) {
             bar.setOpaque(false);
             bar.setUnitIncrement(16);
