@@ -86,11 +86,11 @@ Three features from SRS 1.8 (CR-32 to CR-34) and two QA tasks:
 - **Locale fix**: on a computer set to Turkish, Medium games and questions failed to load; found by PMD and fixed, with tests that run the game in Turkish.
 - **Automatic check**: every pull request builds the jar, runs all tests and runs PMD on GitHub (`.github/workflows/ci.yml`).
 
-The acceptance test is `docs/closure/acceptance_test.md`. There are 427 JUnit tests; one of them plays 900 random games and checks the rules after every step.
+The acceptance test is `docs/closure/acceptance_test.md`. There are 426 JUnit tests; one of them plays 900 random games and checks the rules after every step.
 
-**3D board** (CR-35, SRS 1.9, 28/12/2026): the board is a 3D scene in an anime style: a moonlit shrine garden with spiders as pieces, nests as castles and a die that bounces over the board. The spiders walk on eight legs, blink and look around while they wait. A queen spider sits in the corner and kicks captured spiders back to their castles. The models are made in Blender and the sounds in Python, both by scripts in `tools/`, so they can be changed and made again. During play no thread uses more than 50% of a core and the game stays under 1 GB, or 500 MB in the light version (PERF-6, measured on a MacBook Air).
+**3D board** (CR-35 and CR-40, SRS 1.12, 30/12/2026): the board is a 3D scene of black stone in a dark hall full of spider webs, with realistic spiders as pieces and a die that bounces over the board. The spiders walk on eight legs and look around or threaten while they wait. The mother spider sits in her web in the corner; she leaps on a captured spider, lifts it up and throws it back into its castle. All screens have the same dark look and there is background music. The models and their light are made in Blender by scripts in `tools/`. The sounds and the music were generated with ElevenLabs and are mixed by `tools/sound/mix_sounds.py`. During play no thread uses more than 50% of a core and the game stays under 1 GB, or 500 MB in the light version (PERF-6, measured on a MacBook Air).
 
-**Computer players, speed and a scene to touch** (CR-36 to CR-38, SRS 1.10, 28/12/2026): on the New game screen each player is a person or the computer, and a game can have only computers. The Speed button (or S) makes the game slow, normal, fast or very fast. The setup screen shows the 3D board of the chosen level; drag to look around, zoom with the wheel, the + and − buttons or the + and − keys (0 shows the whole board), and click the die, the spiders, the lanterns, the trees or the water. The Mute button is on the menu, the setup and the game screen. A six, the queen's attack, a spider that gets home and a winner get a short dramatic moment.
+**Computer players, speed and a scene to touch** (CR-36 to CR-38, SRS 1.10, 28/12/2026): on the New game screen each player is a person or the computer, and a game can have only computers. The Speed button (or S) makes the game slow, normal, fast or very fast. The setup screen shows the 3D board of the chosen level; drag to look around, zoom with the wheel, the + and − buttons or the + and − keys (0 shows the whole board), and click the die, the spiders, the mother spider or the lanterns. The Mute button is on the menu, the setup and the game screen. A six, the mother spider's attack, a spider that gets home and a winner get a short dramatic moment.
 
 ## Structure
 
@@ -101,7 +101,7 @@ src/
   View/        Swing screens: menu, how to play, setup, game, board, question dialog, end screen, history,
                statistics, login, question management; Walk (moves on the screen) and Sound;
                GameWindow (the JavaFX window), Board3D, ObjModel, Cel (colors) and Motion (movement) for the
-               3D board; models/, sounds/ and fonts/ (title font Shippori Mincho B1, SIL Open Font License)
+               3D board; models/, sounds/ and fonts/ (Cinzel, Rajdhani and Barlow, SIL Open Font License)
   Controller/  AppController and one controller per screen
 test/          JUnit 5 tests
 data/          questions.csv, game_history.csv (course format); the game adds questions.db, admin.csv, question_log.csv and saved_game.txt

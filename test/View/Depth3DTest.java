@@ -25,20 +25,4 @@ class Depth3DTest {
         assertTrue(dark(im, 0.5, 0.45) > 0.4);
         for (double y = 0; y <= 1; y += 0.1) assertEquals(dark(im, 0.2, y), dark(im, 0.8, y), 0.08);
     }
-
-    @Test
-    void aNestThrowsItsShadowToTheFront() {
-        WritableImage im = Depth3D.table(8, 1.2, List.of(new double[] {0, 0}));
-        double tall = 16 + 1.2;
-        assertTrue(dark(im, 0.5, (8 + 2.7) / tall) > 2 * dark(im, 0.5, (8 - 2.7) / tall), "in front of it and not behind it");
-        assertTrue(dark(im, 0.1, 0.1) < 0.1, "a square far away stays bright");
-    }
-
-    @Test
-    void theTableStandsInItsShadow() {
-        WritableImage im = Depth3D.water(2.6, 14.6, 8, 1.2);
-        assertTrue(dark(im, 0.5, 0.5) > 0.6, "under the table");
-        var light = im.getPixelReader().getColor((int) (256 * (0.5 + 2.6 / 68)), (int) (256 * (0.5 - 14.6 / 68)));
-        assertTrue(light.getBrightness() > 0.5 && light.getOpacity() > 0.4, "light around the moon");
-    }
 }

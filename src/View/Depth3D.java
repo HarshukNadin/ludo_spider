@@ -1,6 +1,5 @@
 package View;
 
-import java.util.List;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
 
@@ -10,8 +9,7 @@ import javafx.scene.paint.Color;
  */
 final class Depth3D {
     /** Half the width of the picture of the water, in squares. */
-    static final double WIDE = 34;
-    private static final Color DARK = Color.web("#1e0838"), WATER_LIGHT = Color.web("#5a49b8"), MIST = Color.web("#a79be8");
+    private static final Color DARK = Color.BLACK, MIST = Color.web("#8a8f9e");
 
     private Depth3D() { }
 
@@ -52,39 +50,6 @@ final class Depth3D {
     private static double segment(double x, double y, double ax, double ay, double bx, double by) {
         double dx = bx - ax, dy = by - ay, k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy)));
         return Math.hypot(x - ax - k * dx, y - ay - k * dy);
-    }
-
-    /**
-     * The shadows of the nests, and the table that gets darker toward the front, away from the moon.
-     *
-     * @param half  half the width of the table
-     * @param apron how much longer it is in front
-     * @param nests the middle of every castle
-     */
-    static WritableImage table(double half, double apron, List<double[]> nests) {
-        return picture(384, 416, (px, py) -> {
-            double x = (2 * px - 1) * half, z = half - py * (2 * half + apron), dark = 0.10 * Math.pow(py, 1.6);
-            double edge = Math.min(half - Math.abs(x), z + half + apron);
-            dark += 0.10 * Math.pow(Math.max(0, 1 - edge / 2.2), 2);
-            for (double[] n : nests) {
-                double thrown = Math.hypot(x - n[0] + 0.3, z - n[1] + 0.62), near = Math.hypot(x - n[0], z - n[1]);
-                dark = Math.max(dark, 0.44 * inside(thrown - 2.25, 0.9));
-                dark = Math.max(dark, 0.30 * inside(near - 2.45, 1.1));
-            }
-            return veil(DARK, dark);
-        });
-    }
-
-    /** The light of the moon on the water, and the shadow of the table in it. */
-    static WritableImage water(double moonX, double moonZ, double half, double apron) {
-        return picture(256, 256, (px, py) -> {
-            double x = (2 * px - 1) * WIDE, z = (1 - 2 * py) * WIDE;
-            double light = 0.62 * Math.pow(Math.max(0, 1 - Math.hypot(x - moonX, 0.8 * (z - moonZ)) / (WIDE * 0.86)), 1.5);
-            double dx = Math.abs(x + 0.9) - half - 0.4, dz = Math.abs(z + 1.6 + apron / 2) - half - apron / 2 - 0.4;
-            double shade = 0.85 * inside(Math.hypot(Math.max(dx, 0), Math.max(dz, 0)) + Math.min(0, Math.max(dx, dz)) - 0.6, 4.5);
-            double much = light * (1 - shade) + shade * 0.8;
-            return veil(much == 0 ? DARK : WATER_LIGHT.interpolate(DARK, shade * 0.8 / much), much);
-        });
     }
 
     /** A bank of mist: long, uneven, and without an edge. */

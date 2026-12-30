@@ -81,7 +81,7 @@ public class LoginView extends JPanel {
     }
 
     private static void row(JPanel form, GridBagConstraints c, int y, JLabel label, JTextComponent field) {
-        field.setFont(Theme.BODY);
+        Theme.typed(field, Theme.BODY);
         field.setBackground(Theme.PAPER);
         field.setForeground(Theme.INK);
         field.setCaretColor(Theme.INK);

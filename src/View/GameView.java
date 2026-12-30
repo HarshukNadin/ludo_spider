@@ -50,26 +50,24 @@ import Model.Question;
 public class GameView extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    /** When the blow is in capture.wav; the queen on the 3D board hits at the same time. */
-    private static final int BLOW_MS = 700;
 
     private final BoardPanel board = new BoardPanel();
     private final JLabel difficulty = Theme.label(" ", Theme.SMALL, Theme.MUTED);
 
     private final Card turnCard = new Card();
-    private final JLabel turnOf = Theme.label("Turn of", Theme.SMALL, Color.WHITE);
-    private final JLabel turnName = Theme.label(" ", Theme.TITLE.deriveFont(28f), Color.WHITE);
-    private final JLabel turnColor = Theme.label(" ", Theme.SMALL, Color.WHITE);
+    private final JLabel turnOf = Theme.label("Turn of", Theme.SMALL, Theme.TEXT);
+    private final JLabel turnName = Theme.label(" ", Theme.TITLE.deriveFont(28f), Theme.TEXT);
+    private final JLabel turnColor = Theme.label(" ", Theme.SMALL, Theme.TEXT);
     private final DiceFace normalDie = new DiceFace(false);
-    private final JLabel times = Theme.label("×", Theme.HEADING, Color.WHITE);
+    private final JLabel times = Theme.label("×", Theme.HEADING, Theme.TEXT);
     private final DiceFace boostDie = new DiceFace(true);
-    private final JLabel move = Theme.label(" ", Theme.HEADING, Color.WHITE);
-    private final JLabel instruction = Theme.label(" ", Theme.BODY_BOLD, Color.WHITE);
+    private final JLabel move = Theme.label(" ", Theme.HEADING, Theme.TEXT);
+    private final JLabel instruction = Theme.label(" ", Theme.BODY_BOLD, Theme.TEXT);
     private final JButton roll = Theme.primary("Roll dice");
     private final JButton next = Theme.primary("Next player");
     private final JButton[] pieceButtons = new JButton[Player.PIECES];
     private final JPanel pieceRow = transparent(new GridLayout(1, Player.PIECES, 6, 0));
-    private final JLabel shortcut = Theme.label(" ", Theme.SMALL, Color.WHITE);
+    private final JLabel shortcut = Theme.label(" ", Theme.SMALL, Theme.TEXT);
 
     private final JPanel playerRows = transparent(null);
     private final JTextArea log = new JTextArea();
@@ -83,8 +81,7 @@ public class GameView extends JPanel {
     /** Changes how fast the game goes; also kept until the application closes (CR-37). */
     private final JButton speed = Theme.secondary(" ");
     /** Stands where the buttons are while the computer plays, so nothing jumps. */
-    private final JLabel computerPlays = Theme.label("•  •  •", Theme.HEADING, Color.WHITE);
-    private final List<JLabel> turnTexts = List.of(turnOf, turnName, turnColor, times, move, instruction, shortcut, computerPlays);
+    private final JLabel computerPlays = Theme.label("•  •  •", Theme.HEADING, Theme.TEXT);
 
     /** Builds the screen; it shows a game once {@link #render} is called. */
     public GameView() {
@@ -99,7 +96,7 @@ public class GameView extends JPanel {
 
         JPanel top = transparent(new BorderLayout());
         JPanel topButtons = transparent(new GridLayout(1, 3, 6, 0));
-        board.onCapture(() -> Sound.playFor(Sound.Effect.CAPTURE, BLOW_MS));
+        board.onCapture(() -> Sound.playFor(Sound.Effect.CAPTURE, Board3D.GRAB_MS));
         board.onDieClick(() -> roll.doClick(0));   // does nothing while the button is off
         for (JButton b : List.of(quit, pause, mute)) {
             b.setFont(Theme.SMALL);
@@ -273,10 +270,7 @@ public class GameView extends JPanel {
         Difficulty d = game.getDifficulty();
         difficulty.setText(name(d.name()) + " board");
 
-        Color color = over ? Theme.PANEL : Colors.of(p.getColor());
-        Color text = readableOn(color);
-        turnCard.color = color;
-        turnTexts.forEach(l -> l.setForeground(text));
+        turnCard.accent = over ? null : Colors.of(p.getColor());
         turnOf.setText(over ? "Game over" : "Turn of");
         turnName.setText(over ? game.getFinishOrder().get(0).getName() + " won" : p.getName());
         turnColor.setText(over ? " " : name(p.getColor().name()) + " pieces");
@@ -323,6 +317,7 @@ public class GameView extends JPanel {
 
         showPlayers(game);
         if (message != null && !message.isBlank()) log.insert(message + "\n\n", 0);
+        log.setFont(Theme.styled(log.getText(), Theme.SMALL));
         log.setCaretPosition(0);
         // Keep the focus on the screen itself, so Space rolls instead of pressing a focused button.
         requestFocusInWindow();
@@ -336,7 +331,7 @@ public class GameView extends JPanel {
             boolean active = pl == game.getCurrentPlayer() && game.getPhase() != GamePhase.GAME_OVER;
             PlayerRow row = new PlayerRow(Colors.of(pl.getColor()), active);
             row.add(new Dot(Colors.of(pl.getColor()), active), BorderLayout.WEST);
-            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b>" + (pl.isComputer() && !pl.getName().startsWith("Computer") ? " <span style='font-size:9pt; color:#CDB3B0'>computer</span>" : "") + "<br><span style='font-size:9pt; color:#CDB3B0'>"
+            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b>" + (pl.isComputer() && !pl.getName().startsWith("Computer") ? " <span style='font-size:9pt; color:#B3A994'>computer</span>" : "") + "<br><span style='font-size:9pt; color:#B3A994'>"
                     + castle + " in castle, " + onBoard + " on board, " + home + " home</span></html>",
                     Theme.SMALL, Theme.TEXT), BorderLayout.CENTER);
             // The four pieces at a glance: faded in the castle, full color on the board, a gold ring when home.
@@ -350,12 +345,6 @@ public class GameView extends JPanel {
 
     private static long count(Player p, PieceState state) {
         return p.getPieces().stream().filter(x -> x.getState() == state).count();
-    }
-
-    /** Dark text on light colors (yellow), white text on the others. */
-    private static Color readableOn(Color bg) {
-        double lum = 0.299 * bg.getRed() + 0.587 * bg.getGreen() + 0.114 * bg.getBlue();
-        return lum > 160 ? Theme.INK : Color.WHITE;
     }
 
     private static String name(String upper) {
@@ -651,10 +640,12 @@ public class GameView extends JPanel {
         Dialogs.ask(this, "Save the game", "The game could not be saved: " + reason + "\nYou are still in the game.", "OK");
     }
 
-    /** A rounded panel in one color, a little lighter at the top, with a soft shadow under it. */
+    /** A plate of black stone in a thin gold frame, with a web in its corner. With an accent it glows in that color. */
     private static class Card extends JPanel {
         private static final long serialVersionUID = 1L;
-        Color color = Theme.PANEL;
+        private static final double CORNER = 12;
+        /** The color of the player whose turn it is, or null. */
+        Color accent;
 
         Card() { setOpaque(false); }
 
@@ -662,26 +653,45 @@ public class GameView extends JPanel {
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             int w = getWidth(), h = getHeight();
-            g.setColor(new Color(0, 0, 0, 50));
-            g.fillRoundRect(1, 4, w - 2, h - 4, 18, 18);
-            g.setPaint(new java.awt.GradientPaint(0, 0, Depth.light(color, 0.08f), 0, h, Depth.dark(color, 0.06f)));
-            g.fillRoundRect(0, 0, w, h - 3, 18, 18);
-            // A manga panel: screentone that gets lighter away from the corner, and an ink frame.
-            java.awt.Shape all = g.getClip();
-            g.clip(new java.awt.geom.RoundRectangle2D.Double(0, 0, w, h - 3, 18, 18));
-            g.setColor(new Color(255, 255, 255, 46));
-            for (int row = 0; row * 6 < 130; row++)
-                for (int x = w - (row % 2) * 6; x > w - 170; x -= 12) {
-                    double r = 4.6 * (1 - Math.hypot(w - x, row * 6.0) / 165);
-                    if (r > 0.5) g.fill(new java.awt.geom.Ellipse2D.Double(x - r, row * 6 - r, 2 * r, 2 * r));
-                }
-            g.setClip(all);
-            g.setColor(Depth.INK);
-            g.setStroke(new java.awt.BasicStroke(2.5f));
-            g.drawRoundRect(1, 1, w - 3, h - 6, 17, 17);
+            java.awt.Shape plate = Frame.cut(1, 1, w - 2.0, h - 2.0, CORNER);
+            g.setPaint(new java.awt.GradientPaint(0, 0, new Color(27, 26, 31, 236), 0, h, new Color(11, 10, 13, 236)));
+            g.fill(plate);
+            Graphics2D in = (Graphics2D) g.create();
+            in.clip(plate);
+            if (accent != null) {
+                in.setPaint(new java.awt.RadialGradientPaint(0, 0, Math.max(w, h) * 1.05f, new float[] {0, 0.55f, 1},
+                        new Color[] {clear(accent, 170), clear(accent, 60), clear(accent, 0)}));
+                in.fillRect(0, 0, w, h);
+                in.setColor(Depth.light(accent, 0.25f));
+                in.fillRect(0, 0, 4, h);
+            }
+            web(in, w);
+            in.dispose();
+            g.setPaint(new java.awt.GradientPaint(0, 0, accent == null ? Frame.GOLD : Depth.light(accent, 0.4f), 0, h, Frame.GOLD_DARK));
+            g.setStroke(new java.awt.BasicStroke(1.2f));
+            g.draw(plate);
             g.dispose();
         }
+
+        /** Threads from the upper right corner. */
+        private static void web(Graphics2D g, int w) {
+            g.setStroke(new java.awt.BasicStroke(0.9f));
+            for (int i = 0; i <= 5; i++) {
+                double a = Math.PI / 2 + Math.PI / 10 * i;
+                g.setColor(new Color(236, 226, 204, 46));
+                g.draw(new java.awt.geom.Line2D.Double(w, 0, w + 92 * Math.cos(a), 92 * Math.sin(a)));
+                for (int ring = 1; ring <= 5 && i > 0; ring++) {
+                    double r = 16.5 * ring, b = a - Math.PI / 10, m = a - Math.PI / 20;
+                    g.setColor(new Color(236, 226, 204, 50 - 7 * ring));
+                    g.draw(new java.awt.geom.QuadCurve2D.Double(w + r * Math.cos(b), r * Math.sin(b), w + 0.88 * r * Math.cos(m), 0.88 * r * Math.sin(m),
+                            w + r * Math.cos(a), r * Math.sin(a)));
+                }
+            }
+        }
+
+        private static Color clear(Color c, int alpha) { return new Color(c.getRed(), c.getGreen(), c.getBlue(), alpha); }
     }
 
     /** One line of the players list; the active player's line is lit, with a bar in their color. */
@@ -714,7 +724,7 @@ public class GameView extends JPanel {
     /** A player's four pieces as small spiders, so the race can be read at a glance. */
     static class PieceStrip extends JComponent {
         private static final long serialVersionUID = 1L;
-        private static final Color GOLD = new Color(0xE8B923);
+        private static final Color GOLD = new Color(0xE0B25C);
         private final Color color;
         private final List<PieceState> states;
 

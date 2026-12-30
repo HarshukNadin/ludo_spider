@@ -79,7 +79,7 @@ public class EndView extends JPanel {
         add(both);
     }
 
-    /** The winner's spider in front of the moon, with a crown. */
+    /** The winner's spider on a web of gold, in the light of its color. */
     private static final class Champion extends JComponent {
         private static final long serialVersionUID = 1L;
         private static final int SIZE = 300;
@@ -97,27 +97,31 @@ public class EndView extends JPanel {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.translate((getWidth() - SIZE) / 2, (getHeight() - SIZE) / 2);
-            g.setColor(new Color(0xFFF0C8));
-            g.fillOval(10, 10, SIZE - 20, SIZE - 20);
-            g.setColor(new Color(0xF5DCA8));
-            g.fillOval(64, 52, 30, 30);
-            g.fillOval(212, 66, 44, 44);
-            g.fillOval(38, 128, 22, 22);
+            double m = SIZE / 2.0;
             if (color != null) {
-                Depth.spider(g, SIZE / 2.0, 186, 210, color, 0, false);
-                crown(g, SIZE / 2, 98);
+                g.setPaint(new java.awt.RadialGradientPaint((float) m, (float) m, (float) m, new float[] {0, 1},
+                        new Color[] {new Color(color.getRed(), color.getGreen(), color.getBlue(), 150), new Color(color.getRed(), color.getGreen(), color.getBlue(), 0)}));
+                g.fillOval(0, 0, SIZE, SIZE);
             }
+            web(g, m);
+            if (color != null) Depth.spider(g, m, m, 230, color, 0, false);
             g.dispose();
         }
 
-        private static void crown(Graphics2D g, int x, int y) {
-            java.awt.Polygon p = new java.awt.Polygon(new int[] {-34, -40, -19, 0, 19, 40, 34}, new int[] {0, -40, -20, -50, -20, -40, 0}, 7);
-            p.translate(x, y);
-            g.setPaint(new java.awt.GradientPaint(0, y - 50f, Frame.GOLD_LIGHT, 0, y, new Color(0xC98F3C)));
-            g.fill(p);
-            g.setColor(Depth.INK);
-            g.setStroke(new java.awt.BasicStroke(4f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
-            g.draw(p);
+        private static void web(Graphics2D g, double m) {
+            int threads = 14;
+            for (int i = 0; i < threads; i++) {
+                double a = 2 * Math.PI * i / threads, b = 2 * Math.PI * (i + 1) / threads, c = (a + b) / 2;
+                g.setColor(Frame.GOLD);
+                g.setStroke(new java.awt.BasicStroke(1.6f));
+                g.draw(new java.awt.geom.Line2D.Double(m, m, m + (m - 4) * Math.cos(a), m + (m - 4) * Math.sin(a)));
+                g.setStroke(new java.awt.BasicStroke(1.1f));
+                for (int ring = 1; ring <= 7; ring++) {
+                    double r = (m - 14) * ring / 7;
+                    g.draw(new java.awt.geom.QuadCurve2D.Double(m + r * Math.cos(a), m + r * Math.sin(a), m + 0.9 * r * Math.cos(c), m + 0.9 * r * Math.sin(c),
+                            m + r * Math.cos(b), m + r * Math.sin(b)));
+                }
+            }
         }
     }
 

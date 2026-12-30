@@ -18,11 +18,11 @@ import javax.swing.JLabel;
 import javax.swing.SwingConstants;
 
 /**
- * The crafted parts of the screens (EI-UI-9): buttons in a gold frame with cut corners, titles that look carved,
+ * The crafted parts of the screens (EI-UI-9): stone plates in a thin gold frame with cut corners, titles in old gold,
  * and key caps. Everything is drawn here, without pictures, so it is sharp in every size.
  */
 final class Frame {
-    static final Color GOLD = new Color(0xE3BE6E), GOLD_LIGHT = new Color(0xFFE9B0), GOLD_DARK = new Color(0x8A5A34);
+    static final Color GOLD = new Color(0xC99A4A), GOLD_LIGHT = new Color(0xFFD993), GOLD_DARK = new Color(0x6B4C22);
     /** A button lower than this has no room for the second line and the knots in its corners. */
     private static final int LARGE = 44;
 
@@ -60,24 +60,24 @@ final class Frame {
         double corner = large ? 9 : 6;
         Shape edge = cut(1, 1, w - 2.0, h - 2.0, corner);
         g.setPaint(new LinearGradientPaint(0, 0, 0, Math.max(1, h), new float[] {0, 0.5f, 1},
-                new Color[] {Theme.mix(fill, Color.WHITE, 0.09f), fill, Theme.mix(fill, Color.BLACK, 0.16f)}));
+                new Color[] {Theme.mix(fill, Color.WHITE, 0.07f), fill, Theme.mix(fill, Color.BLACK, 0.38f)}));
         g.fill(edge);
         if (lit && on) {
-            g.setPaint(new LinearGradientPaint(0, 0, 0, Math.max(1, h), new float[] {0.3f, 1}, new Color[] {new Color(227, 190, 110, 0), new Color(227, 190, 110, 92)}));
+            g.setPaint(new LinearGradientPaint(0, 0, 0, Math.max(1, h), new float[] {0.3f, 1}, new Color[] {new Color(255, 120, 30, 0), new Color(255, 120, 30, 88)}));
             g.fill(edge);
         }
         if (!on) g.setComposite(AlphaComposite.SrcOver.derive(0.35f));
-        g.setStroke(new BasicStroke(3.2f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+        g.setStroke(new BasicStroke(2.6f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
         g.setColor(Depth.INK);
         g.draw(edge);
         Color top = focus || lit ? GOLD_LIGHT : GOLD, below = focus || lit ? GOLD : GOLD_DARK;
         g.setPaint(new LinearGradientPaint(0, 0, 0, Math.max(1, h), new float[] {0, 1}, new Color[] {top, below}));
-        g.setStroke(new BasicStroke(focus ? 2.4f : 1.4f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
+        g.setStroke(new BasicStroke(focus ? 2.2f : 1.1f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER));
         g.draw(edge);
         if (large) {
             // With the keyboard on it both lines are bright, on a light button dark, so it can be told from the others.
             Color thin = fill.getRed() > 160 ? GOLD_DARK : GOLD_LIGHT;
-            g.setColor(focus ? thin : new Color(GOLD.getRed(), GOLD.getGreen(), GOLD.getBlue(), lit ? 150 : 70));
+            g.setColor(focus ? thin : new Color(GOLD.getRed(), GOLD.getGreen(), GOLD.getBlue(), lit ? 120 : 38));
             g.setStroke(new BasicStroke(focus ? 2f : 1f));
             g.draw(cut(5.5, 5.5, w - 11.0, h - 11.0, corner - 2));
             for (int i = 0; i < 4; i++) knot(g, i % 2 == 0 ? 6 : w - 6, i < 2 ? 6 : h - 6, lit || focus ? GOLD_LIGHT : GOLD);
@@ -94,7 +94,7 @@ final class Frame {
         g.fill(turn.createTransformedShape(new Rectangle2D.Double(x - 2.4, y - 2.4, 4.8, 4.8)));
     }
 
-    /** A title that looks carved: ivory above, gold below, with a dark edge and light on the upper side of the letters. */
+    /** A title in old gold: bone above, bronze below, with a glow like hot metal behind it. */
     static final class Title extends JLabel {
         private static final long serialVersionUID = 1L;
         private static final int EDGE = 5;
@@ -120,6 +120,9 @@ final class Frame {
         }
 
         @Override
+        public Dimension getPreferredSize() { return Theme.roomy(super.getPreferredSize()); }
+
+        @Override
         protected void paintComponent(Graphics g0) {
             if (getText().isBlank()) return;
             Graphics2D g = (Graphics2D) g0.create();
@@ -128,21 +131,19 @@ final class Frame {
             double up = getFontMetrics(getFont()).getAscent();
             Shape letters = new TextLayout(getText(), getFont(), g.getFontRenderContext()).getOutline(AffineTransform.getTranslateInstance(1, up));
             Rectangle2D box = letters.getBounds2D();
-            g.translate(0, 3);
-            g.setColor(new Color(0, 0, 0, 90));
-            g.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.draw(letters);
-            g.translate(0, -3);
-            g.setColor(Depth.INK);
-            g.draw(letters);
-            g.setPaint(new LinearGradientPaint(0, (float) box.getMinY(), 0, (float) box.getMaxY(), new float[] {0, 0.45f, 0.72f, 1},
-                    new Color[] {Color.WHITE, new Color(0xFBEFD4), GOLD, new Color(0xB98242)}));
+            // A glow like hot metal behind the letters, then the shadow, then the gold itself.
+            for (int glow = 9; glow >= 3; glow -= 3) {
+                g.setColor(new Color(255, 120, 30, 13));
+                g.setStroke(new BasicStroke(glow, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.draw(letters);
+            }
+            g.translate(0, 2.5);
+            g.setColor(new Color(0, 0, 0, 200));
             g.fill(letters);
-            g.clip(letters);
-            g.translate(0, 1.2);
-            g.setColor(new Color(255, 255, 255, 150));
-            g.setStroke(new BasicStroke(1f));
-            g.draw(letters);
+            g.translate(0, -2.5);
+            g.setPaint(new LinearGradientPaint(0, (float) box.getMinY(), 0, (float) box.getMaxY(), new float[] {0, 0.48f, 0.52f, 1},
+                    new Color[] {new Color(0xFFF3D6), new Color(0xE2C48C), new Color(0xB98A45), new Color(0x7E5525)}));
+            g.fill(letters);
             g.dispose();
         }
     }

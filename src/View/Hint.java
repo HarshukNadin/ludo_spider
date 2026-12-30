@@ -27,13 +27,13 @@ final class Hint {
     /** @param scene the 3D scene it belongs to */
     Hint(SubScene scene) {
         this.scene = scene;
-        paper.setFill(Color.web("#f3ead6"));
-        paper.setStroke(Color.web("#1a0a1e"));
-        paper.setStrokeWidth(1.5);
-        paper.setArcWidth(12);
-        paper.setArcHeight(12);
+        paper.setFill(Color.web("#121115"));
+        paper.setStroke(Color.web("#c99a4a"));
+        paper.setStrokeWidth(1);
+        paper.setArcWidth(4);
+        paper.setArcHeight(4);
         words.setFont(Font.font(13));
-        words.setFill(Color.web("#5c1a36"));
+        words.setFill(Color.web("#f1e9d8"));
         node.setMouseTransparent(true);
         node.setVisible(false);
         wait.setOnFinished(e -> node.setVisible(text != null && scene.isVisible()));

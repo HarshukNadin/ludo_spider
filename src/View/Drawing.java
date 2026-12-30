@@ -15,7 +15,7 @@ import javafx.scene.transform.Transform;
  * whole of it, and not once for every part and every ink line, which is what costs the processor time.
  */
 final class Drawing {
-    private static final Color INK = Color.web("#1a0a1e");
+    private static final Color INK = Color.web("#050406");
     private final List<ObjModel> parts = new ArrayList<>();
     private final List<Integer> lines = new ArrayList<>();
     private final List<Cel.Tone> tones = new ArrayList<>();

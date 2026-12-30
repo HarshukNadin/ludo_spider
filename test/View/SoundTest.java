@@ -15,7 +15,7 @@ class SoundTest {
         for (Sound.Effect e : Sound.Effect.values()) {
             byte[] s = Sound.samples(e);
             double seconds = s.length / 4 / 44_100.0;
-            assertTrue(seconds > 0.5 && seconds < 3.5, e + " lasts " + seconds + " s");
+            assertTrue(seconds > 0.5 && seconds < (e == Sound.Effect.WIN ? 9.5 : 3.5), e + " lasts " + seconds + " s");
             boolean loud = false;
             for (int i = 0; i < s.length; i += 2) if (Math.abs((short) ((s[i] & 0xFF) | (s[i + 1] << 8))) > 3000) loud = true;
             assertTrue(loud, e + " can be heard");
@@ -52,17 +52,23 @@ class SoundTest {
     }
 
     @Test
-    void theBlowIsHeardWhenTheQueenKicks() {
-        byte[] s = Sound.samples(Sound.Effect.CAPTURE);
-        int loudest = 0, most = 0;
+    void theGripAndTheSlamAreHeardAtTheirMoments() {
+        assertEquals(Board3D.GRAB_MS, loudest(Sound.Effect.CAPTURE), 30, "the queen takes the spider");
+        assertEquals(Board3D.SLAM_MS, loudest(Sound.Effect.SLAM), 30, "it hits the ground");
+    }
+
+    /** @return when the loudest moment of a sound is, in ms */
+    private static double loudest(Sound.Effect e) {
+        byte[] s = Sound.samples(e);
+        int at = 0, most = 0;
         for (int i = 0; i < s.length; i += 2) {
             int v = Math.abs((short) ((s[i] & 0xFF) | (s[i + 1] << 8)));
             if (v > most) {
                 most = v;
-                loudest = i;
+                at = i;
             }
         }
-        assertEquals(700, loudest / 4 / 44.1, 30, "the loudest moment, in ms");
+        return at / 4 / 44.1;
     }
 
     @Test

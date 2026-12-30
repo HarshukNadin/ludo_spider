@@ -123,10 +123,4 @@ class ObjModelTest {
         assertEquals(6, d.mesh().getPoints().get(18), 1e-6, "which was moved");
     }
 
-    @Test
-    void screentoneLeavesOutWhatHasNoSize() {
-        ObjModel half = new Flat().tone(-2, -2, 2, 2, 0.5, (x, z) -> x < 0 ? 0 : 0.1).model();
-        assertTrue(half.faces().length > 0);
-        for (int i = 0; i < half.points().length; i += 3) assertTrue(half.points()[i] > -0.11, "nothing on the left");
-    }
 }

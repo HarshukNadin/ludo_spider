@@ -1,0 +1,92 @@
+{
+ "bell": {
+  "generation_id": "oOdEegmLPwboEuuwgpPB",
+  "prompt": "Huge bronze temple bell struck once, dark warm resonance, long decay",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "boom1": {
+  "generation_id": "d4YWwREQ1AL2gSPeO0YW",
+  "prompt": "Massive deep impact boom, heavy sub bass hit, long dark tail",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "boom2": {
+  "generation_id": "geajSuSVUqva9ElP3DBv",
+  "prompt": "Massive deep impact boom, heavy sub bass hit, long dark tail",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "click": {
+  "generation_id": "WH5JgLfjj48VlvKkfOIj",
+  "prompt": "Interface button click, short precise low metallic tick, premium",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "crack": {
+  "generation_id": "WK7XTuA2sSucdpDTuytL",
+  "prompt": "Hard shell cracking under a violent strike, sharp dry crunch, close-mic",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "crystal": {
+  "generation_id": "owkd2qjptQmZ3AXcZEMR",
+  "prompt": "Dark crystal shattering, low glassy burst with a long shimmering tail",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "dice2": {
+  "generation_id": "puBYs9hoCT6vukKeTlhJ",
+  "prompt": "One heavy stone die thrown on a thick black marble slab, deep weighty impacts, three slowing bounces, then it settles, close-mic, dark stone hall echo",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "dread": {
+  "generation_id": "A9D98b1FXN4Xe6FGINHK",
+  "prompt": "Dark reversed swell rising into one low ominous bowed drone hit",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "hiss": {
+  "generation_id": "HGkJvPDRaNhvsoCZowQI",
+  "prompt": "Giant creature hissing aggressively, breathy throat rattle, loud, close-mic",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "night": {
+  "generation_id": "JMI51Hst41FO0rOEdwjt",
+  "prompt": "Night wind through a stone temple, distant water drips, low steady rumble",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "right": {
+  "generation_id": "6jlW2n885m7TW39u2hqg",
+  "prompt": "Success confirmation, two low elegant glass and metal chime notes rising, clean, reverberant",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "silk": {
+  "generation_id": "ZTmXLN47ZU3vaBjU0E8Q",
+  "prompt": "Taut silk cable whipping downward, airy whoosh with a stretched creak",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "skitter": {
+  "generation_id": "ZINBzGzeSFRRi0VoCz6K",
+  "prompt": "Many hard insect claws skittering very fast across a stone floor, loud, dry clicks",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "stone1": {
+  "generation_id": "J7XhlzSBsEuoyeDJe54J",
+  "prompt": "Heavy stone block dropped once on a thick marble slab, deep solid thud, close-mic",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "stone2": {
+  "generation_id": "SnQqtYIbnNdbCOajksje",
+  "prompt": "Heavy stone block dropped once on a thick marble slab, deep solid thud, close-mic",
+  "model": "eleven_text_to_sound_v3"
+ },
+ "theme": {
+  "generation_id": "dU1UN9sYi5A6OpGJRDRD",
+  "prompt": "Dark cinematic game menu theme, instrumental, slow 60 bpm, D minor. Low bowed cello drone, deep taiko hits far apart, sparse plucked koto, breathy shakuhachi, distant metallic scrapes, sub bass. Tense, elegant, predatory, adult. No drums groove, no vocals, steady level so it can loop.",
+  "model": "eleven_music_v2_5"
+ },
+ "victory": {
+  "generation_id": "FFvSqGEV7LIJ24tu2cix",
+  "prompt": "Short victory ending for a dark epic game, instrumental. Huge taiko strike, low brass and choir-like strings rise from D minor to a proud D major chord, bronze bell on top, then a long decay. No vocals.",
+  "model": "eleven_music_v2_5"
+ },
+ "wrong": {
+  "generation_id": "LBoKCwHQr8EyPfOrIGdE",
+  "prompt": "Failure hit, low detuned brass stab falling in pitch, dull and heavy",
+  "model": "eleven_text_to_sound_v3"
+ }
+}

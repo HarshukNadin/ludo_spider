@@ -116,7 +116,7 @@ public class QuestionManagementView extends JPanel {
         left.add(filter);
         JLabel searchLabel = Theme.label("Search", Theme.BODY_BOLD, Theme.MUTED);
         searchLabel.setLabelFor(search);
-        search.setFont(Theme.BODY);
+        Theme.typed(search, Theme.BODY);
         search.setBackground(Theme.PAPER);
         search.setForeground(Theme.INK);
         search.setCaretColor(Theme.INK);
@@ -166,7 +166,7 @@ public class QuestionManagementView extends JPanel {
                 setHorizontalAlignment(LEFT);
                 setBackground(Theme.INK);
                 setForeground(Theme.MUTED);
-                setFont(Theme.BODY_BOLD);
+                setFont(Theme.styled(getText(), Theme.BODY_BOLD));
                 setBorder(BorderFactory.createCompoundBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.LINE),
                         BorderFactory.createEmptyBorder(6, 8, 6, 8)));
                 return this;
@@ -180,6 +180,7 @@ public class QuestionManagementView extends JPanel {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object v, boolean sel, boolean focus, int r, int c) {
                 super.getTableCellRendererComponent(t, v, sel, focus, r, c);
+                setFont(Theme.styled(getText(), t.getFont()));
                 setHorizontalAlignment(LEFT);
                 setBorder(BorderFactory.createEmptyBorder(0, 8, 0, 8));
                 setToolTipText(v == null ? null : v.toString());
@@ -241,7 +242,8 @@ public class QuestionManagementView extends JPanel {
 
     private static void field(JPanel form, GridBagConstraints c, int x, int y, String name, Component input, int width) {
         JLabel l = Theme.label(name, Theme.BODY_BOLD, Theme.MUTED);
-        input.setFont(Theme.BODY);
+        if (input instanceof javax.swing.text.JTextComponent typed) Theme.typed(typed, Theme.BODY);
+        else input.setFont(Theme.BODY);
         if (input instanceof JTextField f) {
             f.setBackground(Theme.PAPER);
             f.setForeground(Theme.INK);

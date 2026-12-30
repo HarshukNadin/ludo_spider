@@ -19,8 +19,8 @@ import java.awt.geom.RoundRectangle2D;
  * top left. Everything is still drawn top-down on the same grid, so clicking a piece works as before.
  */
 final class Depth {
-    /** The lines of the anime drawings. */
-    static final Color INK = new Color(0x1A0A1E);
+    /** The dark edge around drawn things. */
+    static final Color INK = new Color(0x060507);
     private Depth() {}
 
     private static final Color SHADOW = new Color(0, 0, 0, 70);
@@ -133,7 +133,7 @@ final class Depth {
     }
 
     /**
-     * A spider standing on its square, seen from above (CR-35): eight legs, a head with two eyes, and an
+     * A spider standing on its square, seen from above (CR-35): eight legs, a head, and an
      * abdomen with the piece number on it.
      *
      * @param cx      middle of the square
@@ -153,32 +153,39 @@ final class Depth {
         }
         g.setColor(SHADOW);
         g.fill(new Ellipse2D.Double(cx - d * 0.24, cy - d * 0.2, d * 0.56, d * 0.56));
-        // Drawn like the 3D pieces: flat colors, an ink line, a big head with big eyes, and darker lower legs.
-        double line = Math.max(0.9, d * 0.035);
-        double[][] legs = {{0.26, 0.20, 0.36, 0.46}, {0.34, 0.08, 0.48, 0.18}, {0.34, -0.10, 0.48, -0.16}, {0.27, -0.22, 0.38, -0.42}};
+        // Long thin legs with high knees, a small head and a big body with a glowing mark, like the 3D pieces.
+        double[][] legs = {{0.25, 0.30, 0.20, 0.50}, {0.37, 0.16, 0.49, 0.33}, {0.38, -0.10, 0.50, -0.26}, {0.28, -0.30, 0.31, -0.50}};
         for (int pass = 0; pass < 2; pass++) {
-            float thick = (float) (d * 0.07 + (pass == 0 ? 2 * line : 0));
-            g.setStroke(new BasicStroke(thick, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             for (int side = -1; side <= 1; side += 2) {
-                for (double[] l : legs) {
+                for (int i = 0; i < legs.length; i++) {
+                    double[] l = legs[i];
                     double kx = cx + side * d * l[0], ky = cy + d * l[1];
-                    g.setColor(pass == 0 ? INK : Theme.mix(col, INK, 0.4f));
-                    g.draw(new java.awt.geom.Line2D.Double(kx, ky, cx + side * d * l[2], cy + d * l[3]));
-                    g.setColor(pass == 0 ? INK : col);
-                    g.draw(new java.awt.geom.Line2D.Double(cx, cy + d * 0.05, kx, ky));
+                    java.awt.geom.Line2D thigh = new java.awt.geom.Line2D.Double(cx + side * d * 0.05, cy + d * (0.20 - 0.06 * i), kx, ky);
+                    java.awt.geom.Line2D shin = new java.awt.geom.Line2D.Double(kx, ky, cx + side * d * l[2], cy + d * l[3]);
+                    g.setColor(pass == 0 ? INK : Theme.mix(col, Color.BLACK, 0.12f));
+                    g.setStroke(new BasicStroke((float) (d * (pass == 0 ? 0.095 : 0.055)), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.draw(thigh);
+                    g.setColor(pass == 0 ? INK : Theme.mix(col, Color.BLACK, 0.34f));
+                    g.setStroke(new BasicStroke((float) (d * (pass == 0 ? 0.07 : 0.034)), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.draw(shin);
                 }
             }
         }
         g.setStroke(new BasicStroke(1f));
-        ball(g, cx, cy - d * 0.13, d * 0.23, line, col);
-        ball(g, cx, cy + d * 0.18, d * 0.22, line, col);
-        for (int side = -1; side <= 1; side += 2) {
-            double ex = cx + side * d * 0.1, ey = cy + d * 0.2, r = d * 0.075;
-            g.setColor(INK);
-            g.fill(new Ellipse2D.Double(ex - r, ey - r * 1.15, 2 * r, 2.3 * r));
-            g.setColor(Color.WHITE);
-            g.fill(new Ellipse2D.Double(ex - r * 0.1, ey - r * 0.9, r * 0.8, r * 0.8));
+        shell(g, cx, cy + d * 0.17, d * 0.125, d * 0.14, col);
+        shell(g, cx, cy - d * 0.14, d * 0.20, d * 0.245, col);
+        g.setColor(light(col, 0.62f));
+        if (number <= 0) for (int i = 0; i < 3; i++) {
+            double r = d * (0.05 - 0.011 * i);
+            Polygon mark = new Polygon(new int[] {(int) Math.round(8 * r), 0, (int) Math.round(-8 * r), 0},
+                    new int[] {0, (int) Math.round(12 * r), 0, (int) Math.round(-12 * r)}, 4);
+            Graphics2D m = (Graphics2D) g.create();
+            m.translate(cx, cy - d * (0.02 + 0.115 * i));
+            m.scale(0.125, 0.125);
+            m.fill(mark);
+            m.dispose();
         }
+        for (int side = -1; side <= 1; side += 2) g.fill(new Ellipse2D.Double(cx + side * d * 0.05 - d * 0.02, cy + d * 0.25, d * 0.04, d * 0.04));
 
         // the piece number, so players can match it to the keys 1 to 4 (0 draws no number)
         if (number <= 0) return;
@@ -192,18 +199,13 @@ final class Depth {
         g.drawString(t, x, y);
     }
 
-    /** A round part with an ink line, a shadow at the bottom and a light at the top, all with hard edges. */
-    private static void ball(Graphics2D g, double cx, double cy, double r, double line, Color col) {
+    /** A round part of the shell: dark at the edge, with light from the upper left. */
+    private static void shell(Graphics2D g, double cx, double cy, double rx, double ry, Color col) {
         g.setColor(INK);
-        g.fill(new Ellipse2D.Double(cx - r - line, cy - r - line, 2 * (r + line), 2 * (r + line)));
-        java.awt.geom.Area round = new java.awt.geom.Area(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
-        g.setColor(Theme.mix(col, INK, 0.38f));
-        g.fill(round);
-        round.intersect(new java.awt.geom.Area(new Ellipse2D.Double(cx - r * 1.15, cy - r * 1.35, 2 * r, 2 * r)));
-        g.setColor(col);
-        g.fill(round);
-        g.setColor(light(col, 0.6f));
-        g.fill(new Ellipse2D.Double(cx - r * 0.6, cy - r * 0.78, r * 0.55, r * 0.34));
+        g.fill(new Ellipse2D.Double(cx - rx * 1.13, cy - ry * 1.11, 2.26 * rx, 2.22 * ry));
+        g.setPaint(new RadialGradientPaint(new Point2D.Double(cx - rx * 0.35, cy - ry * 0.4), (float) (1.5 * ry), new float[] {0f, 0.35f, 1f},
+                new Color[] {light(col, 0.45f), col, dark(col, 0.72f)}));
+        g.fill(new Ellipse2D.Double(cx - rx, cy - ry, 2 * rx, 2 * ry));
     }
 
     /**

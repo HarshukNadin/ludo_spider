@@ -55,12 +55,12 @@ public class DiceFace extends JComponent {
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         // The die is drawn as a cube (3D look, CR-30); the value goes on its front face.
         int all = Math.min(getWidth(), getHeight()) - 4;
-        int s = Depth.cube(g, all, multiplier ? Depth.light(Theme.INK, 0.12f) : Color.WHITE);
+        int s = Depth.cube(g, all, multiplier ? Depth.light(Theme.INK, 0.10f) : Theme.PAPER);
         g.translate(0, all - s);
-        Color ink = multiplier ? Color.WHITE : Theme.INK;
+        Color ink = multiplier ? Theme.FOCUS : Theme.INK;
         if (value == 0 || multiplier) {
             String t = value == 0 ? "?" : "×" + value;
-            g.setColor(value == 0 ? Theme.mix(ink, multiplier ? Theme.INK : Color.WHITE, 0.6f) : ink);
+            g.setColor(value == 0 ? Theme.mix(ink, multiplier ? Theme.INK : Theme.PAPER, 0.5f) : ink);
             g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, s * 2 / 5));
             FontMetrics fm = g.getFontMetrics();
             g.drawString(t, (s - fm.stringWidth(t)) / 2, (s + fm.getAscent()) / 2 - fm.getDescent() / 2);
