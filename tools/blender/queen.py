@@ -1,6 +1,6 @@
 """The queen spider (CR-35), after the Jorogumo, the spider queen of Japanese tales, colored like anime.
 
-Used by make_assets.py. The body and the two leg parts each get a picture with a few flat colors and a
+Used by dark.py. The body and the two leg parts each get a picture with a few flat colors and a
 hard-edged shadow, baked in Blender. Directions and units are the same as in make_assets.py.
 """
 import math
