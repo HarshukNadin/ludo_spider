@@ -11,10 +11,10 @@ final class Colors {
 
     static Color of(PlayerColor c) {
         return switch (c) {
-            case RED -> new Color(214, 48, 49);
-            case GREEN -> new Color(39, 155, 74);
-            case YELLOW -> new Color(230, 180, 20);
-            case BLUE -> new Color(40, 100, 210);
+            case RED -> new Color(206, 40, 54);
+            case GREEN -> new Color(24, 152, 98);
+            case YELLOW -> new Color(232, 152, 32);
+            case BLUE -> new Color(44, 108, 224);
         };
     }
 

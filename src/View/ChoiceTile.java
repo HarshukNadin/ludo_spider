@@ -40,4 +40,8 @@ public class ChoiceTile extends JToggleButton {
         g.dispose();
         super.paintComponent(g0);
     }
+
+    /** In the game's font, if it can write the text. */
+    @Override
+    public void setFont(java.awt.Font font) { super.setFont(font == null ? null : Theme.styled(getText(), font)); }
 }

@@ -22,45 +22,87 @@ import javax.swing.plaf.basic.BasicScrollBarUI;
 
 /**
  * Colors, fonts and buttons shared by all screens, so the whole game looks like one product.
- * The screens are an ink-blue table; the four player colors are the only bright colors.
+ * Black stone, bone and thin old gold (CR-40); the four player colors are the only bright colors.
  */
 public final class Theme {
     private Theme() {}
 
     /** Screen background. */
-    public static final Color INK = new Color(0x24101A);
+    public static final Color INK = new Color(0x0B0A0C);
     /** Raised panels on the background. */
-    public static final Color PANEL = new Color(0x371A27);
+    public static final Color PANEL = new Color(0x17161A);
     /** Borders and separators on dark surfaces. */
-    public static final Color LINE = new Color(0x66394A);
+    public static final Color LINE = new Color(0x453D30);
     /** Light surface: the board, form fields and the main button. */
-    public static final Color PAPER = new Color(0xF6EFE2);
+    public static final Color PAPER = new Color(0xE6DCC6);
     /** Main text on dark surfaces. */
-    public static final Color TEXT = new Color(0xFBF6EC);
+    public static final Color TEXT = new Color(0xF1E9D8);
     /** Secondary text on dark surfaces. */
-    public static final Color MUTED = new Color(0xCDB3B0);
+    public static final Color MUTED = new Color(0xB3A994);
     /** Error text on dark surfaces. */
-    public static final Color ERROR = new Color(0xFF8A80);
+    public static final Color ERROR = new Color(0xF0806A);
     /** Keyboard focus ring. */
-    public static final Color FOCUS = new Color(0xE3BE6E);
+    public static final Color FOCUS = new Color(0xE0B25C);
 
     /** SansSerif maps to a clean system font on both Windows and macOS (EI-SW-1). */
     private static final String FAMILY = Font.SANS_SERIF;
     public static final Font TITLE = new Font(FAMILY, Font.BOLD, 34);
-    /** For the fixed English titles only: Shippori Mincho B1 (SIL Open Font License, see fonts/OFL.txt) has no other letters here. */
+    /** For the fixed English titles only: Cinzel (SIL Open Font License, see fonts/OFL.txt) has only Latin letters. */
     public static final Font DISPLAY = display();
     public static final Font HEADING = new Font(FAMILY, Font.BOLD, 20);
     public static final Font BODY = new Font(FAMILY, Font.PLAIN, 15);
     public static final Font BODY_BOLD = new Font(FAMILY, Font.BOLD, 15);
     public static final Font SMALL = new Font(FAMILY, Font.PLAIN, 13);
 
+    /** For what is short and important (Rajdhani), and for longer text (Barlow); null if they cannot be read. */
+    private static final Font HUD = load("hud"), TEXT_FONT = load("text");
+
     private static Font display() {
-        try (java.io.InputStream in = Theme.class.getResourceAsStream("fonts/title.ttf")) {
-            if (in != null) return Font.createFont(Font.TRUETYPE_FONT, in).deriveFont(40f);
+        Font f = load("title");
+        return f == null ? TITLE : f.deriveFont(40f);
+    }
+
+    private static Font load(String name) {
+        try (java.io.InputStream in = Theme.class.getResourceAsStream("fonts/" + name + ".ttf")) {
+            if (in == null) return null;
+            Font f = Font.createFont(Font.TRUETYPE_FONT, in);
+            java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().registerFont(f);   // so HTML labels find it too
+            return f;
         } catch (java.io.IOException | java.awt.FontFormatException e) {
-            java.util.logging.Logger.getLogger(Theme.class.getName()).log(java.util.logging.Level.INFO, "using the normal font for titles", e);
+            java.util.logging.Logger.getLogger(Theme.class.getName()).log(java.util.logging.Level.INFO, "using the normal font", e);
+            return null;
         }
-        return TITLE;
+    }
+
+    /**
+     * The fonts of the game have only Latin letters, so a name in Hebrew or Arabic keeps the normal font.
+     *
+     * @param text what is written
+     * @param font one of the theme fonts
+     * @return the game's font in that size, or the same font if it cannot write the text
+     */
+    static Font styled(String text, Font font) {
+        if (text == null || !FAMILY.equals(font.getFamily()) && !FAMILY.equals(font.getName())) return font;
+        Font f = font.isBold() ? HUD : TEXT_FONT;
+        if (f == null || f.canDisplayUpTo(text) >= 0) return font;
+        return f.deriveFont(font.getSize2D() * (font.isBold() ? 1.17f : 1.06f));
+    }
+
+    /** A label in the game's font, whatever is written on it later. */
+    private static final class GameLabel extends JLabel {
+        private static final long serialVersionUID = 1L;
+        private final Font wanted;
+
+        GameLabel(String text, Font font) {
+            wanted = font;
+            setText(text);
+        }
+
+        @Override
+        public void setText(String text) {
+            if (wanted != null) super.setFont(styled(text, wanted));
+            super.setText(text);
+        }
     }
 
     /**
@@ -70,8 +112,7 @@ public final class Theme {
      * @return a transparent label
      */
     public static JLabel label(String text, Font font, Color color) {
-        JLabel l = new JLabel(text);
-        l.setFont(font);
+        JLabel l = new GameLabel(text, font);
         l.setForeground(color);
         return l;
     }
@@ -106,6 +147,7 @@ public final class Theme {
     public static class RoundButton extends JButton {
         private static final long serialVersionUID = 1L;
         private final Color fill;
+        private Font wanted;
 
         /**
          * @param text   button text (HTML is allowed)
@@ -116,7 +158,8 @@ public final class Theme {
             super(text);
             this.fill = fill;
             setForeground(fg);
-            setFont(BODY_BOLD);
+            wanted = BODY_BOLD;
+            super.setFont(styled(text, wanted));
             setContentAreaFilled(false);
             setBorderPainted(false);
             setFocusPainted(false);
@@ -125,6 +168,18 @@ public final class Theme {
             setBorder(BorderFactory.createEmptyBorder(12, 18, 12, 18));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             addActionListener(e -> Sound.play(Sound.Effect.CLICK));
+        }
+
+        @Override
+        public void setFont(Font font) {
+            wanted = font;
+            super.setFont(font == null ? null : styled(getText(), font));
+        }
+
+        @Override
+        public void setText(String text) {
+            super.setText(text);
+            if (wanted != null) super.setFont(styled(text, wanted));
         }
 
         @Override
@@ -254,9 +309,8 @@ public final class Theme {
     }
 
     /**
-     * The background behind every screen: a soft light from the upper left, like a lamp over a
-     * table, darker towards the edges, with a faint spider web in the top-right corner for the
-     * team's name. It is drawn once by the window; the screens are see-through.
+     * The background behind every screen: black stone in the light of a lamp from the upper left, big torn webs in
+     * two corners, a spider on its thread and a few embers. The screens are see-through.
      *
      * @param g the window's graphics
      * @param w width
@@ -264,60 +318,116 @@ public final class Theme {
      */
     public static void paintBackdrop(Graphics2D g, int w, int h) {
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        float r = (float) Math.max(w, h);
-        g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Float(w * 0.33f, h * 0.38f), r * 0.85f,
-                new float[] {0f, 0.55f, 1f},
-                new Color[] {new Color(0x5A2046), new Color(0x2A1238), new Color(0x120C26)}));
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        float far = Math.max(w, h);
+        g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Float(w * 0.24f, h * 0.10f), far * 0.95f,
+                new float[] {0f, 0.35f, 0.75f, 1f}, new Color[] {new Color(0x3A2C1E), new Color(0x1C1714), new Color(0x0D0C0E), new Color(0x060607)}));
         g.fillRect(0, 0, w, h);
-
-        // A faint web, anchored in the top-right corner: threads from the corner and curved rings.
-        Graphics2D web = (Graphics2D) g.create();
-        web.translate(w, 0);
-        web.setColor(new Color(227, 190, 110, 34));
-        web.setStroke(new BasicStroke(1.2f));
-        int threads = 7;
-        double len = Math.min(w, h) * 0.45;
-        double[] angles = new double[threads];
-        for (int i = 0; i < threads; i++) {
-            angles[i] = Math.PI / 2 + (Math.PI / 2) * i / (threads - 1);
-            web.drawLine(0, 0, (int) (len * Math.cos(angles[i])), (int) (len * Math.sin(angles[i])));
-        }
-        for (int ring = 1; ring <= 6; ring++) {
-            double rr = len * ring / 6.5;
-            java.awt.geom.Path2D.Double p = new java.awt.geom.Path2D.Double();
-            for (int i = 0; i < threads; i++) {
-                double x = rr * Math.cos(angles[i]), y = rr * Math.sin(angles[i]);
-                if (i == 0) p.moveTo(x, y);
-                else {
-                    // each strand sags a little towards the corner, like a real web
-                    double mid = (angles[i] + angles[i - 1]) / 2, sag = rr * 0.86;
-                    p.quadTo(sag * Math.cos(mid), sag * Math.sin(mid), x, y);
-                }
-            }
-            web.draw(p);
-        }
-        web.dispose();
-        paintPetals(g, w, h);
+        g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Float(w * 0.95f, h * 0.05f), far * 0.5f,
+                new float[] {0f, 1f}, new Color[] {new Color(70, 88, 150, 60), new Color(70, 88, 150, 0)}));
+        g.fillRect(0, 0, w, h);
+        paintCracks(g, w, h);
+        double size = Math.min(w, h);
+        paintWeb(g, w, 0, Math.PI / 2, size * 0.62, 5);
+        paintWeb(g, 0, h, -Math.PI / 2, size * 0.42, 8);
+        paintHanging(g, w - size * 0.33, size * 0.50, size * 0.026);
+        paintEmbers(g, w, h);
     }
 
-    /** Cherry petals that drift over the screen, always at the same places. */
-    private static void paintPetals(Graphics2D g, int w, int h) {
+    /** Fine lines in the stone, always at the same places. */
+    private static void paintCracks(Graphics2D g, int w, int h) {
+        java.util.Random random = new java.util.Random(4);
+        g.setStroke(new BasicStroke(1f));
+        for (int i = 0; i < 9; i++) {
+            java.awt.geom.Path2D.Double p = new java.awt.geom.Path2D.Double();
+            double x = random.nextDouble() * w, y = random.nextDouble() * h, a = random.nextDouble() * 2 * Math.PI;
+            p.moveTo(x, y);
+            for (int k = 0; k < 14; k++) {
+                a += (random.nextDouble() - 0.5) * 1.1;
+                x += 26 * Math.cos(a);
+                y += 26 * Math.sin(a);
+                p.lineTo(x, y);
+            }
+            g.setColor(new Color(0, 0, 0, 90));
+            g.draw(p);
+            g.translate(0, 1);
+            g.setColor(new Color(255, 230, 190, 10));
+            g.draw(p);
+            g.translate(0, -1);
+        }
+    }
+
+    /**
+     * A quarter of a web in a corner. Its rings hang down between the threads, and some of them are torn.
+     *
+     * @param from the direction of its first thread
+     * @param seed which pieces are missing
+     */
+    private static void paintWeb(Graphics2D g0, double x, double y, double from, double size, long seed) {
+        Graphics2D g = (Graphics2D) g0.create();
+        g.translate(x, y);
+        java.util.Random random = new java.util.Random(seed);
+        int threads = 8, rings = 11;
+        double[] angle = new double[threads], length = new double[threads];
+        for (int i = 0; i < threads; i++) {
+            angle[i] = from + Math.PI / 2 * i / (threads - 1) + (i % (threads - 1) == 0 ? 0 : (random.nextDouble() - 0.5) * 0.09);
+            length[i] = size * (0.82 + 0.3 * random.nextDouble());
+            thread(g, new java.awt.geom.Line2D.Double(0, 0, length[i] * Math.cos(angle[i]), length[i] * Math.sin(angle[i])), size, 1.3f, 120);
+        }
+        for (int ring = 1; ring <= rings; ring++) {
+            double r = size * 0.92 * Math.pow(ring / (double) rings, 1.25);
+            for (int i = 1; i < threads; i++) {
+                if (r > Math.min(length[i], length[i - 1]) || random.nextDouble() < 0.02 * ring) continue;
+                double middle = (angle[i] + angle[i - 1]) / 2, sag = r * (0.88 + 0.04 * random.nextDouble());
+                thread(g, new java.awt.geom.QuadCurve2D.Double(r * Math.cos(angle[i - 1]), r * Math.sin(angle[i - 1]), sag * Math.cos(middle), sag * Math.sin(middle),
+                        r * Math.cos(angle[i]), r * Math.sin(angle[i])), size, 1f, 90);
+            }
+        }
+        g.dispose();
+    }
+
+    /** Silk is bright near the corner and gets lost in the dark. */
+    private static void thread(Graphics2D g, java.awt.Shape line, double size, float width, int bright) {
+        g.setPaint(new java.awt.RadialGradientPaint(new java.awt.geom.Point2D.Double(0, 0), (float) (size * 1.15), new float[] {0f, 0.55f, 1f},
+                new Color[] {new Color(236, 226, 204, bright), new Color(214, 190, 146, bright / 2), new Color(200, 170, 120, 0)}));
+        g.setStroke(new BasicStroke(width));
+        g.draw(line);
+    }
+
+    /** A black spider that hangs on its thread. */
+    private static void paintHanging(Graphics2D g0, double x, double y, double size) {
+        Graphics2D g = (Graphics2D) g0.create();
+        g.setColor(new Color(236, 226, 204, 70));
+        g.setStroke(new BasicStroke(1f));
+        g.draw(new java.awt.geom.Line2D.Double(x, 0, x, y));
+        g.translate(x, y);
+        g.scale(size / 10, size / 10);
+        g.setColor(new Color(0x040405));
+        g.setStroke(new BasicStroke(1.1f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        for (int side = -1; side <= 1; side += 2)
+            for (int i = 0; i < 4; i++) {
+                java.awt.geom.Path2D.Double leg = new java.awt.geom.Path2D.Double();
+                leg.moveTo(0, 9);
+                leg.quadTo(side * (13 - i), 9 - 13 + 6.5 * i, side * (9 + 2 * (i % 3)), 9 + (i < 2 ? -15 + 12 * i : 4 + 5 * (i - 2)));
+                g.draw(leg);
+            }
+        g.fill(new java.awt.geom.Ellipse2D.Double(-4.6, -5, 9.2, 12));
+        g.fill(new java.awt.geom.Ellipse2D.Double(-3, 5.5, 6, 6.5));
+        g.setColor(new Color(0xC8341E));
+        g.fill(new java.awt.geom.Ellipse2D.Double(-1.2, -1.5, 2.4, 4));
+        g.dispose();
+    }
+
+    /** Embers in the air, always at the same places. */
+    private static void paintEmbers(Graphics2D g, int w, int h) {
         java.util.Random random = new java.util.Random(11);
-        java.awt.geom.Path2D.Double petal = new java.awt.geom.Path2D.Double();
-        petal.moveTo(0, 8);
-        petal.curveTo(-8, 2, -6, -7, -2, -8);
-        petal.lineTo(0, -5);
-        petal.lineTo(2, -8);
-        petal.curveTo(6, -7, 8, 2, 0, 8);
-        for (int i = 0; i < 26; i++) {
-            Graphics2D p = (Graphics2D) g.create();
-            p.translate(random.nextDouble() * w, random.nextDouble() * h);
-            p.rotate(random.nextDouble() * 2 * Math.PI);
-            double size = 0.5 + random.nextDouble();
-            p.scale(size, size * (0.55 + 0.45 * random.nextDouble()));
-            p.setColor(new Color(255, 205, 200, 40 + random.nextInt(70)));
-            p.fill(petal);
-            p.dispose();
+        for (int i = 0; i < 46; i++) {
+            double x = random.nextDouble() * w, y = random.nextDouble() * h, r = 0.7 + 1.1 * random.nextDouble();
+            int bright = 60 + random.nextInt(130);
+            g.setColor(new Color(255, 140, 50, bright / 7));
+            g.fill(new java.awt.geom.Ellipse2D.Double(x - 3 * r, y - 3 * r, 6 * r, 6 * r));
+            g.setColor(new Color(255, 176, 92, bright));
+            g.fill(new java.awt.geom.Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
         }
     }
 }

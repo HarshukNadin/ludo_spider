@@ -21,8 +21,8 @@ class DesignPolishTest {
         Graphics2D g = img.createGraphics();
         Theme.paintBackdrop(g, 400, 300);
         g.dispose();
-        int middle = img.getRGB(132, 114) & 0xFF, corner = img.getRGB(2, 297) & 0xFF;
-        assertTrue(middle > corner, "blue channel " + middle + " should be above " + corner);
+        int middle = img.getRGB(132, 114) >> 16 & 0xFF, corner = img.getRGB(397, 297) >> 16 & 0xFF;
+        assertTrue(middle > corner, "red channel " + middle + " should be above " + corner);
     }
 
     @Test

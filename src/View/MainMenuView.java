@@ -123,7 +123,7 @@ public class MainMenuView extends JPanel {
     }
 
     private static String html(String title, String hint, boolean main) {
-        String hintColor = main ? "#7A4A58" : "#CDB3B0";
+        String hintColor = main ? "#5C4A2E" : "#B3A994";
         return "<html><div style='font-size:14pt'><b>" + title + "</b></div>"
                 + "<div style='font-size:10pt; color:" + hintColor + "'>" + hint + "</div></html>";
     }
