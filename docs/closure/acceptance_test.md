@@ -1,8 +1,8 @@
-# Acceptance test after Iteration 3: CR-32 to CR-34 (T-0.9)
+# Acceptance test after Iteration 3: CR-32 to CR-35 (T-0.9, T-21.6)
 
 Product owner: Bothyna Hakroush. SRS version 1.8 (PR #96) added three change requests after the
 Iteration 3 submission. This list checks them against the SRS, together with the two QA tasks of the
-same days (T-19.1 and T-19.2).
+same days (T-19.1 and T-19.2). CR-35, the 3D board, was added on 28/12/2026 in SRS version 1.9.
 
 How we ran it: like the Iteration 3 acceptance test. Each check is kept as a JUnit test, so the automatic
 check (GitHub Actions, T-19.2) runs it again on every pull request. Screens were checked at 1280 x 720, the
@@ -51,6 +51,31 @@ are **Open**, not Pass.
 | CR33-7 | Every sound is short, starts and ends quietly, and never holds up the game | EI-UI-10 | `SoundTest` | Pass |
 | CR33-8 | The sounds can be heard for the roll, a capture, a right and a wrong answer and a win, and Mute silences them | EI-UI-10 | **By hand** on the final jar with speakers (Nadin, 30/12) | Open |
 
+## CR-35: a 3D board in the spider theme (EI-UI-9 to EI-UI-11, PERF-6, T-21.1 to T-21.5, PR #104 and #106)
+
+JUnit checks what the 3D board is told to draw. The drawing itself cannot run on the automatic check, which
+has no screen, so it was checked on 28/12 with the real jar on a MacBook Air (M2, 60 Hz display): test
+programs played the game on all three levels, measured it and took pictures of the window.
+
+| ID | Check | SRS | How | Result |
+|---|---|---|---|---|
+| CR35-1 | Every square is drawn once, with the right number of webs, egg sacs and drops; every piece has its own place in its castle | EI-UI-9 | Figure 4; `Board3DTest` | Pass |
+| CR35-2 | The whole board, the queen and the side panel fit in a 1280 x 720 window on all three levels | EI-UI-2, EI-UI-9 | Figure 4; pictures of all three levels | Pass |
+| CR35-3 | A click on a spider finds that spider, for all 16 spiders on every level | EI-UI-9 | Test program: the place of each spider on the screen is looked up in the 3D scene, 16 of 16 on each level | Pass |
+| CR35-4 | The die ends with the rolled number on top | EI-UI-9 | `Board3DTest` | Pass |
+| CR35-5 | The queen jumps to a captured piece, kicks it into its castle and goes back to her corner | EI-UI-11 | Figure 5; `Board3DTest` checks that she is told which pieces are in their castles | Pass |
+| CR35-6 | While she sits, the queen covers no square, and she does not stop clicks | EI-UI-11 | Figure 4; CR35-3 | Pass |
+| CR35-7 | During play no thread uses more than 50% of a core on average | PERF-6 | 30 s of play on each level: the busiest thread used 22%, 25% and 26% | Pass |
+| CR35-8 | The application uses less than 500 MB | PERF-6 | The same runs: 461 MB at most | Pass |
+| CR35-9 | The board is not redrawn while nothing moves | PERF-6 | 4 s without a move: 0.1% of a core | Pass |
+| CR35-10 | The board keeps up with the display | PERF-6 | 12 s of play on each level: 58 to 59 pictures per second on a 60 Hz display | Pass |
+| CR35-11 | The board reaches 120 pictures per second on a 120 Hz display | PERF-6 | **By hand** on a computer with a 120 Hz display (nobody assigned yet) | Open |
+| CR35-12 | The main menu appears within 5 s, although the jar starts a second time with a memory limit | PERF-2 | Five starts of the jar: 2.1 to 3.4 s until the window is on the screen, on the MacBook Air, not on the reference machine | Pass |
+| CR35-13 | The game opens no network connection | EI-CM-1, AVL-1 | `lsof` on the running game, in the main menu: none. The models and sounds are in the jar | Pass |
+| CR35-14 | Without the 3D libraries the game opens and can be played on the flat board | EI-UI-9, EI-SW-1 | The jar without its Mac libraries. Failed first: the game stopped at the start; fixed in T-21.5 | Pass |
+| CR35-15 | The 3D board runs on Windows, started with `run.bat` | EI-SW-1 | **By hand** on Windows 10 or later (nobody assigned yet) | Open |
+| CR35-16 | The new sounds are short, start and end quietly and never hold up the game | EI-UI-10 | `SoundTest`; how they sound is CR33-8 | Pass |
+
 ## QA beyond the requirements (T-19.1, T-19.2)
 
 | ID | Check | How | Result |
@@ -64,8 +89,14 @@ The checks of Iterations 1 to 3 were run again through their JUnit tests: all 35
 (8ddb0e2), on the automatic check and on a Mac. The jar built from `main` with `build.sh` starts from
 another folder and creates `data/questions.db` from `data/questions.csv` on the first start.
 
+After CR-35 all 367 tests pass on the branch of PR #106 on a Mac. The tests of the game screen use the flat board.
+
 ## Figures
+
+Figures 1 to 3 were taken before CR-35, so they show the earlier colors and the flat board.
 
 - Figure 1: the main menu with Resume game (`figures/fig1_resume_game.png`).
 - Figure 2: Question management, Most missed first, with the Asked and Right columns (`figures/fig2_question_stats.png`). The counts in this figure come from answers recorded by a test program, not from real players.
 - Figure 3: the game screen during a walk, with the Mute button, here showing Sound on (`figures/fig3_walk_and_mute.png`).
+- Figure 4: the 3D board on Hard in a 1280 x 720 window (`figures/fig4_3d_board.png`).
+- Figure 5: the queen kicks a captured red spider home, from left to right and top to bottom (`figures/fig5_queen_kick.png`). The position was set up by a test program.

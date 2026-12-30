@@ -1,6 +1,8 @@
 # Spider Ludo
 
-Educational Ludo game for 2–4 players on one computer, written in Java (Swing). Questions on the board are about Agile, MVC, design patterns, testing and software architecture. Group **Spider**, Software Engineering course, University of Haifa.
+Educational Ludo game for 2–4 players on one computer, written in Java (Swing, with a 3D board in JavaFX). It works without the internet. Questions on the board are about Agile, MVC, design patterns, testing and software architecture. Group **Spider**, Software Engineering course, University of Haifa.
+
+![The 3D board on Hard](docs/closure/figures/fig4_3d_board.png)
 
 ## Run
 
@@ -13,6 +15,14 @@ java -jar spider_ludo.jar
 Double clicking the jar also works; the game finds `data/` next to it. A different data folder can be passed as the first argument.
 
 Or double click the run file: `run.bat` on Windows, `run.command` on macOS (on Linux: `./run.command`). It says so if Java is missing, and builds the jar first if it is not there yet.
+
+The 3D board needs nothing extra: JavaFX is in the jar for 64-bit Windows, Macs with Apple silicon and 64-bit Linux. On other computers, for example Intel Macs, the game opens with the flat board. To choose the flat board yourself:
+
+```bash
+java -Dspider.board=2d -jar spider_ludo.jar
+```
+
+The jar starts itself a second time with a memory limit, so the game stays under 500 MB; the first process ends after about two seconds.
 
 Build the jar from the source:
 
@@ -27,7 +37,7 @@ Run all JUnit tests (downloads the JUnit console launcher into `out/` the first 
 ./run_tests.sh
 ```
 
-Eclipse: import the folder as a Java project, mark `src` and `test` as source folders, add JUnit 5 and `lib/sqlite-jdbc-3.42.0.0.jar` to the build path and run `Main` with the project folder as working directory.
+Eclipse: import the folder as a Java project, mark `src` and `test` as source folders, add JUnit 5 and all jars in `lib/` to the build path and run `Main` with the project folder as working directory.
 
 New to the code? Start with [`docs/MAINTAINING.md`](docs/MAINTAINING.md): where things are, how a turn runs through the classes, and what to know before changing them.
 
@@ -72,7 +82,9 @@ Three features from SRS 1.8 (CR-32 to CR-34) and two QA tasks:
 - **Locale fix**: on a computer set to Turkish, Medium games and questions failed to load; found by PMD and fixed, with tests that run the game in Turkish.
 - **Automatic check**: every pull request builds the jar, runs all tests and runs PMD on GitHub (`.github/workflows/ci.yml`).
 
-The acceptance test is `docs/closure/acceptance_test.md`. There are 355 JUnit tests.
+The acceptance test is `docs/closure/acceptance_test.md`. There are 367 JUnit tests.
+
+**3D board** (CR-35, SRS 1.9, 28/12/2026): the board is a 3D scene with spiders as pieces, nests as castles and a rolling die. A queen spider sits in the corner and kicks captured spiders back to their castles. The models are made in Blender and the sounds in Python, both by scripts in `tools/`, so they can be changed and made again. During play no thread uses more than 50% of a core and the game stays under 500 MB (PERF-6, measured on a MacBook Air).
 
 ## Structure
 
@@ -81,11 +93,13 @@ src/
   Main.java
   Model/       game rules and CSV files, no Swing
   View/        Swing screens: menu, how to play, setup, game, board, question dialog, end screen, history,
-               statistics, login, question management; Walk (moves on the screen) and Sound
+               statistics, login, question management; Walk (moves on the screen) and Sound;
+               GameWindow (the JavaFX window), Board3D and ObjModel (the 3D board); models/ and sounds/
   Controller/  AppController and one controller per screen
 test/          JUnit 5 tests
 data/          questions.csv, game_history.csv (course format); the game adds questions.db, admin.csv, question_log.csv and saved_game.txt
-lib/           sqlite-jdbc-3.42.0.0.jar, the SQLite driver; the build packs it into the jar
+lib/           sqlite-jdbc-3.42.0.0.jar (the SQLite driver) and JavaFX 21.0.5; the build packs them into the jar
+tools/         blender/ makes the 3D models, sound/ makes the sounds; not needed to build or play
 config/        PMD rules for the automatic check
 docs/          SRS, iteration documents, the acceptance test after Iteration 3 and MAINTAINING.md
 ```
