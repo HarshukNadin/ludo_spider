@@ -104,7 +104,7 @@ class KeyboardTest {
     @Test
     void howToPlayListsTheKeys() {
         boolean found = false;
-        for (String[] rule : RulesView.RULES) if (rule[0].equals("Keyboard")) found = rule[1].contains("Esc");
+        for (String[] key : RulesView.KEYS) if (key[0].equals("Esc")) found = true;
         assertTrue(found);
     }
 

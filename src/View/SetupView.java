@@ -98,10 +98,10 @@ public class SetupView extends JPanel {
         top.add(sound, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
-        JPanel steps = transparent(null);
+        JPanel steps = new Steps();
         steps.setLayout(new BoxLayout(steps, BoxLayout.Y_AXIS));
-        steps.setBorder(BorderFactory.createEmptyBorder(16, 0, 16, 32));
-        steps.add(left(Theme.label("New game", Theme.DISPLAY, Theme.TEXT)));
+        steps.setBorder(BorderFactory.createEmptyBorder(8, 0, 10, 32));
+        steps.add(left(Theme.title("New game")));
         steps.add(Box.createVerticalStrut(6));
         steps.add(left(Theme.label("Three quick steps. You can change anything before you start.", Theme.BODY, Theme.MUTED)));
         steps.add(Box.createVerticalStrut(20));
@@ -483,6 +483,32 @@ public class SetupView extends JPanel {
         label.setVisible(on);
     }
 
+    /** The width of a step's number. */
+    private static final int CIRCLE = 32;
+
+    /** The steps, with a thread from each number to the next one and down to the Start button. */
+    private static final class Steps extends JPanel {
+        private static final long serialVersionUID = 1L;
+        static final String STEP = "step";
+
+        Steps() { setOpaque(false); }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            super.paintComponent(g0);
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setPaint(new java.awt.Color(227, 190, 110, 110));
+            int from = -1, x = getInsets().left + CIRCLE / 2 - 1;
+            for (Component c : getComponents()) {
+                if (!(c instanceof JComponent j) || j.getClientProperty(STEP) == null) continue;
+                if (from >= 0) g.fillRect(x, from, 2, c.getY() - 4 - from);
+                from = c.getY() + CIRCLE + 4;
+            }
+            if (from >= 0) g.fillRect(x, from, 2, getHeight() - getInsets().bottom - from);
+            g.dispose();
+        }
+    }
+
     private static JPanel step(int number, String text) {
         JPanel p = transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
         JLabel n = new JLabel(String.valueOf(number), SwingConstants.CENTER) {
@@ -492,19 +518,24 @@ public class SetupView extends JPanel {
             protected void paintComponent(Graphics g0) {
                 Graphics2D g = (Graphics2D) g0.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(Depth.INK);
+                g.fillOval(0, 0, getWidth(), getHeight());
+                g.setColor(Frame.GOLD);
+                g.fillOval(1, 1, getWidth() - 2, getHeight() - 2);
                 g.setColor(Theme.LINE);
-                g.fillOval(0, 0, getWidth() - 1, getHeight() - 1);
+                g.fillOval(3, 3, getWidth() - 6, getHeight() - 6);
                 g.dispose();
                 super.paintComponent(g0);
             }
         };
         n.setFont(Theme.BODY_BOLD);
         n.setForeground(Theme.TEXT);
-        n.setPreferredSize(new Dimension(30, 30));
+        n.setPreferredSize(new Dimension(CIRCLE, CIRCLE));
+        p.putClientProperty(Steps.STEP, Boolean.TRUE);
         p.add(n);
         p.add(Box.createHorizontalStrut(12));
         p.add(Theme.label(text, Theme.HEADING, Theme.TEXT));
-        p.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+        p.setBorder(BorderFactory.createEmptyBorder(0, 0, 9, 0));
         return left(p);
     }
 
