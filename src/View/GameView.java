@@ -27,7 +27,6 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
@@ -555,7 +554,7 @@ public class GameView extends JPanel {
     }
 
     /** @param text a message to show in a dialog */
-    public void showMessage(String text) { JOptionPane.showMessageDialog(this, text); }
+    public void showMessage(String text) { Dialogs.ask(this, "Spider Ludo", text, "OK"); }
 
     /** @param l runs when Roll dice is clicked */
     public void onRoll(ActionListener l) { roll.addActionListener(l); }
@@ -628,11 +627,8 @@ public class GameView extends JPanel {
      * @return save and leave, leave without saving, or stay in the game
      */
     public LeaveChoice askLeave() {
-        String[] options = {"Save and leave", "Leave without saving", "Cancel"};
-        int answer = JOptionPane.showOptionDialog(this,
-                "<html>Leave this game? It has not ended, so it will not go into the history.<br>"
-                        + "Save it to finish it later with Resume game in the main menu.</html>",
-                "Leave the game", JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+        int answer = Dialogs.ask(this, "Leave this game?", "It has not ended, so it will not go into the history. "
+                + "Save it to finish it later with Resume game in the main menu.", "Save and leave", "Leave without saving", "Cancel");
         return answer == 0 ? LeaveChoice.SAVE : answer == 1 ? LeaveChoice.LEAVE : LeaveChoice.STAY;
     }
 
@@ -643,9 +639,7 @@ public class GameView extends JPanel {
      * @return true to replace it
      */
     public boolean confirmReplaceSave(String saved) {
-        return JOptionPane.showConfirmDialog(this,
-                "Another game is already saved (" + saved + "). Replace it with this one?",
-                "Save the game", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+        return Dialogs.ask(this, "Save the game", "Another game is already saved (" + saved + "). Replace it with this one?", "Replace it", "Cancel") == 0;
     }
 
     /**
@@ -654,8 +648,7 @@ public class GameView extends JPanel {
      * @param reason why the file could not be written
      */
     public void showSaveError(String reason) {
-        JOptionPane.showMessageDialog(this, "The game could not be saved: " + reason + "\nYou are still in the game.",
-                "Save the game", JOptionPane.ERROR_MESSAGE);
+        Dialogs.ask(this, "Save the game", "The game could not be saved: " + reason + "\nYou are still in the game.", "OK");
     }
 
     /** A rounded panel in one color, a little lighter at the top, with a soft shadow under it. */

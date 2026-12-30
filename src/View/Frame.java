@@ -98,21 +98,30 @@ final class Frame {
     static final class Title extends JLabel {
         private static final long serialVersionUID = 1L;
         private static final int EDGE = 5;
+        private final float size;
 
         /**
          * @param text the title
          * @param size the size of its letters
          */
         Title(String text, float size) {
-            super(text);
-            setFont(Theme.DISPLAY.deriveFont(size));
+            this.size = size;
             setForeground(Theme.TEXT);
+            setText(text);
             setBorder(BorderFactory.createEmptyBorder(0, 0, EDGE, EDGE));
+        }
+
+        /** The title font has only English letters, so a player's name in another language gets the normal one. */
+        @Override
+        public void setText(String text) {
+            java.awt.Font f = Theme.DISPLAY.canDisplayUpTo(text) < 0 ? Theme.DISPLAY : Theme.TITLE;
+            setFont(f.deriveFont(size));
+            super.setText(text);
         }
 
         @Override
         protected void paintComponent(Graphics g0) {
-            if (getText().isEmpty()) return;
+            if (getText().isBlank()) return;
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
