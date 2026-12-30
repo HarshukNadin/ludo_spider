@@ -24,9 +24,9 @@ public class LoginView extends JPanel {
 
     private final JLabel title = Theme.title(" ");
     private final JLabel subtitle = Theme.label(" ", Theme.BODY, Theme.MUTED);
-    private final JTextField name = new JTextField(18);
-    private final JPasswordField password = new JPasswordField(18);
-    private final JPasswordField repeat = new JPasswordField(18);
+    private final JTextField name = new JTextField(24);
+    private final JPasswordField password = new JPasswordField(24);
+    private final JPasswordField repeat = new JPasswordField(24);
     private final JLabel repeatLabel = Theme.label("Repeat password", Theme.BODY_BOLD, Theme.MUTED);
     private final JLabel rule = Theme.label("At least 8 characters, with a letter and a digit.", Theme.SMALL, Theme.MUTED);
     private final JLabel error = Theme.label(" ", Theme.BODY_BOLD, Theme.ERROR);
@@ -45,8 +45,7 @@ public class LoginView extends JPanel {
         head.setOpaque(false);
         head.add(title, BorderLayout.NORTH);
         head.add(subtitle, BorderLayout.SOUTH);
-        head.setBorder(BorderFactory.createEmptyBorder(0, 0, 28, 0));
-        add(head, BorderLayout.NORTH);
+        head.setBorder(BorderFactory.createEmptyBorder(0, 0, 26, 0));
 
         JPanel form = new JPanel(new GridBagLayout());
         form.setOpaque(false);
@@ -63,11 +62,23 @@ public class LoginView extends JPanel {
         c.insets = new Insets(4, 0, 12, 16);
         form.add(error, c);
         c.gridy = 5;
+        c.insets = new Insets(0, 0, 0, 16);
         form.add(submit, c);
-        JPanel formWrap = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        formWrap.setOpaque(false);
-        formWrap.add(form);
-        add(formWrap, BorderLayout.CENTER);
+        JPanel right = new JPanel(new BorderLayout());
+        right.setOpaque(false);
+        right.add(head, BorderLayout.NORTH);
+        right.add(form, BorderLayout.WEST);
+        // The mother spider guards the questions.
+        Frame.Emblem guard = new Frame.Emblem(250);
+        guard.show(new java.awt.Color(0xA3201C));
+        JPanel panel = new Frame.Plate(new BorderLayout(40, 0));
+        panel.setBorder(BorderFactory.createEmptyBorder(40, 40, 36, 44));
+        panel.add(guard, BorderLayout.WEST);
+        panel.add(right, BorderLayout.CENTER);
+        JPanel middle = new JPanel(new GridBagLayout());
+        middle.setOpaque(false);
+        middle.add(panel);
+        add(middle, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         bottom.setOpaque(false);
