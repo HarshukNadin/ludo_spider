@@ -12,6 +12,7 @@ import java.util.logging.Logger;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
@@ -85,6 +86,16 @@ final class GameWindow {
      */
     static void show(JComponent screens, String title, Runnable onClose) {
         root = screens;
+        // After a change of size some computers keep showing parts of the old picture, so everything is drawn once more.
+        Timer again = new Timer(180, e -> {
+            screens.revalidate();
+            screens.repaint();
+        });
+        again.setRepeats(false);
+        screens.addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent e) { again.restart(); }
+        });
         screens.setMinimumSize(new java.awt.Dimension(1, 1));   // the window decides, or the screens hang over its edge
         Platform.runLater(() -> {
             Platform.setImplicitExit(false);
@@ -121,7 +132,7 @@ final class GameWindow {
         if (board == null) {
             Board3D b = new Board3D();
             b.scene().setVisible(false);
-            Platform.runLater(() -> layer.getChildren().addAll(b.scene(), b.drama()));
+            Platform.runLater(() -> layer.getChildren().addAll(b.scene(), b.drama(), b.hint()));
             board = b;
         }
         return board;
@@ -141,12 +152,15 @@ final class GameWindow {
      */
     static void cover(JComponent area, SubScene scene) {
         area.addHierarchyListener(e -> follow(area, scene));
+        // Every new size needs new pictures on the graphics card, so while the window is dragged it follows 25 times a second.
+        Timer soon = new Timer(40, e -> follow(area, scene));
+        soon.setRepeats(false);
         area.addComponentListener(new ComponentAdapter() {
             @Override
-            public void componentResized(ComponentEvent e) { follow(area, scene); }
+            public void componentResized(ComponentEvent e) { soon.start(); }
 
             @Override
-            public void componentMoved(ComponentEvent e) { follow(area, scene); }
+            public void componentMoved(ComponentEvent e) { soon.start(); }
         });
     }
 
