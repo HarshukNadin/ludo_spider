@@ -25,7 +25,7 @@ import javax.sound.sampled.SourceDataLine;
  */
 public final class Sound {
     /** The moments that have a sound. */
-    public enum Effect { ROLL, CAPTURE, RIGHT, WRONG, WIN, STEP, HOME, QUESTION, CLICK, LEAP }
+    public enum Effect { ROLL, CAPTURE, RIGHT, WRONG, WIN, STEP, HOME, QUESTION, CLICK, LEAP, SLAM }
 
     private static final Logger LOG = Logger.getLogger(Sound.class.getName());
     private static final float RATE = 44_100f;

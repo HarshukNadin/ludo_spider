@@ -15,11 +15,11 @@ import javafx.scene.text.Text;
 
 /**
  * The dramatic moments, drawn flat over the 3D scene like a film (EI-UI-14): black bars and dark edges while the
- * queen attacks, one short flash for the kick, and big words for a six, a spider that gets home and a winner.
+ * queen attacks, one short flash for the slam, and big words for a six, a spider that gets home and a winner.
  * It never stops a click and hides itself when nothing happens.
  */
 final class Drama {
-    private static final Color INK = Color.web("#14061a"), CREAM = Color.web("#fff6e6");
+    private static final Color INK = Color.web("#050406"), CREAM = Color.web("#f6e3b8");
     /** How high a bar is, as a part of the scene, and how long everything takes to come and go. */
     private static final double BAR = 0.075, COME_MS = 90, FLASH_MS = 130, OUT_MS = 180;
 
@@ -35,7 +35,7 @@ final class Drama {
     Drama(SubScene scene) {
         Font f = Font.loadFont(Drama.class.getResourceAsStream("fonts/title.ttf"), 120);
         word.setFont(f == null ? Font.font(120) : f);
-        word.setStrokeWidth(12);
+        word.setStrokeWidth(5);
         word.setStrokeType(StrokeType.OUTSIDE);
         word.setStrokeLineJoin(StrokeLineJoin.ROUND);
         word.setStroke(INK);
@@ -62,7 +62,7 @@ final class Drama {
         if (on) paintEdges(INK);
     }
 
-    /** The moment of the kick. One flash and not more: a flickering picture is bad for some people. */
+    /** The moment of the slam. One flash and not more: a flickering picture is bad for some people. */
     void flash() { light = 0; }
 
     /**
@@ -130,7 +130,6 @@ final class Drama {
             double wide = word.getLayoutBounds().getWidth(), fit = Math.min(1, 0.8 * w / Math.max(1, wide));
             word.setScaleX(size * fit);
             word.setScaleY(size * fit);
-            word.setRotate(-6);
             word.setX((w - wide) / 2);
             word.setY(0.36 * h);
         }

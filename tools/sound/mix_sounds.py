@@ -18,7 +18,7 @@ from scipy.signal import butter, resample_poly, sosfilt
 RATE = 44100
 HERE = os.path.dirname(os.path.abspath(__file__))
 DIE = [0.304, 0.656, 0.855, 0.950]     # Board3D.DIE_TIMES x ROLL_MS
-KICK = 0.700                           # Board3D.KICK_MS
+GRAB, SLAM = 0.640, 0.612               # Board3D.GRAB_MS and SLAM_MS
 
 
 def take(name, pitch=1.0, cut=True):
@@ -87,9 +87,12 @@ def main(out):
 
     legs, hiss, crack = take("skitter"), take("hiss"), take("crack", 0.85)
     blow = to_peak(crack, 0.0)
-    save(out, "capture", mix(2.9, (fade(legs, 0.62, 0.1), 0.02, 0.45), (fade(to_peak(hiss, 0.40), 0.72, 0.16), 0.0, 0.42),
-                             (blow, KICK, 0.9), (to_peak(boom, 0.0), KICK, 1.0), (fade(stone, 0.8, 0.6), KICK, 0.7),
-                             (fade(band(legs, "high", 900), 0.8, 0.6), 1.25, 0.10)), 0.97, 1.5)
+    # The leap, the grip, and the hiss while she holds the spider up.
+    save(out, "capture", mix(1.75, (fade(legs, 0.6, 0.1), 0.02, 0.45), (blow, GRAB, 0.9), (to_peak(low, 0.0), GRAB, 0.8),
+                             (fade(to_peak(hiss, 0.25), 0.7, 0.2), 0.92, 0.50)), 0.97, 0.4)
+    # Through the air, and down on the stone.
+    save(out, "slam", mix(2.2, (fade(take("silk", 0.8), 0.6, 0.15), 0.0, 0.35), (to_peak(boom, 0.0), SLAM, 1.0), (blow, SLAM, 0.7), (fade(stone, 0.8, 0.6), SLAM, 0.7),
+                          (fade(band(legs, "high", 900), 0.6, 0.4), 1.0, 0.10)), 0.97, 1.2)
 
     save(out, "step", mix(0.62, (fade(legs, 0.16, 0.1), 0.0, 0.8), (fade(take("stone2", 1.5), 0.3, 0.25), 0.03, 0.35)), 0.42)
     save(out, "home", mix(2.6, (take("silk"), 0.0, 0.45), (fade(take("bell", 0.75), 2.3, 1.6), 0.28, 0.75), (low, 0.28, 0.6)), 0.7)

@@ -17,7 +17,7 @@ final class Cel {
     private static final double EDGE = 0.035;
     /** Small things are drawn from a smaller copy of the picture. With high lines the colors do not mix in it. */
     private static final int WIDTH = 32, LINE = 32;
-    private static final Color NIGHT = Color.web("#2a1038"), MOON = Color.web("#fff6dc");
+    private static final Color NIGHT = Color.web("#070609"), MOON = Color.web("#ffe6bd");
 
     private Cel() { }
 

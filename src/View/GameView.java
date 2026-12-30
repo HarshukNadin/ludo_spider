@@ -50,8 +50,6 @@ import Model.Question;
 public class GameView extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    /** When the blow is in capture.wav; the queen on the 3D board hits at the same time. */
-    private static final int BLOW_MS = 700;
 
     private final BoardPanel board = new BoardPanel();
     private final JLabel difficulty = Theme.label(" ", Theme.SMALL, Theme.MUTED);
@@ -98,7 +96,7 @@ public class GameView extends JPanel {
 
         JPanel top = transparent(new BorderLayout());
         JPanel topButtons = transparent(new GridLayout(1, 3, 6, 0));
-        board.onCapture(() -> Sound.playFor(Sound.Effect.CAPTURE, BLOW_MS));
+        board.onCapture(() -> Sound.playFor(Sound.Effect.CAPTURE, Board3D.GRAB_MS));
         board.onDieClick(() -> roll.doClick(0));   // does nothing while the button is off
         for (JButton b : List.of(quit, pause, mute)) {
             b.setFont(Theme.SMALL);
