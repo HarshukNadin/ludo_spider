@@ -19,6 +19,8 @@ import java.awt.geom.RoundRectangle2D;
  * top left. Everything is still drawn top-down on the same grid, so clicking a piece works as before.
  */
 final class Depth {
+    /** The lines of the anime drawings. */
+    static final Color INK = new Color(0x1A0A1E);
     private Depth() {}
 
     private static final Color SHADOW = new Color(0, 0, 0, 70);
@@ -151,26 +153,32 @@ final class Depth {
         }
         g.setColor(SHADOW);
         g.fill(new Ellipse2D.Double(cx - d * 0.24, cy - d * 0.2, d * 0.56, d * 0.56));
-        // legs: from the waist up to a knee and down to a foot, four on each side
-        g.setColor(dark(col, 0.35f));
-        g.setStroke(new BasicStroke((float) Math.max(1.2, d * 0.055), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        // Drawn like the 3D pieces: flat colors, an ink line, a big head with big eyes, and darker lower legs.
+        double line = Math.max(0.9, d * 0.035);
         double[][] legs = {{0.26, 0.20, 0.36, 0.46}, {0.34, 0.08, 0.48, 0.18}, {0.34, -0.10, 0.48, -0.16}, {0.27, -0.22, 0.38, -0.42}};
-        for (int side = -1; side <= 1; side += 2) {
-            for (double[] l : legs) {
-                Path2D.Double leg = new Path2D.Double();
-                leg.moveTo(cx, cy + d * 0.08);
-                leg.lineTo(cx + side * d * l[0], cy + d * l[1]);
-                leg.lineTo(cx + side * d * l[2], cy + d * l[3]);
-                g.draw(leg);
+        for (int pass = 0; pass < 2; pass++) {
+            float thick = (float) (d * 0.07 + (pass == 0 ? 2 * line : 0));
+            g.setStroke(new BasicStroke(thick, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            for (int side = -1; side <= 1; side += 2) {
+                for (double[] l : legs) {
+                    double kx = cx + side * d * l[0], ky = cy + d * l[1];
+                    g.setColor(pass == 0 ? INK : Theme.mix(col, INK, 0.4f));
+                    g.draw(new java.awt.geom.Line2D.Double(kx, ky, cx + side * d * l[2], cy + d * l[3]));
+                    g.setColor(pass == 0 ? INK : col);
+                    g.draw(new java.awt.geom.Line2D.Double(cx, cy + d * 0.05, kx, ky));
+                }
             }
         }
         g.setStroke(new BasicStroke(1f));
-        ball(g, cx, cy + d * 0.23, d * 0.16, col);
-        ball(g, cx, cy - d * 0.1, d * 0.27, col);
-        double eye = d * 0.045;
-        g.setColor(Color.BLACK);
-        for (int side = -1; side <= 1; side += 2)
-            g.fill(new Ellipse2D.Double(cx + side * d * 0.065 - eye, cy + d * 0.3 - eye, 2 * eye, 2 * eye));
+        ball(g, cx, cy - d * 0.13, d * 0.23, line, col);
+        ball(g, cx, cy + d * 0.18, d * 0.22, line, col);
+        for (int side = -1; side <= 1; side += 2) {
+            double ex = cx + side * d * 0.1, ey = cy + d * 0.2, r = d * 0.075;
+            g.setColor(INK);
+            g.fill(new Ellipse2D.Double(ex - r, ey - r * 1.15, 2 * r, 2.3 * r));
+            g.setColor(Color.WHITE);
+            g.fill(new Ellipse2D.Double(ex - r * 0.1, ey - r * 0.9, r * 0.8, r * 0.8));
+        }
 
         // the piece number, so players can match it to the keys 1 to 4 (0 draws no number)
         if (number <= 0) return;
@@ -184,10 +192,18 @@ final class Depth {
         g.drawString(t, x, y);
     }
 
-    private static void ball(Graphics2D g, double cx, double cy, double r, Color col) {
-        g.setPaint(new RadialGradientPaint(new Point2D.Double(cx - r * 0.4, cy - r * 0.45), (float) (r * 1.4),
-                new float[] {0f, 0.4f, 1f}, new Color[] {light(col, 0.55f), col, dark(col, 0.35f)}));
-        g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
+    /** A round part with an ink line, a shadow at the bottom and a light at the top, all with hard edges. */
+    private static void ball(Graphics2D g, double cx, double cy, double r, double line, Color col) {
+        g.setColor(INK);
+        g.fill(new Ellipse2D.Double(cx - r - line, cy - r - line, 2 * (r + line), 2 * (r + line)));
+        java.awt.geom.Area round = new java.awt.geom.Area(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
+        g.setColor(Theme.mix(col, INK, 0.38f));
+        g.fill(round);
+        round.intersect(new java.awt.geom.Area(new Ellipse2D.Double(cx - r * 1.15, cy - r * 1.35, 2 * r, 2 * r)));
+        g.setColor(col);
+        g.fill(round);
+        g.setColor(light(col, 0.6f));
+        g.fill(new Ellipse2D.Double(cx - r * 0.6, cy - r * 0.78, r * 0.55, r * 0.34));
     }
 
     /**

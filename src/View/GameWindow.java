@@ -36,6 +36,9 @@ final class GameWindow {
     private static final int EDGE = 30;
     private static boolean ready;
     private static JComponent root;
+    /** The one 3D board of the program and the component it lies over now: a second one would cost twice the memory. */
+    private static Board3D board;
+    private static Component holder;
 
     private GameWindow() { }
 
@@ -94,6 +97,20 @@ final class GameWindow {
         });
     }
 
+    /**
+     * @return the 3D board, which the setup and the game screen share
+     * @throws java.io.IOException if a model is missing or damaged
+     */
+    static Board3D board() throws java.io.IOException {
+        if (board == null) {
+            Board3D b = new Board3D();
+            b.scene().setVisible(false);
+            Platform.runLater(() -> layer.getChildren().add(b.scene()));
+            board = b;
+        }
+        return board;
+    }
+
     /** @return true while a pop-up waits for an answer; the board and the close button then do nothing */
     static boolean isBlocked() {
         for (Window w : Window.getWindows()) if (w instanceof JDialog d && d.isModal() && d.isShowing()) return true;
@@ -107,8 +124,6 @@ final class GameWindow {
      * @param scene the scene to show there
      */
     static void cover(JComponent area, SubScene scene) {
-        scene.setVisible(false);
-        Platform.runLater(() -> layer.getChildren().add(scene));
         area.addHierarchyListener(e -> follow(area, scene));
         area.addComponentListener(new ComponentAdapter() {
             @Override
@@ -124,8 +139,12 @@ final class GameWindow {
         Rectangle r = shown ? SwingUtilities.convertRectangle(area.getParent(), area.getBounds(), root) : new Rectangle();
         int high = root == null ? 0 : root.getHeight();
         Platform.runLater(() -> {
-            scene.setVisible(shown);
-            if (!shown) return;
+            if (!shown) {
+                if (area.equals(holder)) scene.setVisible(false);   // or another screen has it already
+                return;
+            }
+            holder = area;
+            scene.setVisible(true);
             // A narrow empty edge between the board and the window belongs to the scene too.
             int left = r.x < EDGE ? r.x : 0, top = r.y < EDGE ? r.y : 0, below = high - r.y - r.height;
             scene.relocate(r.x - left, r.y - top);

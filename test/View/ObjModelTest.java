@@ -99,4 +99,34 @@ class ObjModelTest {
         assertTrue(Cel.tone(c, 0.99).getBrightness() > c.getBrightness());
         assertEquals(Cel.tone(c, 0.1), Cel.tone(c, 0.5), "a shadow is one flat tone");
     }
+
+    @Test
+    void theMeshHasNoNormalsBecauseTheyCostMemory() throws IOException {
+        var mesh = parse(TRIANGLE).mesh();
+        assertEquals(javafx.scene.shape.VertexFormat.POINT_TEXCOORD, mesh.getVertexFormat());
+        assertArrayEquals(new int[] {0, 0, 1, 0, 2, 0}, mesh.getFaces().toArray(null));
+    }
+
+    @Test
+    void withinKeepsOnlyFacesThatAreCompletelyInside() throws IOException {
+        ObjModel two = parse(TRIANGLE).repeated(List.of(new double[] {0, 0}, new double[] {10, 20}));
+        assertEquals(9, two.within(9.5).faces().length);
+        assertEquals(18, two.within(30).faces().length);
+        assertEquals(0, two.within(1).faces().length);
+    }
+
+    @Test
+    void aDrawingIsOneMeshWithALineOfThePictureForEachColor() throws IOException {
+        ObjModel m = parse(TRIANGLE);
+        Drawing d = new Drawing().inked(m, javafx.scene.paint.Color.RED, 0.1).cel(m, javafx.scene.paint.Color.RED, new Translate(5, 0, 0));
+        assertEquals(3, d.mesh().getFaces().size() / 6, "the model, its ink line and the second one");
+        assertEquals(6, d.mesh().getPoints().get(18), 1e-6, "which was moved");
+    }
+
+    @Test
+    void screentoneLeavesOutWhatHasNoSize() {
+        ObjModel half = new Flat().tone(-2, -2, 2, 2, 0.5, (x, z) -> x < 0 ? 0 : 0.1).model();
+        assertTrue(half.faces().length > 0);
+        for (int i = 0; i < half.points().length; i += 3) assertTrue(half.points()[i] > -0.11, "nothing on the left");
+    }
 }

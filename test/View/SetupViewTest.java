@@ -123,4 +123,18 @@ class SetupViewTest {
         assertEquals(1, clicks[0]);
         assertEquals("Start game", view.startBelow.getText());
     }
+
+    @Test
+    void aClickedCastleGivesItsColorToTheNextPlayerWithoutOne() {
+        view.giveColor(PlayerColor.RED);
+        assertNull(view.getColor(0), "nothing happens before the number of players is chosen");
+        choosePlayers(2);
+        view.giveColor(PlayerColor.BLUE);
+        view.giveColor(PlayerColor.BLUE);
+        assertEquals(PlayerColor.BLUE, view.getColor(0));
+        assertNull(view.getColor(1), "a color belongs to one player");
+        view.giveColor(PlayerColor.GREEN);
+        view.giveColor(PlayerColor.RED);
+        assertEquals(PlayerColor.GREEN, view.getColor(1), "everyone has a color, so nothing changes");
+    }
 }

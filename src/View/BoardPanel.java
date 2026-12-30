@@ -74,13 +74,19 @@ public class BoardPanel extends JPanel {
     private IntConsumer pieceClick;
     /** The 3D board, or null when this panel draws the flat one. */
     private transient Board3D board3d;
+    /** Whose board the shared 3D scene shows now; only used on the Swing thread. */
+    static Object shownBy;
+    private transient Runnable onDie = () -> { };
     /** The last roll that was shown, so every roll throws the 3D die once. */
     private transient DiceResult shownRoll;
     /** Cell size and board origin from the last paint, used to find the square under the mouse. */
     private int cellSize, originX, originY;
 
     /** Creates an empty board; it draws nothing until {@link #setGame} is called. */
-    public BoardPanel() {
+    public BoardPanel() { this(true); }
+
+    /** @param in3D false for a board that is only asked what it would draw */
+    BoardPanel(boolean in3D) {
         setOpaque(false);
         setPreferredSize(new Dimension(620, 620));
         setToolTipText("");
@@ -98,13 +104,14 @@ public class BoardPanel extends JPanel {
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
-        if (GameWindow.isReady()) start3D();
+        if (in3D && GameWindow.isReady()) start3D();
     }
 
     private void start3D() {
         try {
-            Board3D b = new Board3D();
+            Board3D b = GameWindow.board();
             b.onPick(n -> SwingUtilities.invokeLater(() -> pick3D(n)));
+            b.onDie(() -> SwingUtilities.invokeLater(() -> { if (!GameWindow.isBlocked() && equals(shownBy)) onDie.run(); }));
             GameWindow.cover(this, b.scene());
             board3d = b;
         } catch (IOException | RuntimeException e) {
@@ -234,24 +241,38 @@ public class BoardPanel extends JPanel {
 
     // ---------- What the 3D board draws (CR-35) ----------
 
-    private void show3D(boolean newGame) {
+    /** @param r runs when the die on the 3D board is clicked while it waits for a roll */
+    public void onDieClick(Runnable r) { onDie = r; }
+
+    static List<Board3D.Castle> castles3D() {
+        List<Board3D.Castle> castles = new ArrayList<>();
+        for (PlayerColor pc : PlayerColor.values()) {
+            Point o = castleCorner(pc);
+            castles.add(new Board3D.Castle(o.x + 3, o.y + 3, Colors.of(pc)));
+        }
+        return castles;
+    }
+
+    private void show3D(boolean changed) {
         Board3D b = board3d;
+        boolean newGame = changed || !equals(shownBy);
+        // A piece that still walks after the players left belongs to a board nobody sees.
+        if (!changed && !equals(shownBy) && !isShowing()) return;
+        shownBy = this;
         if (newGame) {
             List<Board3D.Cell> cells = cells3D();
-            List<Board3D.Castle> castles = new ArrayList<>();
-            for (PlayerColor pc : PlayerColor.values()) {
-                Point o = castleCorner(pc);
-                castles.add(new Board3D.Castle(o.x + 3, o.y + 3, Colors.of(pc)));
-            }
+            List<Board3D.Castle> castles = castles3D();
             int rings = game.getBoard().getRoutes().size() - 1;
             Board3D.later(() -> b.build(cells, castles, rings));
         }
         List<Board3D.Spot> spots = spots3D();
         Color active = game.getPhase() == GamePhase.GAME_OVER ? null : Colors.of(game.getCurrentPlayer().getColor());
         int ms = walk.getDelay();
-        boolean awake = game.getPhase() != GamePhase.PAUSED;
+        boolean awake = game.getPhase() != GamePhase.PAUSED, rolls = game.getPhase() == GamePhase.WAITING_FOR_ROLL;
         Board3D.later(() -> {
             b.show(spots, active, ms, newGame);
+            if (newGame) b.showOnly(null);
+            b.setWaiting(rolls);
             b.setAlive(awake);
         });
         DiceResult roll = game.getLastRoll();

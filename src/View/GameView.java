@@ -94,6 +94,7 @@ public class GameView extends JPanel {
         mute.getAccessibleContext().setAccessibleName("Sound on or off");
         mute.addActionListener(e -> toggleSound());
         board.onCapture(() -> Sound.play(Sound.Effect.CAPTURE));
+        board.onDieClick(() -> roll.doClick(0));   // does nothing while the button is off
         for (JButton b : List.of(quit, pause, mute)) {
             b.setFont(Theme.SMALL);
             b.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
@@ -250,7 +251,7 @@ public class GameView extends JPanel {
             case PAUSED -> "The game is paused. Click Resume or press P to go on.";
         } + "</body></html>");
         shortcut.setText(switch (phase) {
-            case WAITING_FOR_ROLL -> "Shortcut: press R or Space.";
+            case WAITING_FOR_ROLL -> GameWindow.isReady() ? "Or click the die, or press R or Space." : "Shortcut: press R or Space.";
             case NO_MOVE -> "Shortcut: press Enter or Space.";
             case CHOOSING_PIECE -> movable.size() == 1 ? " " : "Shortcut: press the piece number, or click it.";
             default -> " ";
@@ -613,8 +614,19 @@ public class GameView extends JPanel {
             g.fillRoundRect(1, 4, w - 2, h - 4, 18, 18);
             g.setPaint(new java.awt.GradientPaint(0, 0, Depth.light(color, 0.08f), 0, h, Depth.dark(color, 0.06f)));
             g.fillRoundRect(0, 0, w, h - 3, 18, 18);
-            g.setColor(new Color(255, 255, 255, 28));
-            g.drawRoundRect(0, 0, w - 1, h - 4, 18, 18);
+            // A manga panel: screentone that gets lighter away from the corner, and an ink frame.
+            java.awt.Shape all = g.getClip();
+            g.clip(new java.awt.geom.RoundRectangle2D.Double(0, 0, w, h - 3, 18, 18));
+            g.setColor(new Color(255, 255, 255, 46));
+            for (int row = 0; row * 6 < 130; row++)
+                for (int x = w - (row % 2) * 6; x > w - 170; x -= 12) {
+                    double r = 4.6 * (1 - Math.hypot(w - x, row * 6.0) / 165);
+                    if (r > 0.5) g.fill(new java.awt.geom.Ellipse2D.Double(x - r, row * 6 - r, 2 * r, 2 * r));
+                }
+            g.setClip(all);
+            g.setColor(Depth.INK);
+            g.setStroke(new java.awt.BasicStroke(2.5f));
+            g.drawRoundRect(1, 1, w - 3, h - 6, 17, 17);
             g.dispose();
         }
     }
