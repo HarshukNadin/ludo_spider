@@ -42,7 +42,7 @@ import Model.PlayerColor;
 /**
  * New game screen (FR-1.02, FR-1.03, prototype screen 1.2). Three steps on one page:
  * how many players, which difficulty, and who is playing with which color.
- * The "Your game" panel on the right repeats the choices and holds the Start game button.
+ * The "Your game" panel on the right repeats the choices. Start game is under the players.
  * The screen only collects the answers; the Controller checks them with the Model.
  */
 public class SetupView extends JPanel {
@@ -56,6 +56,9 @@ public class SetupView extends JPanel {
 
     final List<JPanel> rows = new ArrayList<>();
     private final List<JTextField> names = new ArrayList<>();
+    /** For each player the choice between a person and the computer (CR-36). */
+    private final List<ChoiceTile> people = new ArrayList<>();
+    private final List<ChoiceTile> computers = new ArrayList<>();
     private final List<List<ColorSwatch>> swatches = new ArrayList<>();
     private final List<ButtonGroup> colorGroups = new ArrayList<>();
     final JLabel countError = errorLabel();
@@ -72,9 +75,8 @@ public class SetupView extends JPanel {
     private final JLabel summaryPlayers = Theme.label("", Theme.BODY, Theme.TEXT);
     private final JLabel summaryDifficulty = Theme.label("", Theme.BODY, Theme.TEXT);
     private final JLabel message = Theme.label(" ", Theme.SMALL, Theme.ERROR);
-    private final JButton start = Theme.primary("Start game");
-    // Usability test (T-15.4): a tester looked for Start game under the players, so it is there too.
-    final JButton startBelow = Theme.primary("Start game");
+    // Usability test (T-15.4): a tester looked for Start game under the players, so it is there.
+    final JButton start = Theme.primary("Start game");
     private final JButton back = Theme.secondary("Back to menu");
     private final JScrollPane scroll;
     private final SetupBoard preview = new SetupBoard();
@@ -86,16 +88,20 @@ public class SetupView extends JPanel {
         setBackground(Theme.INK);
         setBorder(BorderFactory.createEmptyBorder(24, 48, 24, 48));
 
-        JPanel top = transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JPanel top = transparent(new BorderLayout());
         back.setFont(Theme.SMALL);
         back.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
-        top.add(back);
+        top.add(back, BorderLayout.WEST);
+        // No key here: M is a letter in the players' names.
+        SoundButton sound = new SoundButton();
+        sound.setToolTipText("Turn the sounds off or on");
+        top.add(sound, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
-        JPanel steps = transparent(null);
+        JPanel steps = new Steps();
         steps.setLayout(new BoxLayout(steps, BoxLayout.Y_AXIS));
-        steps.setBorder(BorderFactory.createEmptyBorder(16, 0, 16, 32));
-        steps.add(left(Theme.label("New game", Theme.DISPLAY, Theme.TEXT)));
+        steps.setBorder(BorderFactory.createEmptyBorder(8, 0, 10, 32));
+        steps.add(left(Theme.title("New game")));
         steps.add(Box.createVerticalStrut(6));
         steps.add(left(Theme.label("Three quick steps. You can change anything before you start.", Theme.BODY, Theme.MUTED)));
         steps.add(Box.createVerticalStrut(20));
@@ -152,8 +158,10 @@ public class SetupView extends JPanel {
         }
         steps.add(Box.createVerticalStrut(8));
         JPanel startRow = transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
-        startBelow.setPreferredSize(new Dimension(220, 46));
-        startRow.add(startBelow);
+        start.setPreferredSize(new Dimension(220, 46));
+        startRow.add(start);
+        startRow.add(Box.createHorizontalStrut(16));
+        startRow.add(message);
         steps.add(indent(startRow));
 
         JPanel stepsHolder = transparent(new BorderLayout());
@@ -178,10 +186,12 @@ public class SetupView extends JPanel {
         c.gridy = 0;
 
         JLabel label = Theme.label("Player " + (i + 1), Theme.BODY_BOLD, Theme.MUTED);
-        label.setPreferredSize(new Dimension(80, 24));
+        label.setPreferredSize(new Dimension(66, 24));
+        c.insets = new Insets(0, 0, 0, 8);
         row.add(label, c);
+        row.add(seat(i), c);
 
-        JTextField name = new JTextField(16);
+        JTextField name = new JTextField(11);
         name.setFont(Theme.BODY);
         name.setBackground(Theme.PAPER);
         name.setForeground(Theme.INK);
@@ -202,7 +212,7 @@ public class SetupView extends JPanel {
         }));
         row.add(counter, c);
 
-        c.gridx = 3;
+        c.gridx = 4;
         ButtonGroup group = new ButtonGroup();
         List<ColorSwatch> own = new ArrayList<>();
         c.insets = new Insets(0, 0, 0, 4);
@@ -223,7 +233,7 @@ public class SetupView extends JPanel {
         // Second line: the message under the field it is about (EI-UI-4).
         // Each message spans the whole line, so a long one does not push the swatches aside.
         c.weightx = 0;
-        c.gridx = 1;
+        c.gridx = 2;
         c.gridwidth = GridBagConstraints.REMAINDER;
         c.insets = new Insets(0, 0, 0, 0);
         c.gridy = 1;
@@ -239,6 +249,44 @@ public class SetupView extends JPanel {
         row.setMaximumSize(new Dimension(760, 120));
         return row;
     }
+
+    /** Person or Computer, for one player. */
+    private JPanel seat(int i) {
+        JPanel both = transparent(new GridLayout(1, 2, 4, 0));
+        ButtonGroup group = new ButtonGroup();
+        for (boolean computer : new boolean[] {false, true}) {
+            ChoiceTile t = new ChoiceTile(computer ? "Computer" : "Person");
+            t.setFont(Theme.SMALL);
+            t.setHorizontalAlignment(SwingConstants.CENTER);
+            t.setVerticalAlignment(SwingConstants.CENTER);
+            t.setBorder(BorderFactory.createEmptyBorder(9, 6, 9, 6));
+            t.getAccessibleContext().setAccessibleName("Player " + (i + 1) + ": " + t.getText().toLowerCase(Locale.ROOT));
+            t.addActionListener(e -> seatChosen(i));
+            group.add(t);
+            both.add(t);
+            (computer ? computers : people).add(t);
+        }
+        people.get(i).setSelected(true);
+        return both;
+    }
+
+    /** A computer gets a name and a free color at once, which can still be changed; a person starts with an empty name. */
+    private void seatChosen(int i) {
+        String own = "Computer " + (i + 1);
+        if (isComputer(i)) {
+            if (getName(i).isBlank()) names.get(i).setText(own);
+            if (getColor(i) == null) swatches.get(i).stream().filter(ColorSwatch::isEnabled).findFirst().ifPresent(s -> s.doClick(0));
+        } else if (getName(i).equals(own)) {
+            names.get(i).setText("");
+        }
+        updateSummary();
+    }
+
+    /**
+     * @param player 0 to 3
+     * @return true if the computer plays this player (CR-36)
+     */
+    public boolean isComputer(int player) { return computers.get(player).isSelected(); }
 
     private JPanel summaryCard() {
         JPanel card = new JPanel(new GridBagLayout()) {
@@ -291,15 +339,10 @@ public class SetupView extends JPanel {
         c.insets = new Insets(2, 0, 2, 0);
         card.add(summaryPlayers, c);
         card.add(summaryDifficulty, c);
-        c.insets = new Insets(12, 0, 12, 0);
-        card.add(message, c);
         if (!preview.isIn3D()) {
             c.weighty = 1;
             card.add(Box.createVerticalGlue(), c);
-            c.weighty = 0;
         }
-        c.insets = new Insets(0, 0, 0, 0);
-        card.add(start, c);
 
         JPanel holder = transparent(new BorderLayout());
         holder.setBorder(BorderFactory.createEmptyBorder(16, 0, 0, 0));
@@ -318,6 +361,8 @@ public class SetupView extends JPanel {
         for (int i = 0; i < rows.size(); i++) {
             rows.get(i).setVisible(n == null ? i < Game.MIN_PLAYERS : i < n);
             names.get(i).setEnabled(n != null);
+            people.get(i).setEnabled(n != null);
+            computers.get(i).setEnabled(n != null);
             names.get(i).setBackground(n != null ? Theme.PAPER : Theme.mix(Theme.PAPER, Theme.INK, 0.6f));
         }
         updateTakenColors();
@@ -354,11 +399,18 @@ public class SetupView extends JPanel {
     private void updateSummary() {
         Integer n = getPlayerCount();
         Difficulty d = getDifficulty();
-        summaryPlayers.setText(summaryLine("Players", n == null ? null : String.valueOf(n)));
+        summaryPlayers.setText(summaryLine("Players", n == null ? null : players(n)));
         summaryDifficulty.setText(summaryLine("Difficulty", d == null ? null : title(d)));
         Set<PlayerColor> chosen = EnumSet.noneOf(PlayerColor.class);
         for (int i = 0; n != null && i < n; i++) if (getColor(i) != null) chosen.add(getColor(i));
         preview.show(d, chosen);
+    }
+
+    /** @return for example "4, 2 of them computers" */
+    private String players(int n) {
+        int robots = 0;
+        for (int i = 0; i < n; i++) if (isComputer(i)) robots++;
+        return robots == 0 ? String.valueOf(n) : robots == n ? n + ", all computers" : n + ", " + robots + (robots == 1 ? " is a computer" : " are computers");
     }
 
     private static String summaryLine(String what, String value) {
@@ -396,7 +448,7 @@ public class SetupView extends JPanel {
 
     /**
      * The player changed a field, so its old message no longer applies. Everything else the player
-     * typed or picked stays as it is. When no message is left, the hint above Start game goes too.
+     * typed or picked stays as it is. When no message is left, the hint next to Start game goes too.
      */
     private void fieldChanged(JLabel error) {
         show(error, null);
@@ -431,6 +483,32 @@ public class SetupView extends JPanel {
         label.setVisible(on);
     }
 
+    /** The width of a step's number. */
+    private static final int CIRCLE = 32;
+
+    /** The steps, with a thread from each number to the next one and down to the Start button. */
+    private static final class Steps extends JPanel {
+        private static final long serialVersionUID = 1L;
+        static final String STEP = "step";
+
+        Steps() { setOpaque(false); }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            super.paintComponent(g0);
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setPaint(new java.awt.Color(227, 190, 110, 110));
+            int from = -1, x = getInsets().left + CIRCLE / 2 - 1;
+            for (Component c : getComponents()) {
+                if (!(c instanceof JComponent j) || j.getClientProperty(STEP) == null) continue;
+                if (from >= 0) g.fillRect(x, from, 2, c.getY() - 4 - from);
+                from = c.getY() + CIRCLE + 4;
+            }
+            if (from >= 0) g.fillRect(x, from, 2, getHeight() - getInsets().bottom - from);
+            g.dispose();
+        }
+    }
+
     private static JPanel step(int number, String text) {
         JPanel p = transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
         JLabel n = new JLabel(String.valueOf(number), SwingConstants.CENTER) {
@@ -440,19 +518,24 @@ public class SetupView extends JPanel {
             protected void paintComponent(Graphics g0) {
                 Graphics2D g = (Graphics2D) g0.create();
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g.setColor(Depth.INK);
+                g.fillOval(0, 0, getWidth(), getHeight());
+                g.setColor(Frame.GOLD);
+                g.fillOval(1, 1, getWidth() - 2, getHeight() - 2);
                 g.setColor(Theme.LINE);
-                g.fillOval(0, 0, getWidth() - 1, getHeight() - 1);
+                g.fillOval(3, 3, getWidth() - 6, getHeight() - 6);
                 g.dispose();
                 super.paintComponent(g0);
             }
         };
         n.setFont(Theme.BODY_BOLD);
         n.setForeground(Theme.TEXT);
-        n.setPreferredSize(new Dimension(30, 30));
+        n.setPreferredSize(new Dimension(CIRCLE, CIRCLE));
+        p.putClientProperty(Steps.STEP, Boolean.TRUE);
         p.add(n);
         p.add(Box.createHorizontalStrut(12));
         p.add(Theme.label(text, Theme.HEADING, Theme.TEXT));
-        p.setBorder(BorderFactory.createEmptyBorder(0, 0, 12, 0));
+        p.setBorder(BorderFactory.createEmptyBorder(0, 0, 9, 0));
         return left(p);
     }
 
@@ -478,6 +561,7 @@ public class SetupView extends JPanel {
         difficultyGroup.clearSelection();
         colorGroups.forEach(ButtonGroup::clearSelection);
         names.forEach(f -> f.setText(""));
+        people.forEach(t -> t.setSelected(true));
         for (int i = 0; i < counters.size(); i++) updateCounter(i);
         showError(" ");
         clearFieldErrors();
@@ -513,7 +597,7 @@ public class SetupView extends JPanel {
     }
 
     /**
-     * Shows a message above the Start game button.
+     * Shows a message next to the Start game button.
      *
      * @param text what is wrong and how to fix it, or a blank string to clear it
      */
@@ -566,7 +650,6 @@ public class SetupView extends JPanel {
     /** @param l runs when Start game is clicked */
     public void onStart(ActionListener l) {
         start.addActionListener(l);
-        startBelow.addActionListener(l);
     }
 
     /** @param l runs when Back to menu is clicked */

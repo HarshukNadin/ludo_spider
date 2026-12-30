@@ -63,6 +63,7 @@ public class SavedGame {
             Player pl = players.get(i);
             p.setProperty("player." + i + ".name", pl.getName());
             p.setProperty("player." + i + ".color", pl.getColor().name());
+            p.setProperty("player." + i + ".computer", String.valueOf(pl.isComputer()));
             p.setProperty("player." + i + ".skip", String.valueOf(pl.isSkipNextTurn()));
             List<String> progress = new ArrayList<>();
             for (Piece piece : pl.getPieces()) progress.add(String.valueOf(piece.getProgress()));
@@ -129,7 +130,9 @@ public class SavedGame {
             if (count < Game.MIN_PLAYERS || count > Game.MAX_PLAYERS) throw bad("the number of players is " + count);
             List<Player> players = new ArrayList<>();
             for (int i = 0; i < count; i++)
-                players.add(new Player(need(p, "player." + i + ".name"), PlayerColor.valueOf(need(p, "player." + i + ".color"))));
+                players.add(new Player(need(p, "player." + i + ".name"), PlayerColor.valueOf(need(p, "player." + i + ".color")),
+                        // Games saved before CR-36 do not have this line; people played them.
+                        Boolean.parseBoolean(p.getProperty("player." + i + ".computer", "false"))));
             Game game = new Game(level, players, bank, random);
 
             for (int i = 0; i < count; i++) {

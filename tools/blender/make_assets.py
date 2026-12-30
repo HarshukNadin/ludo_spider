@@ -25,7 +25,7 @@ OUT = os.path.abspath(ARGS[0])
 os.makedirs(OUT, exist_ok=True)
 
 # The spider's measurements. All eight feet stay inside one square.
-ABDOMEN_AT, ABDOMEN_R = Vector((0, -0.17, 0.23)), Vector((0.165, 0.205, 0.15))
+ABDOMEN_AT, ABDOMEN_R = Vector((0, -0.175, 0.235)), Vector((0.180, 0.212, 0.168))
 HEAD_AT, HEAD_R = Vector((0, 0.115, 0.215)), Vector((0.158, 0.140, 0.122))
 KNEE = Vector((0.17, 0, 0.13))      # from the hip
 FOOT = Vector((0.17, 0, -0.30))     # from the knee
@@ -93,6 +93,22 @@ def tube(points, radii, sides=8):
     return o
 
 
+def bent(points, radii, steps, sides=10):
+    """A leg: a smooth curve through the points, with round ends."""
+    pts = [2 * points[0] - points[1]] + points + [2 * points[-1] - points[-2]]
+    line, thick = [], []
+    for i in range(steps + 1):
+        at = min(len(points) - 1.0001, i / steps * (len(points) - 1))
+        n, t = int(at), at - int(at)
+        a, b, c, d = pts[n:n + 4]
+        line.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+        thick.append(radii[n] + (radii[n + 1] - radii[n]) * t)
+    first, last = (line[0] - line[1]).normalized(), (line[-1] - line[-2]).normalized()
+    line = [line[0] + first * thick[0] * k for k in (0.95, 0.7)] + line + [line[-1] + last * thick[-1] * k for k in (0.7, 0.95)]
+    thick = [thick[0] * 0.3, thick[0] * 0.72] + thick + [thick[-1] * 0.72, thick[-1] * 0.3]
+    return tube(line, thick, sides)
+
+
 def fix_normals(o):
     bpy.context.view_layer.objects.active = o
     bpy.ops.object.select_all(action="DESELECT")
@@ -144,15 +160,19 @@ def big(o, size=1.32):
 
 
 def spider_body():
-    parts = [ball(ABDOMEN_AT, ABDOMEN_R, 20, 12), big(ball(HEAD_AT, HEAD_R, 22, 13)),
-             ball((0, -0.005, 0.195), (0.05, 0.06, 0.045), 12, 8),
-             ball((0, -0.375, 0.215), (0.022, 0.035, 0.02), 8, 6)]            # the spinneret
+    """Only the round parts: the light line goes around them."""
+    return join([ball(ABDOMEN_AT, ABDOMEN_R, 32, 20), big(ball(HEAD_AT, HEAD_R, 32, 20))], "spider_body")
+
+
+def spider_face():
+    """The neck, two small fangs and two short feelers."""
+    parts = [ball((0, -0.005, 0.195), (0.05, 0.06, 0.045), 12, 8)]
     for s in (-1, 1):
-        parts.append(big(tube([(0.030 * s, 0.215, 0.165), (0.034 * s, 0.245, 0.14), (0.026 * s, 0.245, 0.10)],
-                              [0.020, 0.017, 0.004])))                              # fang
-        parts.append(tube([(0.10 * s, 0.215, 0.15), (0.125 * s, 0.30, 0.17), (0.105 * s, 0.35, 0.09)],
-                          [0.022, 0.021, 0.013], 6))                           # palp
-    return join(parts, "spider_body")
+        parts.append(big(tube([(0.026 * s, 0.222, 0.155), (0.029 * s, 0.243, 0.135), (0.024 * s, 0.243, 0.112)],
+                              [0.017, 0.014, 0.004])))
+        parts.append(bent([Vector((0.10 * s, 0.215, 0.13)), Vector((0.120 * s, 0.285, 0.135)), Vector((0.105 * s, 0.315, 0.075))],
+                          [0.026, 0.026, 0.022], 7, 8))
+    return join(parts, "spider_face")
 
 
 def spider_marking():
@@ -178,36 +198,40 @@ def spider_eyes():
     """Two big anime eyes and two small ones above them, seen well from the board's camera."""
     parts = []
     for s in (-1, 1):
-        parts.append(ball((0.074 * s, 0.176, 0.272), (0.066, 0.052, 0.072), 16, 10))
+        parts.append(ball((0.074 * s, 0.176, 0.272), (0.066, 0.052, 0.072), 24, 16))
         parts.append(ball((0.042 * s, 0.105, 0.334), (0.020, 0.018, 0.016), 10, 6))
     return big(join(parts, "spider_eyes"))
 
 
 def spider_iris():
-    return big(join([ball((0.074 * s, 0.1865, 0.258), (0.053, 0.0475, 0.050), 14, 9) for s in (-1, 1)], "spider_iris"))
+    return big(join([ball((0.074 * s, 0.1865, 0.258), (0.053, 0.0475, 0.050), 22, 14) for s in (-1, 1)], "spider_iris"))
 
 
 def spider_shine():
     parts = []
     for s in (-1, 1):
-        parts.append(ball((0.074 * s + 0.020, 0.205, 0.308), (0.023, 0.017, 0.023), 10, 7))
-        parts.append(ball((0.074 * s - 0.018, 0.225, 0.252), (0.012, 0.009, 0.012), 8, 6))
-    return big(join(parts, "spider_shine"))
+        parts.append(ball((0.074 * s + 0.020, 0.205, 0.308), (0.025, 0.019, 0.025), 16, 10))
+        parts.append(ball((0.074 * s - 0.018, 0.225, 0.252), (0.012, 0.009, 0.012), 10, 8))
+    head = big(join(parts, "spider_shine"))
+    # A wet light on the abdomen, a long one and a drop next to it.
+    long = [on_abdomen(v, -0.62 + 0.10 * abs(v - 0.2), 1.0) for v in (0.52, 0.38, 0.22, 0.06, -0.06)]
+    parts = [head, tube(long, [0.004, 0.013, 0.016, 0.013, 0.004], 8), ball(on_abdomen(-0.26, -0.56, 1.0), (0.012, 0.014, 0.012), 10, 8)]
+    return join(parts, "spider_shine")
 
 
 def spider_blush():
-    return big(join([ball((0.122 * s, 0.186, 0.200), (0.027, 0.022, 0.013), 10, 6) for s in (-1, 1)], "spider_blush"))
+    return big(join([ball((0.122 * s, 0.186, 0.200), (0.029, 0.022, 0.015), 16, 10) for s in (-1, 1)], "spider_blush"))
 
 
 def leg_upper():
     """Hip to knee, the hip at the origin."""
-    return tube([(0, 0, 0), KNEE * 0.5 + Vector((0, 0, 0.025)), KNEE], [0.028, 0.031, 0.026])
+    return bent([Vector((0, 0, 0)), KNEE * 0.5 + Vector((0, 0, 0.032)), KNEE], [0.034, 0.039, 0.034], 7)
 
 
 def leg_lower():
     """Knee to foot, the knee at the origin, so the game can bend it."""
-    return tube([(0, 0, 0), FOOT * 0.3 + Vector((0.035, 0, 0)), FOOT * 0.7 + Vector((0.025, 0, 0)), FOOT],
-                [0.026, 0.026, 0.019, 0.006])
+    return bent([Vector((0, 0, 0)), FOOT * 0.3 + Vector((0.038, 0, 0)), FOOT * 0.7 + Vector((0.026, 0, 0)), FOOT],
+                [0.034, 0.034, 0.027, 0.020], 10)
 
 
 # ---------- the queen (queen.py) wears this ----------
@@ -352,7 +376,7 @@ def die_pips():
 # ---------- export ----------
 
 MODELS = {
-    "spider_body": spider_body, "spider_marking": spider_marking, "spider_eyes": spider_eyes,
+    "spider_body": spider_body, "spider_face": spider_face, "spider_marking": spider_marking, "spider_eyes": spider_eyes,
     "spider_iris": spider_iris, "spider_shine": spider_shine, "spider_blush": spider_blush,
     "leg_upper": leg_upper, "leg_lower": leg_lower,
     "queen_crown": queen_crown, "gate": garden.gate, "gate_cap": garden.gate_cap,
@@ -475,7 +499,7 @@ def sock(code):
 
 def little_spider(at, code, turn, size=1.0):
     skin = cel(code)
-    parts = [drawn(spider_body(), skin, 0.012), drawn(spider_marking(), cel("fff1d6", flat=True)), drawn(spider_eyes(), cel("23102c", flat=True)),
+    parts = [drawn(spider_body(), skin, 0.012), drawn(spider_face(), skin, 0.010), drawn(spider_marking(), cel("fff1d6", flat=True)), drawn(spider_eyes(), cel("23102c", flat=True)),
              drawn(spider_iris(), cel("ffb648", flat=True)), drawn(spider_shine(), cel("ffffff", flat=True)), drawn(spider_blush(), cel("ff9aa0", flat=True))]
     parts += on_hips(HIPS, 0.17, lambda: ((drawn(leg_upper(), skin, 0.010), (0, 0, 0)), (drawn(leg_lower(), cel(sock(code)), 0.010), KNEE)))
     group(parts, at, turn, size)

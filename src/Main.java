@@ -15,7 +15,7 @@ import View.MainFrame;
 /** Starts Spider Ludo. */
 public class Main {
     /** A small heap, the garbage collector and compiler that need the least memory, less graphics memory, and no second copy of the Swing screens in it. */
-    private static final List<String> LIGHT = List.of("-Xmx160m", "-Xmn24m", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10",
+    private static final List<String> LIGHT = List.of("-Xmx124m", "-Xmn18m", "-XX:+UseSerialGC", "-XX:MinHeapFreeRatio=10",
             "-XX:MaxHeapFreeRatio=20", "-XX:TieredStopAtLevel=1", "-Dprism.maxvram=96m",
             "-Dswing.volatileImageBufferEnabled=false");
     private static final Logger LOG = Logger.getLogger(Main.class.getName());
@@ -41,7 +41,7 @@ public class Main {
 
     /**
      * Java would take a quarter of the computer's memory if it could. A double-clicked jar cannot say how much
-     * it needs, so it starts the game once more with a small limit and ends (CR-35: under 500 MB).
+     * it needs, so it starts the game once more with a small limit and ends (PERF-6: under 1 GB, or under 500 MB with -Dspider.light=true).
      *
      * @return true if the game was started again and this one should end
      */
@@ -52,6 +52,10 @@ public class Main {
             if (!Files.isRegularFile(self)) return false;   // started from Eclipse, not from the jar
             List<String> command = new ArrayList<>(List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString()));
             command.addAll(LIGHT);
+            // On a Retina display JavaFX keeps 16 copies of the window; in full resolution they alone take 250 MB.
+            if (Boolean.getBoolean("spider.light")) command.add("-Dprism.allowhidpi=false");
+            // The pictures of a sharp window are four times as big and do not fit into the small heap; the last -Xmx counts.
+            else command.add("-Xmx160m");
             for (String key : System.getProperties().stringPropertyNames())
                 if (key.startsWith("spider.")) command.add("-D" + key + "=" + System.getProperty(key));
             command.addAll(List.of("-cp", self.toString(), "Main"));

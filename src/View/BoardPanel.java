@@ -68,6 +68,8 @@ public class BoardPanel extends JPanel {
     // ---------- Walking square by square (EI-UI-10, CR-33) ----------
     /** Where each piece is drawn; it walks one step per tick toward the Model's progress. */
     private final Walk<Piece> walking = new Walk<>(Piece::getProgress);
+    /** Time of one step at the normal speed. */
+    private int stepMs = Walk.STEP_MS;
     private final Timer walk = new Timer(Walk.STEP_MS, e -> step());
     private final List<Runnable> whenStill = new ArrayList<>();
     private Runnable onCapture = () -> { };
@@ -121,7 +123,7 @@ public class BoardPanel extends JPanel {
 
     /** A click on a glowing spider; the game may have moved on since, so it is checked again. */
     private void pick3D(int number) {
-        if (GameWindow.isBlocked() || pieceClick == null || game.getPhase() != GamePhase.CHOOSING_PIECE) return;
+        if (GameWindow.isBlocked() || pieceClick == null || game.getCurrentPlayer().isComputer() || game.getPhase() != GamePhase.CHOOSING_PIECE) return;
         for (Piece p : game.legalMoves()) {
             if (p.getNumber() == number) {
                 pieceClick.accept(number);
@@ -149,7 +151,7 @@ public class BoardPanel extends JPanel {
      * @return the number of the active player's movable piece there, or 0 if there is none
      */
     static int movablePieceAt(Game game, double cellX, double cellY) {
-        if (game.getPhase() != GamePhase.CHOOSING_PIECE) return 0;
+        if (game.getPhase() != GamePhase.CHOOSING_PIECE || game.getCurrentPlayer().isComputer()) return 0;
         Player p = game.getCurrentPlayer();
         for (Piece piece : game.legalMoves()) {
             Point2D.Double at = place(p, piece);
@@ -177,7 +179,9 @@ public class BoardPanel extends JPanel {
         // A roll moves nothing, so a walk still going from the last move ends at once:
         // the glowing pieces that can be clicked are then drawn where they really are.
         if (game.getPhase() == GamePhase.CHOOSING_PIECE) walking.finish();
-        walk.setDelay(Walk.delayFor(walking.longestWalk()));
+        stepMs = Walk.delayFor(walking.longestWalk());
+        walk.setDelay(Speed.scaled(stepMs));
+        walk.setInitialDelay(walk.getDelay());
         if (board3d != null) show3D(!same);
         // Pause stops a walk at the square it reached (EI-UI-10, FR-5.11).
         if (game.isPaused()) walk.stop();
@@ -193,8 +197,16 @@ public class BoardPanel extends JPanel {
         repaint();
         if (walking.isStill()) {
             walk.stop();
-            runWhenStill();
+            if (board3d == null) runWhenStill();
+            else arrival(2 * stepMs);
         }
+    }
+
+    /** The spiders keep squares in reserve, so on the 3D board they arrive a little later (Board3D). */
+    private void arrival(int ms) {
+        Timer t = new Timer(Speed.scaled(ms), e -> { if (walking.isStill()) runWhenStill(); });
+        t.setRepeats(false);
+        t.start();
     }
 
     /** @return true when every piece is drawn where the Model has it */
@@ -241,6 +253,15 @@ public class BoardPanel extends JPanel {
 
     // ---------- What the 3D board draws (CR-35) ----------
 
+    /** @return true if the board is the 3D one, where the camera can come closer */
+    public boolean canZoom() { return board3d != null; }
+
+    /** @param step 1 closer, -1 farther, 0 back to the whole board */
+    public void zoom(int step) {
+        Board3D b = board3d;
+        if (b != null) Board3D.later(() -> b.zoom(step));
+    }
+
     /** @param r runs when the die on the 3D board is clicked while it waits for a roll */
     public void onDieClick(Runnable r) { onDie = r; }
 
@@ -263,12 +284,16 @@ public class BoardPanel extends JPanel {
             List<Board3D.Cell> cells = cells3D();
             List<Board3D.Castle> castles = castles3D();
             int rings = game.getBoard().getRoutes().size() - 1;
-            Board3D.later(() -> b.build(cells, castles, rings));
+            Map<Long, String> tips = tips3D();
+            Board3D.later(() -> {
+                b.build(cells, castles, rings);
+                b.setTips(tips);
+            });
         }
         List<Board3D.Spot> spots = spots3D();
         Color active = game.getPhase() == GamePhase.GAME_OVER ? null : Colors.of(game.getCurrentPlayer().getColor());
-        int ms = walk.getDelay();
-        boolean awake = game.getPhase() != GamePhase.PAUSED, rolls = game.getPhase() == GamePhase.WAITING_FOR_ROLL;
+        int ms = stepMs;   // the 3D board follows the speed itself
+        boolean awake = game.getPhase() != GamePhase.PAUSED, rolls = game.getPhase() == GamePhase.WAITING_FOR_ROLL && !game.getCurrentPlayer().isComputer();
         Board3D.later(() -> {
             b.show(spots, active, ms, newGame);
             if (newGame) b.showOnly(null);
@@ -333,7 +358,7 @@ public class BoardPanel extends JPanel {
             for (Piece pc : pl.getPieces()) {
                 Point2D.Double at = placeAt(pl, pc.getNumber(), shownProgress(pc));
                 spots.add(new Board3D.Spot(spots.size(), pc.getNumber(), Colors.of(pl.getColor()), at.x, at.y, movable.contains(pc),
-                        shownProgress(pc) == Piece.IN_CASTLE));
+                        shownProgress(pc) == Piece.IN_CASTLE, shownProgress(pc) == pl.getFinalIndex(), shownProgress(pc) != pc.getProgress()));
             }
         }
         return spots;
@@ -542,7 +567,23 @@ public class BoardPanel extends JPanel {
     @Override
     public String getToolTipText(MouseEvent e) {
         if (game == null || cellSize == 0) return null;
-        Point p = new Point(Math.floorDiv(e.getX() - originX, cellSize), Math.floorDiv(e.getY() - originY, cellSize));
+        return tip(new Point(Math.floorDiv(e.getX() - originX, cellSize), Math.floorDiv(e.getY() - originY, cellSize)));
+    }
+
+    /** The same texts for the 3D board, by the place of the square. */
+    Map<Long, String> tips3D() {
+        Map<Long, String> tips = new HashMap<>();
+        for (Route r : game.getBoard().getRoutes()) {
+            for (Square sq : r.getSquares()) {
+                Point p = cellOf(sq);
+                String text = tip(p);
+                if (text != null) tips.put(Board3D.key(p.x, p.y), text);
+            }
+        }
+        return tips;
+    }
+
+    private String tip(Point p) {
         for (Route r : game.getBoard().getRoutes()) {
             for (Square sq : r.getSquares()) {
                 if (!cellOf(sq).equals(p)) continue;
@@ -606,6 +647,14 @@ public class BoardPanel extends JPanel {
         return new Point2D.Double(o.x + ((n - 1) % 2 == 0 ? near : far), o.y + ((n - 1) / 2 == 0 ? near : far));
     }
 
+    /** Every piece in the Final Home has its own place: four in a row on their color's side, around the open middle. */
+    static Point2D.Double finalSpot(PlayerColor pc, int n) {
+        Point h = homeCell(pc, 0);
+        double middle = N / 2.0, along = (n - 2.5) * 0.62, out = 1.32;
+        if (h.x < 6 || h.x > 8) return new Point2D.Double(middle + Integer.signum(h.x - N / 2) * out, middle + along);
+        return new Point2D.Double(middle + along, middle + Integer.signum(h.y - N / 2) * out);
+    }
+
     private static void center(Graphics2D g, int c) {
         int x = 6 * c, y = 6 * c, m = 3 * c, mx = x + m / 2, my = y + m / 2;
         for (PlayerColor pc : PlayerColor.values()) {
@@ -625,6 +674,7 @@ public class BoardPanel extends JPanel {
     private static Point2D.Double place(Player owner, Piece piece) {
         PlayerColor pc = owner.getColor();
         if (piece.getState() == PieceState.IN_CASTLE) return castleSpot(pc, piece.getNumber());
+        if (piece.getState() == PieceState.FINISHED) return finalSpot(pc, piece.getNumber());
         Point p = piece.getState() == PieceState.ON_TRACK ? cellOf(piece.getSquare()) : homeCell(pc, piece.getHomeStep());
         return new Point2D.Double(p.x + 0.5, p.y + 0.5);
     }
@@ -637,6 +687,7 @@ public class BoardPanel extends JPanel {
         PlayerColor pc = owner.getColor();
         if (progress == Piece.IN_CASTLE) return castleSpot(pc, number);
         Point p;
+        if (progress == owner.getFinalIndex()) return finalSpot(pc, number);
         if (progress >= owner.getHomeStart()) {
             p = homeCell(pc, progress - owner.getHomeStart());
         } else {
@@ -658,8 +709,9 @@ public class BoardPanel extends JPanel {
                 List<Color> here = cells.computeIfAbsent(at, k -> new ArrayList<>());
                 here.add(Colors.of(pl.getColor()));
                 int shift = (here.size() - 1) * c / 6;
-                piece(g, (int) (at.x * c) + shift, (int) (at.y * c) - shift, c, Colors.of(pl.getColor()),
-                        pc.getNumber(), movable.contains(pc));
+                boolean home = shownProgress(pc) == pl.getFinalIndex();
+                piece(g, (int) (at.x * c) + shift, (int) (at.y * c) - shift, home ? (int) (c * Board3D.HOME_SIZE) : c, Colors.of(pl.getColor()),
+                        home ? 0 : pc.getNumber(), movable.contains(pc));
             }
         }
     }

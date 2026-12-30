@@ -30,6 +30,8 @@ public class MainMenuView extends JPanel {
     private final JButton questions = option("Question management", "For the administrator: add, edit and delete questions", KeyEvent.VK_Q, false);
     private final JButton exit = option("Exit", "Close Spider Ludo", KeyEvent.VK_E, false);
 
+    private final SoundButton sound = new SoundButton();
+
     /** Builds the menu. */
     public MainMenuView() {
         super(new BorderLayout());
@@ -39,12 +41,13 @@ public class MainMenuView extends JPanel {
         JPanel left = new JPanel();
         left.setOpaque(false);
         left.setLayout(new BoxLayout(left, BoxLayout.Y_AXIS));
-        left.add(Theme.label("Spider Ludo", Theme.DISPLAY.deriveFont(58f), Theme.TEXT));
+        left.add(new Frame.Title("Spider Ludo", 66f));
         left.add(Box.createVerticalStrut(10));
         left.add(Theme.label("<html><body style='width:330px'>Roll the dice, answer the question, get all four pieces home first. "
                 + "The questions are about development methods, requirements, reviews, architecture, testing and maintenance.</body></html>", Theme.BODY, Theme.MUTED));
         left.add(Box.createVerticalStrut(32));
         bindArrows();
+        Theme.bindKey(this, "M", sound);
         resume.setVisible(false);
         for (JButton b : allOptions()) {
             b.setAlignmentX(LEFT_ALIGNMENT);
@@ -64,6 +67,12 @@ public class MainMenuView extends JPanel {
         c.fill = GridBagConstraints.BOTH;
         c.weightx = c.weighty = 1;
         c.insets = new Insets(0, 48, 0, 0);
+        // In the corner over the picture.
+        GridBagConstraints corner = new GridBagConstraints();
+        corner.gridx = corner.gridy = 0;
+        corner.anchor = GridBagConstraints.NORTHEAST;
+        art.add(sound, corner);
+        c.gridx = c.gridy = 0;
         art.add(new SpiderPicture(), c);
         add(art, BorderLayout.CENTER);
     }

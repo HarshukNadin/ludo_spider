@@ -60,8 +60,7 @@ public class QuestionManagementView extends JPanel {
     private final JButton importButton = Theme.secondary("Import");
     private final JButton exportButton = Theme.secondary("Export");
     private java.util.function.Function<Boolean, java.nio.file.Path> fileChooser = this::showFileChooser;
-    private java.util.function.Consumer<String> report = text -> JOptionPane.showMessageDialog(this, text, "Import",
-            JOptionPane.INFORMATION_MESSAGE);
+    private java.util.function.Consumer<String> report = text -> Dialogs.ask(this, "Import", text, "OK");
 
     private final JPanel editor = new JPanel(new BorderLayout(0, 10));
     private final JLabel editorTitle = Theme.label(" ", Theme.HEADING, Theme.TEXT);
@@ -74,8 +73,7 @@ public class QuestionManagementView extends JPanel {
     private final JButton save = Theme.primary("Save question");
     private final JButton cancel = Theme.secondary("Cancel");
     private java.util.function.Function<String, char[][]> passwordPrompt = this::showPasswordDialog;
-    private Predicate<String> confirm = message -> JOptionPane.showConfirmDialog(this, message, "Question management",
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+    private Predicate<String> confirm = message -> Dialogs.ask(this, "Question management", message, "Yes", "Cancel") == 0;
 
     /** Builds the screen with an empty list and the form hidden. */
     public QuestionManagementView() {
@@ -88,8 +86,14 @@ public class QuestionManagementView extends JPanel {
         head.setOpaque(false);
         JPanel titles = new JPanel(new BorderLayout(0, 4));
         titles.setOpaque(false);
-        titles.add(Theme.label("Question management", Theme.DISPLAY, Theme.TEXT), BorderLayout.NORTH);
-        titles.add(admin, BorderLayout.SOUTH);
+        titles.add(Theme.title("Question management"), BorderLayout.NORTH);
+        for (JComboBox<?> list : java.util.List.of(filter, order, level, correct)) Theme.paperList(list);
+        JPanel under = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        under.setOpaque(false);
+        status.setBorder(BorderFactory.createEmptyBorder(0, 18, 0, 0));
+        under.add(admin);
+        under.add(status);
+        titles.add(under, BorderLayout.SOUTH);
         head.add(titles, BorderLayout.WEST);
         JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
         right.setOpaque(false);
@@ -129,7 +133,6 @@ public class QuestionManagementView extends JPanel {
         order.setToolTipText("Most missed first: the questions answered correctly least often in games");
         left.add(orderLabel);
         left.add(order);
-        left.add(status);
         JPanel buttons = row();
         buttons.add(add);
         buttons.add(edit);
@@ -184,7 +187,7 @@ public class QuestionManagementView extends JPanel {
             }
         };
         grid.setDefaultRenderer(Object.class, padded);
-        int[] widths = {40, 70, 110, 320, 110, 110, 110, 110, 80, 70, 80};
+        int[] widths = {40, 92, 118, 300, 110, 110, 110, 110, 80, 70, 80};
         for (int i = 0; i < widths.length; i++) grid.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
         grid.getSelectionModel().addListSelectionListener(e -> updateButtons());
         JScrollPane scroll = new JScrollPane(grid);

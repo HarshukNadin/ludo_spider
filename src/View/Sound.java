@@ -27,6 +27,8 @@ public final class Sound {
 
     private static final Logger LOG = Logger.getLogger(Sound.class.getName());
     private static final float RATE = 44_100f;
+    /** About a twentieth of a second. */
+    private static final int PIECE = 4096;
     /** The WAV files start with 44 bytes that describe the sound; the samples follow. */
     private static final int WAV_HEADER = 44;
     private static final Map<Effect, byte[]> LOADED = new ConcurrentHashMap<>();
@@ -55,15 +57,48 @@ public final class Sound {
      */
     public static void play(Effect effect) {
         if (muted || unavailable) return;
-        PLAYER.execute(() -> write(samples(effect)));
+        PLAYER.execute(() -> write(samples(effect), 0));
     }
 
-    private static void write(byte[] samples) {
+    /**
+     * Plays a sound so that one moment in it comes at the time that belongs to the speed of the game:
+     * a fast game leaves out the beginning, and a slow one waits.
+     *
+     * @param effect which sound
+     * @param momentMs when the moment is in the sound, for example the blow of the capture
+     */
+    static void playFor(Effect effect, int momentMs) {
+        if (muted || unavailable) return;
+        int early = momentMs - Speed.scaled(momentMs);
+        PLAYER.execute(() -> write(samples(effect), early));
+    }
+
+    /**
+     * @param early above 0: so many milliseconds are left out; below 0: so many milliseconds of silence come first
+     * @return the samples to play
+     */
+    static byte[] shifted(byte[] samples, int early) {
+        int bytes = 2 * Math.round(Math.abs(early) * RATE / 1000);
+        if (early > 0) return Arrays.copyOfRange(samples, Math.min(bytes, samples.length), samples.length);
+        byte[] later = new byte[samples.length + bytes];
+        System.arraycopy(samples, 0, later, bytes, samples.length);
+        return later;
+    }
+
+    private static void write(byte[] all, int early) {
+        byte[] samples = early == 0 ? all : shifted(all, early);
         AudioFormat format = new AudioFormat(RATE, 16, 1, true, false);
         try (SourceDataLine line = AudioSystem.getSourceDataLine(format)) {
             line.open(format);
             line.start();
-            line.write(samples, 0, samples.length);
+            // In small pieces, so Mute also ends a sound that plays now.
+            for (int at = 0; at < samples.length; at += PIECE) {
+                if (muted) {
+                    line.flush();
+                    return;
+                }
+                line.write(samples, at, Math.min(PIECE, samples.length - at));
+            }
             line.drain();
         } catch (Exception | LinkageError e) {
             unavailable = true;

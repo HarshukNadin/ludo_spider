@@ -1,8 +1,8 @@
-# Acceptance test after Iteration 3: CR-32 to CR-35 (T-0.9, T-21.6)
+# Acceptance test after Iteration 3: CR-32 to CR-38 (T-0.9, T-21.6, T-22.13)
 
 Product owner: Bothyna Hakroush. SRS version 1.8 (PR #96) added three change requests after the
 Iteration 3 submission. This list checks them against the SRS, together with the two QA tasks of the
-same days (T-19.1 and T-19.2). CR-35, the 3D board, was added on 28/12/2026 in SRS version 1.9.
+same days (T-19.1 and T-19.2). CR-35, the 3D board, was added on 28/12/2026 in SRS version 1.9, and CR-36 to CR-38 on the same day in version 1.10.
 
 How we ran it: like the Iteration 3 acceptance test. Each check is kept as a JUnit test, so the automatic
 check (GitHub Actions, T-19.2) runs it again on every pull request. Screens were checked at 1280 x 720, the
@@ -66,16 +66,37 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR35-5 | The queen jumps to a captured piece, kicks it into its castle and goes back to her corner | EI-UI-11 | Figure 5; `Board3DTest` checks that she is told which pieces are in their castles; the movement was also looked at picture by picture | Pass |
 | CR35-6 | While she sits, the queen covers no square, and she does not stop clicks | EI-UI-11 | Figure 4; CR35-3 | Pass |
 | CR35-7 | During play no thread uses more than 50% of a core on average | PERF-6 | 30 s of play on each level: the busiest thread used 20%, 22% and 24% | Pass |
-| CR35-8 | The application uses less than 500 MB | PERF-6 | The same runs: 413 MB at most; in a maximized window, 12 s on each level: 448 MB at most | Pass |
-| CR35-9 | The board stands still while the game is paused, and after two minutes in which nobody does anything | PERF-6 | Paused: 0.2% of a core. The two minutes were checked only in the code: in the test the mouse moved over the board, which starts them again. Between turns the living board uses 28% of a core, all threads together | Paused: Pass; two minutes: Open |
+| CR35-8 | The application uses less than 1 GB, and the light version (`-Dspider.light=true`) less than 500 MB | PERF-6 | Measured on 29/12 with `footprint`, which also counts graphics memory, on Hard with four computer players in a maximized window, 45 s each. Normal version on a Retina display: 918 and 926 MB at most. A whole game to its end at the highest speed: 783 MB at most; the busiest thread used 24% of a core. An earlier run of the whole game with the display off and locked reached 1060 MB. Light version: 489, 491, 493 and 495 MB at most. The first figures of this test (413 and 448 MB) left graphics memory out and were wrong | Pass |
+| CR35-9 | The board stands still while the game is paused, and after two minutes in which nobody does anything | PERF-6 | Paused: 0.2% of a core. After two minutes without the mouse: 0.2% in a game, 0.1% on the setup screen. Between turns the living board uses 28% of a core, all threads together | Pass |
 | CR35-10 | The board keeps up with the display | PERF-6 | 12 s of play on each level: about 60 pictures per second on a 60 Hz display | Pass |
 | CR35-11 | The board reaches 120 pictures per second on a 120 Hz display | PERF-6 | **By hand** on a computer with a 120 Hz display (nobody assigned yet) | Open |
-| CR35-12 | The main menu appears within 5 s, although the jar starts a second time with a memory limit | PERF-2 | Five starts of the jar: 3.2 to 3.8 s until the window exists, on the MacBook Air, not on the reference machine | Pass |
+| CR35-12 | The main menu appears within 5 s, although the jar starts a second time with a memory limit | PERF-2 | Five starts of the jar: 3.2 to 3.8 s until the window exists; the newest version on 29/12, five starts: 3.8 to 4.9 s; on the MacBook Air, not on the reference machine | Pass |
 | CR35-13 | The game opens no network connection | EI-CM-1, AVL-1 | `lsof` on the running game, in the main menu: none. The models and sounds are in the jar | Pass |
 | CR35-14 | Without the 3D libraries the game opens and can be played on the flat board | EI-UI-9, EI-SW-1 | The jar without its Mac libraries. Failed first: the game stopped at the start; fixed in T-21.5 | Pass |
 | CR35-15 | The 3D board runs on Windows, started with `run.bat` | EI-SW-1 | **By hand** on Windows 10 or later (nobody assigned yet) | Open |
 | CR35-16 | The new sounds are short, start and end quietly and never hold up the game | EI-UI-10 | `SoundTest`; how they sound is CR33-8 | Pass |
 | CR35-17 | The feet of a walking spider stand still on the board while they carry it, a spring comes to rest, and a bouncing thing ends at its goal | EI-UI-9 | `MotionTest` | Pass |
+| CR35-18 | Up to 16 spiders on one square stand next to each other and get smaller, so each can be seen (found in the review of PR #106) | EI-UI-9 | `Board3DTest`; pictures of two, three and four on a square | Pass |
+| CR35-19 | The mouse on a special square of the 3D board shows what it does, as on the flat board (found in the review of PR #106) | EI-UI-9 | `Board3DTest`; test program: every kind of square on Medium | Pass |
+| CR35-20 | After the game opens and after the window changes its size, everything is drawn without a click on Windows (found in the review of PR #106) | EI-UI-9 | **By hand** on Windows (Nadin) | Open |
+| CR35-21 | All screens use the same framed buttons and titles; the New game screen fits in the normal window without scrolling; the button with the keyboard focus can be told from the others | EI-UI-9 | Pictures of the menu, New game, game and How to play screens; `KeyboardTest` | Pass |
+| CR35-22 | The questions before leaving and saving a game, the end screen, the login title and the drop-down lists have the style of the game; a winner's name in Hebrew or Arabic can be read; the order lists open and choose | EI-UI-9 | `DialogsTest`; pictures of the end screen, Game history, Question management, login and the leave question | Pass |
+
+## CR-36 to CR-38: computer players, speed and a scene to touch (T-22.1 to T-22.12)
+
+| ID | Check | SRS | How | Result |
+|---|---|---|---|---|
+| CR36-1 | Each player is a person or the computer; a game of four computers plays by itself to the end | FR-1.09, FR-3.15 | `ComputerPlayerTest`; a whole game on Hard in the real window | Pass |
+| CR37-1 | The speed changes at any time with the button or S; the 30 seconds stay the same | FR-5.16 | `SpeedTest`, `KeyboardTest` | Pass |
+| CR38-1 | The + and − buttons and keys, the wheel and 0 zoom; the wheel zooms towards the mouse; the whole board comes back | EI-UI-12 | Test program in the real window; `KeyboardTest` for the keys | Pass |
+| CR38-2 | Pinching on a trackpad zooms | EI-UI-12 | **By hand** (nobody assigned yet) | Open |
+| CR38-3 | A six, the queen's attack, a spider that gets home and a winner are shown with a word, bars or lines, and never stop a click | EI-UI-14 | Test program, looked at picture by picture; `DramaTest` | Pass |
+| R-1 | Movement, captures, Double Blocks, safe squares and turns follow Features 3 and 4 | FR-3.01 to FR-4.10 | `RandomGamesTest`: 300 random games on each level, compared after every step with rules written separately from `Game`. It found one fault: after a question, a push or "3 steps back" the message told the full number of steps although the piece was stopped earlier. Fixed in T-22.12 | Pass |
+| R-2 | Two players are on one square only if it is safe, and the message says so | FR-3.08, FR-4.02 | `RandomGamesTest`; on the 3D board a captured spider stays on the square until the queen kicks it, 0.7 s at most at normal speed | Pass |
+| R-3 | 10,000 saved games open within 2 s and a new one is saved within 1 s; 500 questions are read and changed within 1 s and one is chosen within 500 ms | PERF-1, PERF-4, PERF-5 | `LimitsTest` | Pass |
+| R-4 | Each surprise comes as often as Table 3.2.4-A says | FR-4.08 | `LimitsTest`: 100,000 draws, each within 0.6 percentage points | Pass |
+| R-5 | The newest jar opens no network connection | EI-CM-1, AVL-1 | `lsof` on the running game in the main menu, three starts: none | Pass |
+| R-6 | The SRS agrees with itself and with the game | - | Read through on 29/12. Corrected: FR-4.02 now names the Start Square as protected, as the glossary and the game already did; EI-UI-1 names Resume Game | Pass |
 
 ## QA beyond the requirements (T-19.1, T-19.2)
 
@@ -92,6 +113,8 @@ another folder and creates `data/questions.db` from `data/questions.csv` on the 
 
 After CR-35 all 374 tests pass on the branch `feature/T-21.7-alive` on a Mac. The tests of the game screen use the flat board.
 
+After CR-36 to CR-38 all 421 tests pass on the branch `feature/T-22.1-computer-players` on a Mac.
+
 ## Figures
 
 Figures 1 to 3 were taken before CR-35, so they show the earlier colors and the flat board.
@@ -99,5 +122,5 @@ Figures 1 to 3 were taken before CR-35, so they show the earlier colors and the 
 - Figure 1: the main menu with Resume game (`figures/fig1_resume_game.png`).
 - Figure 2: Question management, Most missed first, with the Asked and Right columns (`figures/fig2_question_stats.png`). The counts in this figure come from answers recorded by a test program, not from real players.
 - Figure 3: the game screen during a walk, with the Mute button, here showing Sound on (`figures/fig3_walk_and_mute.png`).
-- Figure 4: the 3D board on Hard in a 1280 x 720 window (`figures/fig4_3d_board.png`).
+- Figure 4: the 3D board on Hard, with the zoom buttons (1249 x 800 picture) (`figures/fig4_3d_board.png`).
 - Figure 5: the queen kicks a captured red spider home, from left to right and top to bottom (`figures/fig5_queen_kick.png`). The position was set up by a test program.

@@ -50,7 +50,7 @@ public class StatsView extends JPanel {
         back.setBorder(BorderFactory.createEmptyBorder(8, 14, 8, 14));
         backRow.add(back);
         for (JComponent c : new JComponent[] {backRow, (JComponent) Box.createVerticalStrut(16),
-                Theme.label("Player statistics", Theme.DISPLAY, Theme.TEXT), (JComponent) Box.createVerticalStrut(6), status}) {
+                Theme.title("Player statistics"), (JComponent) Box.createVerticalStrut(6), status}) {
             c.setAlignmentX(LEFT_ALIGNMENT);
             top.add(c);
         }

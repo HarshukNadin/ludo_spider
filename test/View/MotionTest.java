@@ -72,4 +72,34 @@ class MotionTest {
         assertNull(Motion.meet(eye, new Point3D(1, -1, 0), 0), "it looks up");
         assertNull(Motion.meet(eye, new Point3D(1, 0, 0), 0), "it looks along the ground");
     }
+
+    @Test
+    void aWalkBeginsSlowlyAndReachesTheEvenSpeed() {
+        assertEquals(0, Motion.start(0));
+        assertEquals(1, Motion.start(1), 1e-9);
+        double end = (Motion.start(1) - Motion.start(0.999)) / 0.001 / Motion.GENTLE;
+        assertEquals(1, end, 0.01, "as fast as the next square");
+        assertTrue(Motion.start(0.01) < 0.001);
+    }
+
+    @Test
+    void aNewPoseIsReachedSoftlyAndNeverByAJump() {
+        var pose = new javafx.beans.property.SimpleDoubleProperty(50);
+        var shown = new javafx.beans.property.SimpleDoubleProperty(50);
+        Motion.Blend b = new Motion.Blend();
+        b.add(pose, shown);
+        pose.set(0);
+        b.cut(170);
+        double last = 50;
+        for (int i = 0; i < 12; i++) {
+            b.tick(16);
+            assertTrue(shown.get() <= last && last - shown.get() < 8, "from " + last + " to " + shown.get());
+            last = shown.get();
+        }
+        assertEquals(0, last);
+        assertFalse(b.isBusy());
+        pose.set(20);
+        b.tick(16);
+        assertEquals(20, shown.get(), "without a cut it follows at once");
+    }
 }

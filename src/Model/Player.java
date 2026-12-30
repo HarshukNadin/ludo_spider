@@ -11,6 +11,7 @@ public class Player {
 
     private final String name;
     private final PlayerColor color;
+    private final boolean computer;
     private final List<Piece> pieces = new ArrayList<>();
     private boolean skipNextTurn;
     /** The board of the game this player is in; null before a game is set up, which means the Easy route. */
@@ -23,11 +24,22 @@ public class Player {
      * @param color the player's color, unique in the game
      * @throws IllegalArgumentException if the name is empty or too long
      */
-    public Player(String name, PlayerColor color) {
+    public Player(String name, PlayerColor color) { this(name, color, false); }
+
+    /**
+     * Creates a player that a person or the computer plays (CR-36).
+     *
+     * @param name     the player's name, trimmed, 1 to 15 characters
+     * @param color    the player's color, unique in the game
+     * @param computer true if the computer plays this player's turns
+     * @throws IllegalArgumentException if the name is empty or too long
+     */
+    public Player(String name, PlayerColor color, boolean computer) {
         if (name == null || name.isBlank()) throw new IllegalArgumentException("Name is required");
         if (name.trim().length() > MAX_NAME_LENGTH) throw new IllegalArgumentException("Name is too long");
         this.name = name.trim();
         this.color = color;
+        this.computer = computer;
         for (int i = 1; i <= PIECES; i++) pieces.add(new Piece(this, i));
     }
 
@@ -36,6 +48,9 @@ public class Player {
 
     /** @return the player's color */
     public PlayerColor getColor() { return color; }
+
+    /** @return true if the computer plays this player's turns (CR-36) */
+    public boolean isComputer() { return computer; }
 
     /** @return the four pieces, in order 1 to 4 (read only) */
     public List<Piece> getPieces() { return Collections.unmodifiableList(pieces); }

@@ -49,4 +49,17 @@ class SoundTest {
         Sound.play(Sound.Effect.WIN);
         assertTrue(System.nanoTime() - start < 200_000_000L, "play() returned only after the sound");
     }
+
+    @Test
+    void everyMuteButtonShowsAndChangesTheSameSound() {
+        SoundButton one = new SoundButton();
+        assertEquals("Mute", one.getText());
+        one.doClick();
+        assertTrue(Sound.isMuted());
+        assertEquals("Sound on", one.getText());
+        SoundButton other = new SoundButton();
+        assertEquals("Sound on", other.getText(), "a button on another screen agrees");
+        other.doClick();
+        assertFalse(Sound.isMuted());
+    }
 }

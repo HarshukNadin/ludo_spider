@@ -111,7 +111,7 @@ class AnimatedMoveTest {
     @Test
     void howToPlayMentionsTheMKey() {
         boolean found = false;
-        for (String[] rule : RulesView.RULES) if (rule[0].equals("Keyboard")) found = rule[1].contains("M turns the sound");
+        for (String[] key : RulesView.KEYS) if (key[0].equals("M")) found = key[1].contains("Sound");
         assertTrue(found);
     }
 }

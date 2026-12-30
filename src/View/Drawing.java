@@ -3,6 +3,7 @@ package View;
 import java.util.ArrayList;
 import java.util.List;
 
+import javafx.scene.Group;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.PhongMaterial;
 import javafx.scene.shape.MeshView;
@@ -43,6 +44,31 @@ final class Drawing {
         List<ObjModel> colored = new ArrayList<>();
         for (int i = 0; i < parts.size(); i++) colored.add(parts.get(i).cel(lines.get(i), tones.size()));
         return ObjModel.join(colored).mesh();
+    }
+
+    /**
+     * The same as {@link #view}, but in several meshes: JavaFX keeps a work space as big as the biggest mesh it
+     * has ever seen, 27 MB for the whole garden.
+     *
+     * @param most about how many triangles one mesh may have
+     */
+    Group views(int most) {
+        Group all = new Group();
+        PhongMaterial paint = material();
+        List<ObjModel> some = new ArrayList<>();
+        int count = 0;
+        for (int i = 0; i < parts.size(); i++) {
+            ObjModel m = parts.get(i);
+            some.add(m.cel(lines.get(i), tones.size()));
+            count += m.faces().length / 9;
+            if (count < most && i < parts.size() - 1) continue;
+            MeshView v = new MeshView(ObjModel.join(some).mesh());
+            v.setMaterial(paint);
+            all.getChildren().add(v);
+            some.clear();
+            count = 0;
+        }
+        return all;
     }
 
     PhongMaterial material() { return Cel.material(tones); }

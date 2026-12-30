@@ -87,4 +87,38 @@ class Board3DTest {
         assertTrue(Board3D.distance(8, 500, 800) > normal);
         assertTrue(Board3D.distance(8, 0, 0) > 0, "before the window has a size");
     }
+
+    @Test
+    void spidersOnOneSquareStandNextToEachOther() {
+        assertArrayEquals(new double[] {0, 0, 1}, Board3D.beside(0, 1), 1e-9, "alone: in the middle, full size");
+        for (int many = 2; many <= 16; many++) {
+            for (int i = 0; i < many; i++) {
+                double[] a = Board3D.beside(i, many);
+                assertTrue(Math.abs(a[0]) + a[2] * 0.42 <= 0.56 && Math.abs(a[1]) + a[2] * 0.42 <= 0.56, i + " of " + many + " stays on its square");
+                for (int k = 0; k < i; k++) {
+                    double[] b = Board3D.beside(k, many);
+                    assertTrue(Math.hypot(a[0] - b[0], a[1] - b[1]) >= 0.85 * a[2], k + " and " + i + " of " + many + " can both be seen");
+                }
+            }
+        }
+    }
+
+    @Test
+    void theThreeDBoardSaysWhatEverySpecialSquareDoes() {
+        BoardPanel b = board(Difficulty.HARD);
+        java.util.Map<Long, String> tips = b.tips3D();
+        for (Board3D.Cell c : b.cells3D()) {
+            String tip = tips.get(Board3D.key(c.x(), c.y()));
+            if (c.mark() == Board3D.Mark.EGG) assertTrue(tip.contains("question square"), tip);
+            if (c.mark() == Board3D.Mark.DEW) assertTrue(tip.contains("Surprise square"), tip);
+            if (c.mark() == Board3D.Mark.WEB) assertTrue(tip.contains("Protection square"), tip);
+        }
+    }
+
+    @Test
+    void aHintStaysInsideTheScene() {
+        assertEquals(116, Hint.inside(116, 200, 900));
+        assertEquals(696, Hint.inside(880, 200, 900));
+        assertEquals(0, Hint.inside(50, 400, 300));
+    }
 }

@@ -10,6 +10,7 @@ import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
@@ -29,7 +30,7 @@ import Model.Player;
 public class EndView extends JPanel {
     private static final long serialVersionUID = 1L;
 
-    private final JLabel winner = Theme.label(" ", Theme.TITLE, Theme.TEXT);
+    private final JLabel winner = new Frame.Title(" ", 46f);
     private final JLabel details = Theme.label(" ", Theme.BODY, Theme.MUTED);
     private final JPanel ranking = new JPanel();
     private final JLabel saved = Theme.label(" ", Theme.SMALL, Theme.MUTED);
@@ -38,6 +39,7 @@ public class EndView extends JPanel {
     private final JButton menu = Theme.secondary("Main menu");
     /** Text of the ranking rows, kept for tests. */
     private final List<String> rows = new ArrayList<>();
+    private final Champion champion = new Champion();
 
     /** Builds the empty screen; {@link #show} fills it in. */
     public EndView() {
@@ -64,7 +66,59 @@ public class EndView extends JPanel {
             c.setAlignmentX(LEFT_ALIGNMENT);
             card.add(c);
         }
-        add(card);
+        JPanel both = new JPanel(new java.awt.BorderLayout(44, 0)) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected void paintComponent(Graphics g) { Frame.plate((Graphics2D) g, getWidth(), getHeight(), Theme.PANEL, false, true, false); }
+        };
+        both.setOpaque(false);
+        both.setBorder(BorderFactory.createEmptyBorder(38, 40, 38, 48));
+        both.add(champion, java.awt.BorderLayout.WEST);
+        both.add(card, java.awt.BorderLayout.CENTER);
+        add(both);
+    }
+
+    /** The winner's spider in front of the moon, with a crown. */
+    private static final class Champion extends JComponent {
+        private static final long serialVersionUID = 1L;
+        private static final int SIZE = 300;
+        private Color color;
+
+        Champion() { setPreferredSize(new Dimension(SIZE, SIZE)); }
+
+        void show(Color c) {
+            color = c;
+            repaint();
+        }
+
+        @Override
+        protected void paintComponent(Graphics g0) {
+            Graphics2D g = (Graphics2D) g0.create();
+            g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            g.translate((getWidth() - SIZE) / 2, (getHeight() - SIZE) / 2);
+            g.setColor(new Color(0xFFF0C8));
+            g.fillOval(10, 10, SIZE - 20, SIZE - 20);
+            g.setColor(new Color(0xF5DCA8));
+            g.fillOval(64, 52, 30, 30);
+            g.fillOval(212, 66, 44, 44);
+            g.fillOval(38, 128, 22, 22);
+            if (color != null) {
+                Depth.spider(g, SIZE / 2.0, 186, 210, color, 0, false);
+                crown(g, SIZE / 2, 98);
+            }
+            g.dispose();
+        }
+
+        private static void crown(Graphics2D g, int x, int y) {
+            java.awt.Polygon p = new java.awt.Polygon(new int[] {-34, -40, -19, 0, 19, 40, 34}, new int[] {0, -40, -20, -50, -20, -40, 0}, 7);
+            p.translate(x, y);
+            g.setPaint(new java.awt.GradientPaint(0, y - 50f, Frame.GOLD_LIGHT, 0, y, new Color(0xC98F3C)));
+            g.fill(p);
+            g.setColor(Depth.INK);
+            g.setStroke(new java.awt.BasicStroke(4f, java.awt.BasicStroke.CAP_ROUND, java.awt.BasicStroke.JOIN_ROUND));
+            g.draw(p);
+        }
     }
 
     /**
@@ -77,6 +131,7 @@ public class EndView extends JPanel {
     public void show(Game game, GameRecord record, String error) {
         List<Player> order = game.getFinishOrder();
         winner.setText(order.isEmpty() ? "No winner" : order.get(0).getName() + " wins!");
+        champion.show(order.isEmpty() ? null : Colors.of(order.get(0).getColor()));
         String level = game.getDifficulty().csvName();
         details.setText(Character.toUpperCase(level.charAt(0)) + level.substring(1) + " board, game time "
                 + GameHistory.formatDuration(game.getDuration()));

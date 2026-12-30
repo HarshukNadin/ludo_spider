@@ -27,7 +27,6 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
@@ -51,6 +50,9 @@ import Model.Question;
 public class GameView extends JPanel {
     private static final long serialVersionUID = 1L;
 
+    /** When the blow is in capture.wav; the queen on the 3D board hits at the same time. */
+    private static final int BLOW_MS = 700;
+
     private final BoardPanel board = new BoardPanel();
     private final JLabel difficulty = Theme.label(" ", Theme.SMALL, Theme.MUTED);
 
@@ -68,14 +70,21 @@ public class GameView extends JPanel {
     private final JButton[] pieceButtons = new JButton[Player.PIECES];
     private final JPanel pieceRow = transparent(new GridLayout(1, Player.PIECES, 6, 0));
     private final JLabel shortcut = Theme.label(" ", Theme.SMALL, Color.WHITE);
-    private final List<JLabel> turnTexts = List.of(turnOf, turnName, turnColor, times, move, instruction, shortcut);
 
     private final JPanel playerRows = transparent(null);
     private final JTextArea log = new JTextArea();
     private final JButton quit = Theme.secondary("Quit to menu");
     private final JButton pause = Theme.secondary("Pause");
     /** Turns the game sounds off and on; the choice is kept until the application closes (EI-UI-10). */
-    private final JButton mute = Theme.secondary(Sound.isMuted() ? "Sound on" : "Mute");
+    private final SoundButton mute = new SoundButton();
+
+    /** Bring the camera closer to the 3D board or farther away (EI-UI-12). */
+    private final JButton closer = Theme.secondary("+"), farther = Theme.secondary("\u2212");
+    /** Changes how fast the game goes; also kept until the application closes (CR-37). */
+    private final JButton speed = Theme.secondary(" ");
+    /** Stands where the buttons are while the computer plays, so nothing jumps. */
+    private final JLabel computerPlays = Theme.label("•  •  •", Theme.HEADING, Color.WHITE);
+    private final List<JLabel> turnTexts = List.of(turnOf, turnName, turnColor, times, move, instruction, shortcut, computerPlays);
 
     /** Builds the screen; it shows a game once {@link #render} is called. */
     public GameView() {
@@ -90,10 +99,7 @@ public class GameView extends JPanel {
 
         JPanel top = transparent(new BorderLayout());
         JPanel topButtons = transparent(new GridLayout(1, 3, 6, 0));
-        mute.setToolTipText("Turn the sounds off or on (M)");
-        mute.getAccessibleContext().setAccessibleName("Sound on or off");
-        mute.addActionListener(e -> toggleSound());
-        board.onCapture(() -> Sound.play(Sound.Effect.CAPTURE));
+        board.onCapture(() -> Sound.playFor(Sound.Effect.CAPTURE, BLOW_MS));
         board.onDieClick(() -> roll.doClick(0));   // does nothing while the button is off
         for (JButton b : List.of(quit, pause, mute)) {
             b.setFont(Theme.SMALL);
@@ -103,8 +109,34 @@ public class GameView extends JPanel {
         // Three buttons fill the row; the board's level goes on the line under them (EI-UI-10 added Mute).
         top.add(topButtons, BorderLayout.CENTER);
         difficulty.setBorder(BorderFactory.createEmptyBorder(4, 2, 0, 0));
-        top.add(difficulty, BorderLayout.SOUTH);
-        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
+        speed.setFont(Theme.SMALL);
+        speed.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+        speed.setToolTipText("Slow, normal, fast or very fast (S)");
+        speed.addActionListener(e -> {
+            Speed.set(Speed.current().next());
+            showSpeed();
+        });
+        showSpeed();
+        JPanel second = transparent(new BorderLayout());
+        second.setBorder(BorderFactory.createEmptyBorder(6, 0, 0, 0));
+        second.add(difficulty, BorderLayout.WEST);
+        JPanel tools = transparent(new FlowLayout(FlowLayout.RIGHT, 6, 0));
+        for (JButton b : List.of(farther, closer)) {
+            b.setFont(Theme.BODY_BOLD);
+            b.setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
+            b.setVisible(board.canZoom());
+            tools.add(b);
+        }
+        closer.setToolTipText("Closer to the board (+, or the mouse wheel)");
+        closer.getAccessibleContext().setAccessibleName("Zoom in");
+        closer.addActionListener(e -> board.zoom(1));
+        farther.setToolTipText("Farther away (-); 0 shows the whole board again");
+        farther.getAccessibleContext().setAccessibleName("Zoom out");
+        farther.addActionListener(e -> board.zoom(-1));
+        tools.add(speed);
+        second.add(tools, BorderLayout.EAST);
+        top.add(second, BorderLayout.SOUTH);
+        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 72));
         side.add(top);
         side.add(Box.createVerticalStrut(10));
         side.add(buildTurnCard());
@@ -131,11 +163,25 @@ public class GameView extends JPanel {
         key("N", next);
         key("P", pause);
         key("M", mute);
+        key("S", speed);
+        for (String s : List.of("typed +", "typed =")) key(s, closer);
+        key("typed -", farther);
+        bindWholeBoard();
         key("ESCAPE", quit);
         for (int i = 0; i < Player.PIECES; i++) {
             key(String.valueOf(i + 1), pieceButtons[i]);
             key("NUMPAD" + (i + 1), pieceButtons[i]);
         }
+    }
+
+    private void bindWholeBoard() {
+        getInputMap(WHEN_IN_FOCUSED_WINDOW).put(javax.swing.KeyStroke.getKeyStroke("typed 0"), "whole board");
+        getActionMap().put("whole board", new javax.swing.AbstractAction() {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) { board.zoom(0); }
+        });
     }
 
     private void key(String stroke, JButton... buttons) { Theme.bindKey(this, stroke, buttons); }
@@ -168,12 +214,15 @@ public class GameView extends JPanel {
         }
         turnCard.add(roll);
         turnCard.add(next);
+        turnCard.add(computerPlays);
         turnCard.add(pieceRow);
         turnCard.add(Box.createVerticalStrut(8));
         turnCard.add(shortcut);
         for (Component c : turnCard.getComponents()) ((JComponent) c).setAlignmentX(LEFT_ALIGNMENT);
         roll.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
         next.setMaximumSize(new Dimension(Integer.MAX_VALUE, 48));
+        computerPlays.setPreferredSize(roll.getPreferredSize());
+        computerPlays.setMaximumSize(roll.getPreferredSize());
         pieceRow.setMaximumSize(new Dimension(Integer.MAX_VALUE, 40));
         dice.setMaximumSize(new Dimension(Integer.MAX_VALUE, 60));
         turnCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 330));
@@ -220,7 +269,7 @@ public class GameView extends JPanel {
         board.setGame(game);
         Player p = game.getCurrentPlayer();
         GamePhase phase = game.getPhase();
-        boolean over = phase == GamePhase.GAME_OVER;
+        boolean over = phase == GamePhase.GAME_OVER, robot = p.isComputer();
         Difficulty d = game.getDifficulty();
         difficulty.setText(name(d.name()) + " board");
 
@@ -242,15 +291,15 @@ public class GameView extends JPanel {
 
         List<Piece> movable = phase == GamePhase.CHOOSING_PIECE ? game.legalMoves() : List.of();
         instruction.setText("<html><body style='width:225px'>" + switch (phase) {
-            case WAITING_FOR_ROLL -> "Roll the dice to start your turn.";
-            case CHOOSING_PIECE -> movable.size() == 1 ? "Only one piece can move, so it moves by itself." : "Choose one of the " + movable.size() + " glowing pieces.";
+            case WAITING_FOR_ROLL -> robot ? "The computer plays this turn." : "Roll the dice to start your turn.";
+            case CHOOSING_PIECE -> robot ? "The computer chooses a piece." : movable.size() == 1 ? "Only one piece can move, so it moves by itself." : "Choose one of the " + movable.size() + " glowing pieces.";
             case NO_MOVE -> game.getNoMoveReason() + " The turn passes.";
-            case ANSWERING_QUESTION -> "Answer the question.";
-            case CHOOSING_OPPONENT -> "Choose the opponent to push back.";
+            case ANSWERING_QUESTION -> robot ? "The computer thinks about a " + name(game.getPendingQuestion().getDifficulty().name()) + " question." : "Answer the question.";
+            case CHOOSING_OPPONENT -> robot ? "The computer chooses an opponent." : "Choose the opponent to push back.";
             case GAME_OVER -> "Back to the menu to play again.";
             case PAUSED -> "The game is paused. Click Resume or press P to go on.";
         } + "</body></html>");
-        shortcut.setText(switch (phase) {
+        shortcut.setText(robot && !over && phase != GamePhase.PAUSED ? "Press P to pause, or S for another speed." : switch (phase) {
             case WAITING_FOR_ROLL -> GameWindow.isReady() ? "Or click the die, or press R or Space." : "Shortcut: press R or Space.";
             case NO_MOVE -> "Shortcut: press Enter or Space.";
             case CHOOSING_PIECE -> movable.size() == 1 ? " " : "Shortcut: press the piece number, or click it.";
@@ -258,13 +307,16 @@ public class GameView extends JPanel {
         });
         // Pause stops the game time and every action until Resume (FR-5.11).
         pause.setText(phase == GamePhase.PAUSED ? "Resume" : "Pause");
-        pause.setEnabled(!over && phase != GamePhase.ANSWERING_QUESTION);
-        roll.setVisible(phase != GamePhase.CHOOSING_PIECE && phase != GamePhase.NO_MOVE);
-        next.setVisible(phase == GamePhase.NO_MOVE);
-        pieceRow.setVisible(phase == GamePhase.CHOOSING_PIECE);
-        roll.setEnabled(phase == GamePhase.WAITING_FOR_ROLL);
+        pause.setEnabled(!over && (robot || phase != GamePhase.ANSWERING_QUESTION));
+        boolean watching = robot && !over;
+        computerPlays.setVisible(watching);
+        roll.setVisible(!watching && phase != GamePhase.CHOOSING_PIECE && phase != GamePhase.NO_MOVE);
+        next.setVisible(!watching && phase == GamePhase.NO_MOVE);
+        pieceRow.setVisible(!watching && phase == GamePhase.CHOOSING_PIECE);
+        roll.setEnabled(phase == GamePhase.WAITING_FOR_ROLL && !robot);
+        next.setEnabled(!robot);
         for (int i = 0; i < Player.PIECES; i++) {
-            pieceButtons[i].setEnabled(movable.contains(p.getPiece(i + 1)));
+            pieceButtons[i].setEnabled(!robot && movable.contains(p.getPiece(i + 1)));
         }
         turnCard.revalidate();
         turnCard.repaint();
@@ -284,7 +336,7 @@ public class GameView extends JPanel {
             boolean active = pl == game.getCurrentPlayer() && game.getPhase() != GamePhase.GAME_OVER;
             PlayerRow row = new PlayerRow(Colors.of(pl.getColor()), active);
             row.add(new Dot(Colors.of(pl.getColor()), active), BorderLayout.WEST);
-            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b><br><span style='font-size:9pt; color:#CDB3B0'>"
+            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b>" + (pl.isComputer() && !pl.getName().startsWith("Computer") ? " <span style='font-size:9pt; color:#CDB3B0'>computer</span>" : "") + "<br><span style='font-size:9pt; color:#CDB3B0'>"
                     + castle + " in castle, " + onBoard + " on board, " + home + " home</span></html>",
                     Theme.SMALL, Theme.TEXT), BorderLayout.CENTER);
             // The four pieces at a glance: faded in the castle, full color on the board, a gold ring when home.
@@ -502,7 +554,7 @@ public class GameView extends JPanel {
     }
 
     /** @param text a message to show in a dialog */
-    public void showMessage(String text) { JOptionPane.showMessageDialog(this, text); }
+    public void showMessage(String text) { Dialogs.ask(this, "Spider Ludo", text, "OK"); }
 
     /** @param l runs when Roll dice is clicked */
     public void onRoll(ActionListener l) { roll.addActionListener(l); }
@@ -531,10 +583,17 @@ public class GameView extends JPanel {
     /** @return true when the pause button can be used */
     public boolean isPauseEnabled() { return pause.isEnabled(); }
 
+    private void showSpeed() {
+        speed.setText("Speed: " + Speed.current().shown());
+        speed.getAccessibleContext().setAccessibleName(speed.getText());
+    }
+
+    /** @return the text on the speed button, for example Speed: Fast */
+    public String getSpeedText() { return speed.getText(); }
+
     /** Mute, or Sound on when the sound is off (EI-UI-10). */
     void toggleSound() {
-        Sound.setMuted(!Sound.isMuted());
-        mute.setText(Sound.isMuted() ? "Sound on" : "Mute");
+        mute.toggle();
     }
 
     /** @return the text on the sound button: Mute, or Sound on while the sound is off */
@@ -568,11 +627,8 @@ public class GameView extends JPanel {
      * @return save and leave, leave without saving, or stay in the game
      */
     public LeaveChoice askLeave() {
-        String[] options = {"Save and leave", "Leave without saving", "Cancel"};
-        int answer = JOptionPane.showOptionDialog(this,
-                "<html>Leave this game? It has not ended, so it will not go into the history.<br>"
-                        + "Save it to finish it later with Resume game in the main menu.</html>",
-                "Leave the game", JOptionPane.YES_NO_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE, null, options, options[0]);
+        int answer = Dialogs.ask(this, "Leave this game?", "It has not ended, so it will not go into the history. "
+                + "Save it to finish it later with Resume game in the main menu.", "Save and leave", "Leave without saving", "Cancel");
         return answer == 0 ? LeaveChoice.SAVE : answer == 1 ? LeaveChoice.LEAVE : LeaveChoice.STAY;
     }
 
@@ -583,9 +639,7 @@ public class GameView extends JPanel {
      * @return true to replace it
      */
     public boolean confirmReplaceSave(String saved) {
-        return JOptionPane.showConfirmDialog(this,
-                "Another game is already saved (" + saved + "). Replace it with this one?",
-                "Save the game", JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE) == JOptionPane.YES_OPTION;
+        return Dialogs.ask(this, "Save the game", "Another game is already saved (" + saved + "). Replace it with this one?", "Replace it", "Cancel") == 0;
     }
 
     /**
@@ -594,8 +648,7 @@ public class GameView extends JPanel {
      * @param reason why the file could not be written
      */
     public void showSaveError(String reason) {
-        JOptionPane.showMessageDialog(this, "The game could not be saved: " + reason + "\nYou are still in the game.",
-                "Save the game", JOptionPane.ERROR_MESSAGE);
+        Dialogs.ask(this, "Save the game", "The game could not be saved: " + reason + "\nYou are still in the game.", "OK");
     }
 
     /** A rounded panel in one color, a little lighter at the top, with a soft shadow under it. */
@@ -668,7 +721,7 @@ public class GameView extends JPanel {
         PieceStrip(Color color, List<PieceState> states) {
             this.color = color;
             this.states = states;
-            setPreferredSize(new Dimension(4 * 20 + 4, 30));
+            setPreferredSize(new Dimension(4 * 24 + 4, 32));
             long home = states.stream().filter(s -> s == PieceState.FINISHED).count();
             setToolTipText(home + " of 4 pieces home");
         }
@@ -677,17 +730,18 @@ public class GameView extends JPanel {
         protected void paintComponent(Graphics g0) {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-            int y = getHeight() / 2 + 2;
+            g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);   // no rounding to whole pixels
+            int y = getHeight() / 2 + 1;
             for (int i = 0; i < states.size(); i++) {
-                int x = 12 + i * 20;
+                int x = 14 + i * 24;
                 PieceState s = states.get(i);
                 if (s == PieceState.FINISHED) {
                     g.setColor(GOLD);
                     g.setStroke(new java.awt.BasicStroke(2f));
-                    g.drawOval(x - 9, y + 1, 18, 7);
+                    g.drawOval(x - 11, y + 2, 22, 8);
                 }
-                Color c = s == PieceState.IN_CASTLE ? Theme.mix(color, Theme.PANEL, 0.62f) : color;
-                Depth.spider(g, x, y, 18, c, 0, false);
+                Color c = s == PieceState.IN_CASTLE ? Theme.mix(color, Theme.PANEL, 0.38f) : color;
+                Depth.spider(g, x, y, 24, c, 0, false);
             }
             g.dispose();
         }

@@ -1,5 +1,9 @@
 package View;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import javafx.beans.property.DoubleProperty;
 import javafx.geometry.Point3D;
 
 /**
@@ -62,6 +66,62 @@ final class Motion {
             left = lefts[i];
         }
         return new Fall(0, 0);
+    }
+
+    /**
+     * The first square of a walk: it begins slowly and ends with the even speed of the squares after it, if it
+     * takes {@link #GENTLE} times as long as they do. Backwards it is the last square.
+     *
+     * @param k the time, 0 to 1
+     * @return the part of the way, 0 to 1
+     */
+    static double start(double k) { return k * k * (1.5 - 0.5 * k); }
+
+    /** How much longer the first and the last square of a walk take. */
+    static final double GENTLE = 1.5;
+
+    /**
+     * Goes over from one pose to the next. The poses are worked out as if there was nothing before them; what is
+     * shown starts where the last pose was, and the difference fades away.
+     */
+    static final class Blend {
+        private final List<DoubleProperty> poses = new ArrayList<>(), shown = new ArrayList<>();
+        private double[] rest = new double[0];
+        private double age, time;
+        private boolean cut;
+
+        /**
+         * @param pose where the pose is worked out
+         * @param show what is drawn
+         */
+        void add(DoubleProperty pose, DoubleProperty show) {
+            poses.add(pose);
+            shown.add(show);
+            rest = new double[poses.size()];
+        }
+
+        /** @param ms how long the way to the pose that comes now takes */
+        void cut(double ms) {
+            cut = true;
+            time = ms;
+        }
+
+        /** The pose is shown at once, for example when a new game begins. */
+        void jump() {
+            cut = false;
+            age = time;
+        }
+
+        /** @return true while the pose is not reached */
+        boolean isBusy() { return cut || age < time; }
+
+        void tick(double ms) {
+            if (cut) for (int i = 0; i < rest.length; i++) rest[i] = shown.get(i).get() - poses.get(i).get();
+            age = cut ? 0 : Math.min(time, age + ms);
+            cut = false;
+            double left = age < time ? 1 - soft(age / time) : 0;
+            for (int i = 0; i < rest.length; i++) shown.get(i).set(poses.get(i).get() + left * rest[i]);
+        }
     }
 
     /** Something that swings back to 0 after a push, like the body of a spider after a landing. */

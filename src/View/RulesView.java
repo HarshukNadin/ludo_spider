@@ -27,7 +27,7 @@ public class RulesView extends JPanel {
                 + "pieces on the shared route move normal × boost. Pieces in your home path use the normal die only."},
         {"Rolling a 6", "A 6 gives you another roll. Three 6s in a row cancel the third roll and the turn passes."},
         {"Capturing", "Land on a square with one opponent piece and it goes back to its castle. "
-                + "Start, protection (★) and surprise squares are safe."},
+                + "Start, protection (★, a web on the 3D board) and surprise squares are safe."},
         {"Double Block", "Two of your pieces on one square make a wall. Opponents can't land on it or pass it, "
                 + "forward or back, so they stop on the square before it."},
         {"Getting home", "You need the exact number to reach the Final Home. If it is too big, move another piece or the turn passes."},
@@ -36,12 +36,37 @@ public class RulesView extends JPanel {
                 + "no answer counts as wrong."},
         {"Surprise squares", "Something random happens: a jump to the Final Home, a push for an opponent, back to the castle, "
                 + "3 steps back, a lost turn, or an extra turn with the UltraBoost die."},
-        {"Keyboard", "R or Space rolls the dice, 1 to 4 moves that piece, and Enter or N passes when no piece can move. "
-                + "A to D answer a question, 1 to 3 choose an opponent to push, P pauses, M turns the sound on or off and Esc quits to the menu "
-                + "(it asks first). In the menu, the arrows and Enter choose an option; on other screens Esc goes back."},
+        {"Computer players", "On the New game screen choose Person or Computer for each player. The computer rolls, moves and answers by itself; "
+                + "a game can also have only computers."},
+        {"Speed", "The Speed button on the game screen makes everything slow, normal, fast or very fast. The 30 seconds for a question stay the same."},
+        {"The 3D board", "Keep the mouse on a square to read what it does. Drag to look around. Zoom in and out with the wheel, the + and - buttons or the keys + and -; 0 or a double click shows the whole board again. "
+                + "Click the die to roll and a glowing spider to move it. Try the lanterns, the trees, the water and the queen."},
+    };
+
+    /** The keys, separated by spaces, and what they do. */
+    static final String[][] KEYS = {
+        {"R Space", "Roll the dice"}, {"1 2 3 4", "Move that piece"},
+        {"Enter N", "Pass when no piece can move"}, {"A B C D", "Answer a question"},
+        {"1 2 3", "Choose an opponent to push"}, {"P", "Pause the game"},
+        {"M", "Sound on or off"}, {"S", "Change the speed"},
+        {"+ \u2212", "Zoom in and out"}, {"0", "See the whole board"},
+        {"\u2191 \u2193 Enter", "Choose in the menu"}, {"Esc", "Go back; a game asks first"},
     };
 
     private final JButton back = Theme.secondary("Back to menu");
+
+    private static JPanel keyboard() {
+        JPanel all = new JPanel(new java.awt.GridLayout(0, 2, 28, 8));
+        all.setOpaque(false);
+        for (String[] k : KEYS) {
+            JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 0));
+            row.setOpaque(false);
+            for (String key : k[0].split(" ")) row.add(new Frame.KeyCap(key));
+            row.add(Theme.label("  " + k[1], Theme.BODY, Theme.MUTED));
+            all.add(row);
+        }
+        return all;
+    }
 
     /** Builds the rules screen. */
     public RulesView() {
@@ -52,7 +77,7 @@ public class RulesView extends JPanel {
 
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        head.add(Theme.label("How to play", Theme.DISPLAY, Theme.TEXT), BorderLayout.NORTH);
+        head.add(Theme.title("How to play"), BorderLayout.NORTH);
         head.add(Theme.label("Everything you need for your first game.", Theme.BODY, Theme.MUTED), BorderLayout.SOUTH);
         head.setBorder(BorderFactory.createEmptyBorder(0, 0, 24, 0));
         add(head, BorderLayout.NORTH);
@@ -71,6 +96,12 @@ public class RulesView extends JPanel {
             c.weightx = 1;
             list.add(Theme.label("<html><body style='width:560px'>" + RULES[i][1] + "</body></html>", Theme.BODY, Theme.MUTED), c);
         }
+        c.gridy = RULES.length;
+        c.gridx = 0;
+        c.weightx = 0;
+        list.add(Theme.label("Keyboard", Theme.BODY_BOLD, Theme.TEXT), c);
+        c.gridx = 1;
+        list.add(keyboard(), c);
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setOpaque(false);
         wrap.add(list, BorderLayout.NORTH);

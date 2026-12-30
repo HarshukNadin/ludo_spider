@@ -1,9 +1,11 @@
 package Controller;
 
 import java.io.IOException;
+import java.security.SecureRandom;
 import java.util.List;
 import javax.swing.Timer;
 
+import Model.ComputerPlayer;
 import Model.Game;
 import Model.GameEvent;
 import Model.GameHistory;
@@ -14,14 +16,20 @@ import Model.Question;
 import Model.SavedGame;
 import View.GameView;
 import View.Sound;
+import View.Speed;
 
 /** Turns button clicks into Model calls, and redraws the View when the Model changes. */
 public class GameController {
     /** How long a single movable piece waits before it moves by itself, so the roll can be seen first (FR-3.14). */
     static final int AUTO_MOVE_DELAY = 700;
 
+    /** How long the computer seems to think before it rolls, picks or answers, so everybody can follow (CR-36). */
+    static final int THINK_DELAY = 900;
+
     private final AppController app;
     private final Timer autoMove = new Timer(AUTO_MOVE_DELAY, e -> autoMoveNow());
+    private final Timer computerTurn = new Timer(THINK_DELAY, e -> computerActs());
+    private final ComputerPlayer computer = new ComputerPlayer(new SecureRandom());
     private final GameView view;
     private final GameHistory history;
     /** Where a game is kept when the players save it and leave (FR-5.15). */
@@ -43,9 +51,10 @@ public class GameController {
         this.history = history;
         this.saved = saved;
         autoMove.setRepeats(false);
-        view.onRoll(e -> act(() -> game.roll()));
-        view.onNext(e -> act(() -> game.passTurn()));
-        view.onPiece(n -> act(() -> game.move(game.getCurrentPlayer().getPiece(n))));
+        computerTurn.setRepeats(false);
+        view.onRoll(e -> byPerson(() -> game.roll()));
+        view.onNext(e -> byPerson(() -> game.passTurn()));
+        view.onPiece(n -> byPerson(() -> game.move(game.getCurrentPlayer().getPiece(n))));
         view.onPause(e -> act(() -> {
             if (game.isPaused()) game.resume();
             else game.pause();
@@ -64,19 +73,20 @@ public class GameController {
      */
     public boolean confirmLeave() {
         if (game == null || game.getPhase() == GamePhase.GAME_OVER) return true;
-        switch (view.askLeave()) {
-            case STAY:
-                return false;
-            case LEAVE:
-                autoMove.stop();
-                return true;
-            default:
-                return saveAndLeave();
-        }
+        // The computer waits while the question is open, or the game would go on behind it.
+        computerTurn.stop();
+        boolean leave = switch (view.askLeave()) {
+            case STAY -> false;
+            case LEAVE -> true;
+            case SAVE -> save();
+        };
+        if (leave) autoMove.stop();
+        else letComputerPlay();
+        return leave;
     }
 
     /** Saves the game; an older saved game is replaced only after asking. */
-    private boolean saveAndLeave() {
+    private boolean save() {
         if (saved.exists()) {
             String old;
             try {
@@ -92,7 +102,6 @@ public class GameController {
             view.showSaveError(e.getMessage());
             return false;
         }
-        autoMove.stop();
         return true;
     }
 
@@ -120,6 +129,44 @@ public class GameController {
         game.addListener(this::onGameChanged);
         view.clearLog();
         view.render(game, firstMessage);
+        letComputerPlay();
+    }
+
+    /** A button, a key or a click on the board; during the computer's turn they do nothing. */
+    private void byPerson(Runnable action) { if (!game.getCurrentPlayer().isComputer()) act(action); }
+
+    // ---------- the computer's turns (CR-36) ----------
+
+    /** Starts the computer's next action if it is its turn. A pause or the end of the game stops it. */
+    private void letComputerPlay() {
+        computerTurn.stop();
+        if (game == null || !game.getCurrentPlayer().isComputer() || game.isPaused() || game.getPhase() == GamePhase.GAME_OVER) return;
+        computerTurn.setInitialDelay(Speed.scaled(THINK_DELAY));
+        computerTurn.start();
+    }
+
+    /** @return true while the computer is about to do something */
+    boolean isComputerThinking() { return computerTurn.isRunning(); }
+
+    /** One action of the computer: a roll, a move, an answer or a choice. It waits until the pieces stand still. */
+    void computerActs() {
+        computerTurn.stop();
+        if (game == null || !game.getCurrentPlayer().isComputer()) return;
+        if (!view.areMovesDone()) {
+            letComputerPlay();
+            return;
+        }
+        Game g = game;
+        act(() -> {
+            switch (g.getPhase()) {
+                case WAITING_FOR_ROLL -> g.roll();
+                case NO_MOVE -> g.passTurn();
+                case CHOOSING_PIECE -> g.move(computer.choosePiece(g));
+                case ANSWERING_QUESTION -> answer(g, computer.answer(g.getPendingQuestion()));
+                case CHOOSING_OPPONENT -> g.chooseOpponent(computer.chooseOpponent(g));
+                default -> { }   // paused or over
+            }
+        });
     }
 
     private void act(Runnable action) {
@@ -135,14 +182,19 @@ public class GameController {
         view.render(g, event.message());
         // Every change cancels a waiting automatic move, so it never moves for a later turn.
         autoMove.stop();
-        if (g == game && onlyMove(g) != null) autoMove.start();
+        boolean person = !g.getCurrentPlayer().isComputer();
+        if (g == game && person && onlyMove(g) != null) {
+            autoMove.setInitialDelay(Speed.scaled(AUTO_MOVE_DELAY));
+            autoMove.start();
+        }
+        if (g == game) letComputerPlay();
         switch (event.type()) {
             case ROLLED, NO_MOVE -> view.playSound(Sound.Effect.ROLL);
             // Ask once the piece has walked onto the Question square (EI-UI-10).
-            case QUESTION -> view.afterMoves(() -> { if (g == game) ask(g); });
+            case QUESTION -> view.afterMoves(() -> { if (g == game && person) ask(g); });
             // The push surprise (CR-06): ask after the piece arrived, like a question.
             case CHOOSE_OPPONENT -> view.afterMoves(() -> {
-                if (g == game) act(() -> g.chooseOpponent(view.askOpponent(g.getCurrentPlayer(), g.pushTargets())));
+                if (g == game && person) act(() -> g.chooseOpponent(view.askOpponent(g.getCurrentPlayer(), g.pushTargets())));
             });
             case GAME_OVER -> view.afterMoves(() -> {
                 if (g != game) return;
@@ -157,8 +209,11 @@ public class GameController {
     private void ask(Game g) {
         Question q = g.getPendingQuestion();
         if (q == null) return;
-        int answer = view.askQuestion(q);
-        view.playSound(q.isCorrect(answer) ? Sound.Effect.RIGHT : Sound.Effect.WRONG);
+        answer(g, view.askQuestion(q));
+    }
+
+    private void answer(Game g, int answer) {
+        view.playSound(g.getPendingQuestion().isCorrect(answer) ? Sound.Effect.RIGHT : Sound.Effect.WRONG);
         g.answerQuestion(answer);
     }
 

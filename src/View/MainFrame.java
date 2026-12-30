@@ -30,7 +30,7 @@ public class MainFrame extends JFrame {
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
         root.setBackground(Theme.INK);
         setContentPane(root);
-        setMinimumSize(new Dimension(1000, 720));
+        setMinimumSize(new Dimension(1180, 720));
         setLocationRelativeTo(null);
     }
 
@@ -77,6 +77,7 @@ public class MainFrame extends JFrame {
      */
     public void showScreen(String name) {
         cards.show(root, name);
+        if (GameWindow.isReady()) GameWindow.freshen();
         root.revalidate();
         root.repaint();
     }

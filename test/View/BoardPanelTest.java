@@ -129,4 +129,31 @@ class BoardPanelTest {
             }
         }
     }
+
+    @Test
+    void sixteenWinnersFitInTheFinalHome() {
+        java.util.List<java.awt.geom.Point2D.Double> all = new java.util.ArrayList<>();
+        for (PlayerColor c : PlayerColor.values()) {
+            Point last = BoardPanel.homeCell(c, Board.HOME_PATH_LENGTH - 1);
+            for (int n = 1; n <= 4; n++) {
+                var at = BoardPanel.finalSpot(c, n);
+                assertTrue(at.x > 6 && at.x < 9 && at.y > 6 && at.y < 9, "in the middle: " + at);
+                assertTrue(at.distance(last.x + 0.5, last.y + 0.5) < 1.2, "on the side where " + c + " comes in");
+                for (var other : all) assertTrue(at.distance(other) > 0.5, at + " is too close to " + other);
+                all.add(at);
+            }
+        }
+    }
+
+    @Test
+    void differentSquaresAreNeverDrawnInTheSamePlace() {
+        for (Model.Difficulty d : Model.Difficulty.values()) {
+            Model.Board b = Model.BoardFactory.createBoard(d, new java.util.Random(1));
+            java.util.Map<java.awt.Point, Object> at = new java.util.HashMap<>();
+            for (Model.Route r : b.getRoutes()) for (Model.Square s : r.getSquares())
+                org.junit.jupiter.api.Assertions.assertNull(at.put(BoardPanel.cellOf(s), s), d + " " + BoardPanel.cellOf(s));
+            for (Model.PlayerColor c : Model.PlayerColor.values()) for (int k = 0; k < Model.Board.HOME_PATH_LENGTH - 1; k++)
+                org.junit.jupiter.api.Assertions.assertNull(at.put(BoardPanel.homeCell(c, k), c), d + " home " + c + k);
+        }
+    }
 }

@@ -171,4 +171,31 @@ class SavedGameTest {
         assertTrue(damaged("squares", "").contains("do not match the medium level"));
         assertTrue(damaged("players", "two").startsWith("The saved game is damaged"));
     }
+
+    @Test
+    void SG10_computerPlayersStayComputersAndOldFilesHavePeople() throws Exception {
+        Game g = new Game(Difficulty.EASY, List.of(new Player("Nadin", PlayerColor.RED), new Player("Computer 2", PlayerColor.BLUE, true)), bank, new Random(7));
+        SavedGame saved = new SavedGame(file);
+        saved.save(g);
+        assertEquals(List.of(false, true), saved.load(bank, new Random()).getPlayers().stream().map(Player::isComputer).toList());
+        java.nio.file.Files.write(file, java.nio.file.Files.readAllLines(file).stream().filter(l -> !l.contains("computer")).toList());
+        assertEquals(List.of(false, false), saved.load(bank, new Random()).getPlayers().stream().map(Player::isComputer).toList());
+    }
+
+    @Test
+    void SG11_theComputersAnswersAreNotInTheQuestionStatistics() {
+        for (boolean computer : new boolean[] {true, false}) {
+            Game g = new Game(Difficulty.HARD, List.of(new Player("One", PlayerColor.RED, computer), new Player("Two", PlayerColor.BLUE)), bank, new Random(7));
+            Player one = g.getPlayers().get(0);
+            int before = bank.getAll().stream().mapToInt(q -> bank.statsOf(q.getId()).asked()).sum();
+            int at = 1;
+            while (g.getBoard().squareAt(PlayerColor.RED, at).getType() != SquareType.QUESTION) at++;
+            one.getPiece(1).setProgress(at - 1);
+            g.roll(new DiceResult(1, 1));
+            g.move(one.getPiece(1));
+            g.answerQuestion(1);
+            int after = bank.getAll().stream().mapToInt(q -> bank.statsOf(q.getId()).asked()).sum();
+            assertEquals(computer ? 0 : 1, after - before);
+        }
+    }
 }
