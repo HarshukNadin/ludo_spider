@@ -8,9 +8,9 @@ class MainTest {
 
     @Test
     void theLimitsGrowWithTheScreen() {
-        assertEquals(List.of("-Xmx124m", "-Dprism.maxvram=96m"), Main.limits(0), "light version");
-        assertEquals(List.of("-Xmx160m", "-Dprism.maxvram=96m"), Main.limits(4.7), "full HD, and a 13 inch MacBook");
-        assertEquals(List.of("-Xmx188m", "-Dprism.maxvram=166m"), Main.limits(8.3), "4K");
+        assertEquals(List.of("-Xmx124m", "-Dprism.maxvram=144m"), Main.limits(0), "light version");
+        assertEquals(List.of("-Xmx160m", "-Dprism.maxvram=192m"), Main.limits(4.7), "full HD, and a 13 inch MacBook");
+        assertEquals(List.of("-Xmx188m", "-Dprism.maxvram=332m"), Main.limits(8.3), "4K");
         assertEquals(List.of("-Xmx320m", "-Dprism.maxvram=512m"), Main.limits(40), "never more than this");
     }
 }
