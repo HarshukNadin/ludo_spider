@@ -838,7 +838,8 @@ final class Board3D {
             ring.setMaterial(paint(GOLD.brighter()));
             ring.setTranslateY(-0.01);
             ring.setVisible(false);
-            Text t = new Text(String.valueOf(number));
+            boolean letters = Settings.MARKS.isOn();
+            Text t = new Text(letters ? name.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + number : String.valueOf(number));
             t.setFont(Font.font("System", FontWeight.BLACK, 48));
             t.setFill(Color.WHITE);
             t.setStroke(Color.web("#2a0d17"));
@@ -847,7 +848,7 @@ final class Board3D {
             // Letters this small are not drawn in a 3D scene, so the number is a picture of a big one.
             SnapshotParameters clear = new SnapshotParameters();
             clear.setFill(Color.TRANSPARENT);
-            label = new ImageView(numbers.computeIfAbsent(number, n -> t.snapshot(clear, null)));
+            label = new ImageView(numbers.computeIfAbsent(letters ? t.getText().hashCode() : number, n -> t.snapshot(clear, null)));
             double w = label.getImage().getWidth(), h = label.getImage().getHeight();
             label.getTransforms().addAll(new Translate(0, -0.80, 0.34), new Rotate(-PITCH, Rotate.X_AXIS),
                     new Scale(0.0068, 0.0068, 0.0068), new Translate(-w / 2, -h / 2, 0));
@@ -1699,6 +1700,7 @@ final class Board3D {
         }
 
         void follow(double wx, double wz) {
+            if (Settings.CALM.isOn()) return;
             toX = 0.25 * wx;
             toZ = 0.25 * wz;
             toNear = 0.84;
@@ -1708,6 +1710,7 @@ final class Board3D {
 
         /** Looks at a spider that is caught, but from so far that the queen in her corner can be seen too. */
         void both(double wx, double wz) {
+            if (Settings.CALM.isOn()) return;
             follow(wx, wz);
             toX = 0.12 * wx + 0.5;
             toZ = 0.12 * wz + 1.1;
@@ -1721,7 +1724,7 @@ final class Board3D {
         }
 
         /** @param hard 1 for the slam, less for a landing */
-        void shake(double hard) { shake = Math.max(shake, hard); }
+        void shake(double hard) { if (!Settings.CALM.isOn()) shake = Math.max(shake, hard); }
 
         boolean tick(double ms) {
             if (glance > 0) {
@@ -2198,6 +2201,7 @@ final class Board3D {
                 return;
             }
             done = 0;
+            drama.hush();
             air.setVisible(true);
             place();
         }

@@ -156,6 +156,16 @@ public class Chronicle implements GameListener {
         return n;
     }
 
+    /**
+     * @param player index of a player
+     * @return how many spiders of others this player sent back in the whole game
+     */
+    public int caughtBy(int player) {
+        int n = 0;
+        for (int i = 1; i < moments.size(); i++) n += caught(i, player);
+        return n;
+    }
+
     /** @return the moments in which a spider was sent back or came home, for the marks in the race */
     public List<Integer> keyMoments() {
         List<Integer> key = new ArrayList<>();

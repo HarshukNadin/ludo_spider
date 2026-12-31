@@ -25,7 +25,7 @@ import View.StatsView;
 
 /** Creates the screens and moves between them. Owns the shared data (question bank and history). */
 public class AppController {
-    public static final String MENU = "menu", SETUP = "setup", GAME = "game", HISTORY = "history", RULES = "rules", END = "end", REPORT = "report",
+    public static final String MENU = "menu", SETUP = "setup", GAME = "game", HISTORY = "history", RULES = "rules", END = "end", REPORT = "report", PRACTICE = "practice", SETTINGS = "settings",
             LOGIN = "login", QUESTIONS = "questions", STATS = "stats";
 
     private final MainFrame frame = new MainFrame();
@@ -53,6 +53,8 @@ public class AppController {
      * @param dataDir folder with questions.db and game_history.csv
      */
     public AppController(Path dataDir) {
+        View.Settings.load(dataDir.resolve("settings.txt"));
+        Model.Progress progress = new Model.Progress(dataDir.resolve("progress.txt"));
         history = new GameHistory(dataDir.resolve("game_history.csv"));
         saved = new SavedGame(dataDir.resolve("saved_game.txt"));
         QuestionBank bank;
@@ -111,6 +113,16 @@ public class AppController {
         menu.onWatch(e -> startGame(charactersGame(questionBank, new java.security.SecureRandom())));
         menu.onHistory(e -> showHistory());
         menu.onStats(e -> { statsController.open(); show(STATS); });
+        View.PracticeView practiceView = new View.PracticeView();
+        View.SettingsView settingsView = new View.SettingsView();
+        frame.addScreen(PRACTICE, practiceView);
+        frame.addScreen(SETTINGS, settingsView);
+        PracticeController practice = new PracticeController(practiceView, questionBank, progress, new java.security.SecureRandom());
+        gameController.setProgress(progress);
+        menu.onPractice(e -> { practice.open(); show(PRACTICE); });
+        practiceView.onBack(e -> showMenu());
+        menu.onSettings(e -> { settingsView.update(); show(SETTINGS); });
+        settingsView.onBack(e -> showMenu());
         menu.onRules(e -> show(RULES));
         rulesView.onBack(e -> showMenu());
         endView.onPlayAgain(e -> showSetup());

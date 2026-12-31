@@ -16,6 +16,7 @@ import Model.GameHistory;
 import Model.GamePhase;
 import Model.HistoryRecorder;
 import Model.Piece;
+import Model.Progress;
 import Model.Player;
 import Model.Question;
 import Model.SavedGame;
@@ -38,6 +39,8 @@ public class GameController {
 
     private final AppController app;
     private final Timer autoMove = new Timer(AUTO_MOVE_DELAY, e -> autoMoveNow());
+    /** What the people learn, or null in a test (CR-54). */
+    private Progress progress;
     /** Writes the game down for the report at the end (CR-53). */
     private Chronicle chronicle;
     /** Spider Sense: how often each player may use it in a game, and how often it was used (CR-49). */
@@ -388,7 +391,16 @@ public class GameController {
         answer(g, view.askQuestion(q));
     }
 
+    /** @param progress counts the answers and games of the people */
+    void setProgress(Progress progress) { this.progress = progress; }
+
     private void answer(Game g, int answer) {
+        if (progress != null && !g.getCurrentPlayer().isComputer())
+            try {
+                progress.answered(g.getPendingQuestion(), g.getPendingQuestion().isCorrect(answer));
+            } catch (IOException e) {
+                view.showMessage("Your progress could not be saved: " + e.getMessage());
+            }
         view.playSound(g.getPendingQuestion().isCorrect(answer) ? Sound.Effect.RIGHT : Sound.Effect.WRONG);
         g.answerQuestion(answer);
     }
@@ -425,6 +437,11 @@ public class GameController {
             } catch (IOException e) {
                 view.showMessage("The saved game could not be removed: " + e.getMessage());
             }
+        }
+        try {
+            if (progress != null) progress.finished(chronicle);
+        } catch (IOException e) {
+            view.showMessage("Your progress could not be saved: " + e.getMessage());
         }
         Game ended = game;
         close();
