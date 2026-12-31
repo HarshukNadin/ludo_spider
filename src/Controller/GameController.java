@@ -2,7 +2,10 @@ package Controller;
 
 import java.io.IOException;
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import javax.swing.Timer;
 
 import Model.ComputerPlayer;
@@ -12,8 +15,10 @@ import Model.GameHistory;
 import Model.GamePhase;
 import Model.HistoryRecorder;
 import Model.Piece;
+import Model.Player;
 import Model.Question;
 import Model.SavedGame;
+import Model.Vision;
 import View.GameView;
 import View.Sound;
 import View.Speed;
@@ -32,6 +37,14 @@ public class GameController {
 
     private final AppController app;
     private final Timer autoMove = new Timer(AUTO_MOVE_DELAY, e -> autoMoveNow());
+    /** Spider Sense: how often each player may use it in a game, and how often it was used (CR-49). */
+    static final int SENSES = 3;
+    private final Map<Player, Integer> senses = new HashMap<>();
+    /** What happened while somebody was away (CR-50). */
+    private final List<String> meanwhile = new ArrayList<>();
+    /** The seconds that are left for this action, if the clock is on (CR-51). */
+    private int left;
+    private final Timer clock = new Timer(1000, e -> tick());
     private final Timer computerTurn = new Timer(THINK_DELAY, e -> computerActs());
     private final ComputerPlayer computer = new ComputerPlayer(new SecureRandom());
     private final GameView view;
@@ -79,6 +92,68 @@ public class GameController {
             if (save()) leave();
         });
         view.onLeave(e -> leave());
+        view.onSense(e -> sense());
+        view.onAway(e -> stepAway());
+        view.onClock(e -> restartClock());
+    }
+
+    /** Spider Sense tells the current player the chances of the next roll (CR-49). */
+    private void sense() {
+        if (game == null || game.getPhase() != GamePhase.WAITING_FOR_ROLL || game.getCurrentPlayer().isComputer()) return;
+        Player p = game.getCurrentPlayer();
+        int used = senses.getOrDefault(p, 0);
+        if (used >= SENSES) return;
+        senses.put(p, used + 1);
+        clock.stop();
+        view.showSense(p, new Vision(game).tell(), SENSES - used - 1);
+        restartClock();
+    }
+
+    /** The computer plays for the current person until somebody clicks again; then they read what happened (CR-50). */
+    private void stepAway() {
+        if (game == null || game.getPhase() == GamePhase.GAME_OVER) return;
+        List<Player> away = game.getPlayers().stream().filter(Player::isAway).toList();
+        if (away.isEmpty()) {
+            if (game.getCurrentPlayer().isComputer()) return;
+            meanwhile.clear();
+            game.getCurrentPlayer().setAway(true);
+            autoMove.stop();
+            view.render(game, game.getCurrentPlayer().getName() + " stepped away. The computer plays for them.");
+        } else {
+            away.forEach(p -> p.setAway(false));
+            computerTurn.stop();
+            view.render(game, away.get(0).getName() + " is back.");
+            List<String> own = meanwhile.stream().filter(m -> away.stream().anyMatch(p -> m.contains(p.getName()))).toList();
+            view.showMeanwhile(away.get(0), own.subList(Math.max(0, own.size() - 6), own.size()));
+        }
+        restartClock();
+        letComputerPlay();
+    }
+
+    private boolean isPersonsMove() {
+        return game != null && !game.getCurrentPlayer().isComputer()
+                && (game.getPhase() == GamePhase.WAITING_FOR_ROLL || game.getPhase() == GamePhase.CHOOSING_PIECE || game.getPhase() == GamePhase.NO_MOVE);
+    }
+
+    /** The time for an action starts again, if the clock is on. */
+    void restartClock() {
+        left = view.getClockSeconds();
+        view.showClock(left);
+        if (left > 0) clock.restart();
+        else clock.stop();
+    }
+
+    /** One second is over. When the time is up the computer does this one action, so nobody waits for ever (CR-51). */
+    void tick() {
+        if (game == null) {
+            clock.stop();
+            return;
+        }
+        if (view.getClockSeconds() == 0 || !isPersonsMove() || !view.areMovesDone()) return;
+        view.showClock(--left);
+        if (left > 0) return;
+        Game g = game;
+        byPerson(() -> play(g));
     }
 
     /**
@@ -149,13 +224,17 @@ public class GameController {
         autoMove.stop();
         this.game = game;
         savedBefore = false;
+        senses.clear();
+        meanwhile.clear();
         Speed.actionBy(false);
         // Two observers of the same game: the recorder saves it when it ends, the screen shows every event.
         recorder = new HistoryRecorder(history);
         game.addListener(recorder);
         game.addListener(this::onGameChanged);
         view.clearLog();
+        view.showSensesLeft(SENSES);
         view.render(game, firstMessage);
+        restartClock();
         letComputerPlay();
     }
 
@@ -173,6 +252,7 @@ public class GameController {
     void close() {
         autoMove.stop();
         computerTurn.stop();
+        clock.stop();
         view.endDraw();
         game = null;
     }
@@ -238,15 +318,19 @@ public class GameController {
     private void computerAction(Game g) {
         Speed.actionBy(true);
         act(() -> {
-            switch (g.getPhase()) {
-                case WAITING_FOR_ROLL -> g.roll();
-                case NO_MOVE -> g.passTurn();
-                case CHOOSING_PIECE -> g.move(computer.choosePiece(g));
-                case ANSWERING_QUESTION -> answer(g, computer.answer(g.getPendingQuestion()));
-                case CHOOSING_OPPONENT -> g.chooseOpponent(computer.chooseOpponent(g));
-                default -> { }   // paused or over
-            }
+            play(g);
         });
+    }
+
+    private void play(Game g) {
+        switch (g.getPhase()) {
+            case WAITING_FOR_ROLL -> g.roll();
+            case NO_MOVE -> g.passTurn();
+            case CHOOSING_PIECE -> g.move(computer.choosePiece(g));
+            case ANSWERING_QUESTION -> answer(g, computer.answer(g.getPendingQuestion(), g.getCurrentPlayer()));
+            case CHOOSING_OPPONENT -> g.chooseOpponent(computer.chooseOpponent(g));
+            default -> { }   // paused or over
+        }
     }
 
     private void act(Runnable action) {
@@ -263,6 +347,11 @@ public class GameController {
         else if (event.message() != null && !event.message().isBlank()) together.insert(0, event.message() + (together.isEmpty() ? "" : "\n\n"));
         // Every change cancels a waiting automatic move, so it never moves for a later turn.
         autoMove.stop();
+        if (g == game) {
+            restartClock();
+            if (g.getPlayers().stream().anyMatch(Player::isAway) && event.message() != null) meanwhile.add(event.message());
+            view.showSensesLeft(SENSES - senses.getOrDefault(g.getCurrentPlayer(), 0));
+        }
         boolean person = !g.getCurrentPlayer().isComputer();
         if (g == game && person && onlyMove(g) != null) {
             autoMove.setInitialDelay(Speed.people().of(AUTO_MOVE_DELAY));

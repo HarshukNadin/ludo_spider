@@ -24,6 +24,7 @@ public class MainMenuView extends JPanel {
     private final MenuItem newGame = option("New game", "2 to 4 players, people or computers", KeyEvent.VK_N);
     /** Shown only while a game is saved (FR-5.15). */
     private final MenuItem resume = option("Resume game", "", KeyEvent.VK_R);
+    private final JButton watch = option("Watch a game", "The four computer characters play each other", KeyEvent.VK_W);
     private final JButton history = option("Game history", "Winners, difficulty and time of past games", KeyEvent.VK_H);
     private final JButton stats = option("Player statistics", "Wins, top-3 places and fastest wins of each player", KeyEvent.VK_S);
     private final JButton rules = option("How to play", "The rules and the keyboard keys", KeyEvent.VK_P);
@@ -68,7 +69,7 @@ public class MainMenuView extends JPanel {
         else corner.add(new SpiderPicture(this), BorderLayout.CENTER);
     }
 
-    private JButton[] allOptions() { return new JButton[] {newGame, resume, history, stats, rules, questions, exit}; }
+    private JButton[] allOptions() { return new JButton[] {newGame, resume, watch, history, stats, rules, questions, exit}; }
 
     /** The options that are shown, in order; the arrow keys walk through them (CR-29). */
     private JButton[] options() {
@@ -139,6 +140,9 @@ public class MainMenuView extends JPanel {
 
     /** @return true while Resume game is shown */
     public boolean isResumeShown() { return resume.isVisible(); }
+
+    /** @param l runs when Watch a game is chosen (CR-52) */
+    public void onWatch(ActionListener l) { watch.addActionListener(l); }
 
     /** @param l runs when Game history is chosen */
     public void onHistory(ActionListener l) { history.addActionListener(l); }

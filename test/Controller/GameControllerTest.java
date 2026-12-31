@@ -144,4 +144,54 @@ class GameControllerTest {
             View.Speed.actionBy(false);
         }
     }
+
+    private static javax.swing.JButton button(java.awt.Container in, String start) {
+        for (java.awt.Component c : in.getComponents()) {
+            if (c instanceof javax.swing.JButton b && b.getText().startsWith(start)) return b;
+            if (c instanceof java.awt.Container x && button(x, start) != null) return button(x, start);
+        }
+        return null;
+    }
+
+    @Test
+    void theComputerPlaysForAPersonWhoStepsAway() {
+        GameView view = new GameView();
+        controller = new GameController(null, view, new GameHistory(dir.resolve("h.csv")), new SavedGame(dir.resolve("s.txt")));
+        controller.open(game);
+        button(view, "Step away").doClick(0);
+        assertTrue(red.isAway());
+        assertTrue(red.isComputer());
+        assertTrue(controller.isComputerThinking());
+        for (int i = 0; i < 300 && game.getCurrentPlayer() == red; i++) controller.computerActs();
+        assertEquals("Omar", game.getCurrentPlayer().getName());
+        assertFalse(controller.isComputerThinking(), "only the one who left is played");
+        assertEquals("I'm back", button(view, "I'm").getText());
+    }
+
+    @Test
+    void whenTheClockRunsOutTheComputerDoesOneAction() throws Exception {
+        GameView view = new GameView();
+        controller = new GameController(null, view, new GameHistory(dir.resolve("h.csv")), new SavedGame(dir.resolve("s.txt")));
+        controller.open(game);
+        controller.tick();
+        assertNull(game.getLastRoll(), "without a limit nothing happens");
+        button(view, "Clock").doClick(0);
+        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        assertEquals(30, view.getClockSeconds());
+        // On the thread of the real clock, so that it cannot tick in between.
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            controller.restartClock();
+            for (int i = 0; i < 29; i++) controller.tick();
+            assertNull(game.getLastRoll());
+            controller.tick();
+        });
+        assertNotNull(game.getLastRoll(), "it rolled for the person");
+        assertFalse(red.isComputer(), "who still plays");
+    }
+
+    @Test
+    void theGameToWatchHasAllFourCharacters() {
+        Game g = AppController.charactersGame(null, new Random(1));
+        assertEquals(List.of(Model.ComputerLevel.values()), g.getPlayers().stream().map(Player::getLevel).toList());
+    }
 }

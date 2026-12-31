@@ -34,8 +34,10 @@ import javax.swing.SwingUtilities;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 
+import Model.ComputerLevel;
 import Model.Difficulty;
 import Model.Game;
+import Model.GameMode;
 import Model.Player;
 import Model.PlayerColor;
 
@@ -53,12 +55,17 @@ public class SetupView extends JPanel {
     private final ChoiceTile[] difficultyTiles = new ChoiceTile[Difficulty.values().length];
     private final ButtonGroup countGroup = new ButtonGroup();
     private final ButtonGroup difficultyGroup = new ButtonGroup();
+    private final ChoiceTile[] modeTiles = new ChoiceTile[GameMode.values().length];
+    private final ButtonGroup modeGroup = new ButtonGroup();
 
     final List<JPanel> rows = new ArrayList<>();
     private final List<JTextField> names = new ArrayList<>();
     /** For each player the choice between a person and the computer (CR-36). */
     private final List<ChoiceTile> people = new ArrayList<>();
     private final List<ChoiceTile> computers = new ArrayList<>();
+    /** The character of each computer player; another click on it takes the next one (CR-47). */
+    private final ComputerLevel[] levels = new ComputerLevel[Game.MAX_PLAYERS];
+    private final JLabel levelHint = Theme.label(" ", Theme.SMALL, Theme.MUTED);
     private final List<List<ColorSwatch>> swatches = new ArrayList<>();
     private final List<ButtonGroup> colorGroups = new ArrayList<>();
     final JLabel countError = errorLabel();
@@ -74,6 +81,7 @@ public class SetupView extends JPanel {
 
     private final JLabel summaryPlayers = Theme.label("", Theme.BODY, Theme.TEXT);
     private final JLabel summaryDifficulty = Theme.label("", Theme.BODY, Theme.TEXT);
+    private final JLabel summaryMode = Theme.label("", Theme.BODY, Theme.TEXT);
     private final JLabel message = Theme.label(" ", Theme.SMALL, Theme.ERROR);
     // Usability test (T-15.4): a tester looked for Start game under the players, so it is there.
     final JButton start = Theme.primary("Start game");
@@ -103,7 +111,7 @@ public class SetupView extends JPanel {
         steps.setBorder(BorderFactory.createEmptyBorder(8, 0, 10, 32));
         steps.add(left(Theme.title("New game")));
         steps.add(Box.createVerticalStrut(6));
-        steps.add(left(Theme.label("Three quick steps. You can change anything before you start.", Theme.BODY, Theme.MUTED)));
+        steps.add(left(Theme.label("Four quick steps. You can change anything before you start.", Theme.BODY, Theme.MUTED)));
         steps.add(Box.createVerticalStrut(20));
 
         steps.add(step(1, "How many players?"));
@@ -146,10 +154,26 @@ public class SetupView extends JPanel {
         steps.add(indent(difficultyError));
         steps.add(Box.createVerticalStrut(20));
 
-        steps.add(step(3, "Who is playing?"));
+        steps.add(step(3, "How is it won?"));
+        JPanel modeRow = transparent(new GridLayout(1, 0, 12, 0));
+        for (GameMode m : GameMode.values()) {
+            ChoiceTile t = new ChoiceTile("<html><div style='font-size:13pt'><b>" + m.getTitle() + "</b></div><div style='font-size:11pt'>" + m.getAbout() + "</div></html>");
+            t.getAccessibleContext().setAccessibleName(m.getTitle());
+            t.addActionListener(e -> updateSummary());
+            modeGroup.add(t);
+            modeTiles[m.ordinal()] = t;
+            modeRow.add(t);
+        }
+        modeRow.setMaximumSize(new Dimension(760, 92));
+        steps.add(indent(modeRow));
+        steps.add(Box.createVerticalStrut(20));
+
+        steps.add(step(4, "Who is playing?"));
         steps.add(indent(playersHint));
         steps.add(Box.createVerticalStrut(4));
         steps.add(indent(colorsHint));
+        steps.add(Box.createVerticalStrut(4));
+        steps.add(indent(levelHint));
         steps.add(Box.createVerticalStrut(6));
         for (int i = 0; i < Game.MAX_PLAYERS; i++) {
             JPanel row = playerRow(i);
@@ -164,7 +188,7 @@ public class SetupView extends JPanel {
         startRow.add(message);
         steps.add(indent(startRow));
 
-        JPanel stepsHolder = transparent(new BorderLayout());
+        JPanel stepsHolder = new Column();
         stepsHolder.add(steps, BorderLayout.NORTH);
         scroll = new JScrollPane(stepsHolder);
         scroll.setBorder(null);
@@ -264,16 +288,30 @@ public class SetupView extends JPanel {
             t.setFont(Theme.SMALL);
             t.setHorizontalAlignment(SwingConstants.CENTER);
             t.setVerticalAlignment(SwingConstants.CENTER);
-            t.setBorder(BorderFactory.createEmptyBorder(9, 6, 9, 6));
+            t.setBorder(BorderFactory.createEmptyBorder(9, 4, 9, 4));
             t.getAccessibleContext().setAccessibleName("Player " + (i + 1) + ": " + t.getText().toLowerCase(Locale.ROOT));
+            if (computer) t.addActionListener(e -> nextLevel(i));
             t.addActionListener(e -> seatChosen(i));
             group.add(t);
             both.add(t);
             (computer ? computers : people).add(t);
         }
         people.get(i).setSelected(true);
+        // As wide as the longest character, so the row does not move when it changes.
+        both.setPreferredSize(new Dimension(184, both.getPreferredSize().height));
+        both.setMinimumSize(both.getPreferredSize());
         return both;
     }
+
+    /** The first click chooses the computer, every other one its next character. */
+    private void nextLevel(int i) {
+        ComputerLevel[] all = ComputerLevel.values();
+        levels[i] = levels[i] == null ? ComputerLevel.WEAVER : all[(levels[i].ordinal() + 1) % all.length];
+        showLevel(i);
+        levelHint.setText(levels[i].getTitle() + ". " + levels[i].getAbout() + ". Click again for another character.");
+    }
+
+    private void showLevel(int i) { computers.get(i).setText(levels[i] == null ? "Computer" : levels[i].getTitle()); }
 
     /** A computer gets a name and a free color at once, which can still be changed; a person starts with an empty name. */
     private void seatChosen(int i) {
@@ -281,8 +319,10 @@ public class SetupView extends JPanel {
         if (isComputer(i)) {
             if (getName(i).isBlank()) names.get(i).setText(own);
             if (getColor(i) == null) swatches.get(i).stream().filter(ColorSwatch::isEnabled).findFirst().ifPresent(s -> s.doClick(0));
-        } else if (getName(i).equals(own)) {
-            names.get(i).setText("");
+        } else {
+            if (getName(i).equals(own)) names.get(i).setText("");
+            levels[i] = null;
+            showLevel(i);
         }
         updateSummary();
     }
@@ -292,6 +332,18 @@ public class SetupView extends JPanel {
      * @return true if the computer plays this player (CR-36)
      */
     public boolean isComputer(int player) { return computers.get(player).isSelected(); }
+
+    /**
+     * @param player 0 to 3
+     * @return how the computer plays this player, or null for a person (CR-47)
+     */
+    public ComputerLevel getLevel(int player) { return !isComputer(player) ? null : levels[player] == null ? ComputerLevel.WEAVER : levels[player]; }
+
+    /** @return when the game is won (CR-48) */
+    public GameMode getMode() {
+        for (GameMode m : GameMode.values()) if (modeTiles[m.ordinal()].isSelected()) return m;
+        return GameMode.CLASSIC;
+    }
 
     private JPanel summaryCard() {
         JPanel card = new JPanel(new GridBagLayout()) {
@@ -344,6 +396,7 @@ public class SetupView extends JPanel {
         c.insets = new Insets(2, 0, 2, 0);
         card.add(summaryPlayers, c);
         card.add(summaryDifficulty, c);
+        card.add(summaryMode, c);
         if (!preview.isIn3D()) {
             c.weighty = 1;
             card.add(Box.createVerticalGlue(), c);
@@ -369,6 +422,12 @@ public class SetupView extends JPanel {
             people.get(i).setEnabled(n != null);
             computers.get(i).setEnabled(n != null);
             names.get(i).setBackground(n != null ? Theme.PAPER : Theme.mix(Theme.PAPER, Theme.INK, 0.6f));
+        }
+        for (GameMode m : GameMode.values()) {
+            String problem = n == null ? null : m.problemWith(n);
+            modeTiles[m.ordinal()].setEnabled(problem == null);
+            modeTiles[m.ordinal()].setToolTipText(problem);
+            if (problem != null && getMode() == m) modeTiles[GameMode.CLASSIC.ordinal()].setSelected(true);
         }
         updateTakenColors();
         revalidate();
@@ -406,6 +465,7 @@ public class SetupView extends JPanel {
         Difficulty d = getDifficulty();
         summaryPlayers.setText(summaryLine("Players", n == null ? null : players(n)));
         summaryDifficulty.setText(summaryLine("Difficulty", d == null ? null : title(d)));
+        summaryMode.setText(summaryLine("Won by", getMode().getTitle()));
         Set<PlayerColor> chosen = EnumSet.noneOf(PlayerColor.class);
         for (int i = 0; n != null && i < n; i++) if (getColor(i) != null) chosen.add(getColor(i));
         preview.show(d, chosen);
@@ -555,6 +615,22 @@ public class SetupView extends JPanel {
         return c;
     }
 
+    /** The steps: as wide as the room for them, so only the height ever scrolls. */
+    private static final class Column extends JPanel implements javax.swing.Scrollable {
+        private static final long serialVersionUID = 1L;
+
+        Column() {
+            super(new BorderLayout());
+            setOpaque(false);
+        }
+
+        @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
+        @Override public int getScrollableUnitIncrement(Rectangle r, int orientation, int direction) { return 24; }
+        @Override public int getScrollableBlockIncrement(Rectangle r, int orientation, int direction) { return r.height - 40; }
+        @Override public boolean getScrollableTracksViewportWidth() { return true; }
+        @Override public boolean getScrollableTracksViewportHeight() { return false; }
+    }
+
     private static JComponent indent(JComponent c) {
         c.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createEmptyBorder(0, 42, 0, 0), c.getBorder()));
         return left(c);
@@ -567,6 +643,10 @@ public class SetupView extends JPanel {
         colorGroups.forEach(ButtonGroup::clearSelection);
         names.forEach(f -> f.setText(""));
         people.forEach(t -> t.setSelected(true));
+        java.util.Arrays.fill(levels, null);
+        for (int i = 0; i < levels.length; i++) showLevel(i);
+        levelHint.setText("The computer has four characters: click Computer again to change it.");
+        modeTiles[GameMode.CLASSIC.ordinal()].setSelected(true);
         for (int i = 0; i < counters.size(); i++) updateCounter(i);
         showError(" ");
         clearFieldErrors();

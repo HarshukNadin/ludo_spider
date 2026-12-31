@@ -185,6 +185,19 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR46-2 | Any key ends the film | EI-UI-15 | Key after 3.5 seconds, menu after 4.4 seconds | Pass |
 | CR46-3 | Without the pictures the game still starts | EI-UI-15 | Started a build without them: the menu came up at once | Pass |
 
+## CR-47 to CR-52: modes, characters and helpers (T-24.13)
+
+| ID | What was checked | Requirement | Result | Status |
+|---|---|---|---|---|
+| CR47-1 | A click on Computer takes the next of four characters | FR-1.11 | SetupViewTest; names and hint seen in the real window | Pass |
+| CR47-2 | The characters play differently | FR-1.11 | Many simulated games: Spiderling almost never wins, the other three are close, Black Widow a little ahead | Pass |
+| CR48-1 | Quick, Knockout and 2 against 2 end by their own rule | FR-1.12 | GameModeTest | Pass |
+| CR48-2 | A mode that needs more players cannot be chosen | FR-1.12 | SetupViewTest: with 2 players it goes back to Classic | Pass |
+| CR49-1 | Spider Sense counts the chances of the next roll | FR-5.18 | VisionTest | Pass |
+| CR50-1 | The computer plays only for the person who stepped away | FR-5.19 | GameControllerTest | Pass |
+| CR51-1 | When the time is over the computer does one action | FR-5.20 | GameControllerTest: nothing after 29 seconds, a roll after 30 | Pass |
+| CR52-1 | Watch a game has all four characters | FR-1.13 | GameControllerTest | Pass |
+
 ## Unusual input (T-24.8)
 
 Every limit in the SRS was tried at its edge, one below and one above it, and with input nobody expects. The limits themselves held; these cases did not, and were fixed.

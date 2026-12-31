@@ -177,4 +177,26 @@ class SetupViewTest {
         sit(0, "Person");
         assertEquals("Robo", view.getName(0));
     }
+
+    @Test
+    void anotherClickOnTheComputerTakesTheNextCharacter() {
+        choosePlayers(2);
+        assertNull(view.getLevel(1), "a person has none");
+        sit(1, "Computer");
+        assertEquals(Model.ComputerLevel.WEAVER, view.getLevel(1));
+        parts.stream().filter(c -> c instanceof ChoiceTile t && "Weaver".equals(t.getText())).map(c -> (ChoiceTile) c).findFirst().orElseThrow().doClick();
+        assertEquals(Model.ComputerLevel.WIDOW, view.getLevel(1));
+    }
+
+    @Test
+    void aModeThatNeedsMorePlayersCannotBeChosen() {
+        choosePlayers(4);
+        ChoiceTile teams = parts.stream().filter(c -> c instanceof ChoiceTile t && Model.GameMode.TEAMS.getTitle().equals(t.getAccessibleContext().getAccessibleName()))
+                .map(c -> (ChoiceTile) c).findFirst().orElseThrow();
+        teams.doClick();
+        assertEquals(Model.GameMode.TEAMS, view.getMode());
+        choosePlayers(2);
+        assertFalse(teams.isEnabled());
+        assertEquals(Model.GameMode.CLASSIC, view.getMode());
+    }
 }

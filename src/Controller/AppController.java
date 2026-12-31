@@ -102,6 +102,7 @@ public class AppController {
 
         menu.onNewGame(e -> showSetup());
         menu.onResume(e -> resumeSavedGame());
+        menu.onWatch(e -> startGame(charactersGame(questionBank, new java.security.SecureRandom())));
         menu.onHistory(e -> showHistory());
         menu.onStats(e -> { statsController.open(); show(STATS); });
         menu.onRules(e -> show(RULES));
@@ -120,6 +121,16 @@ public class AppController {
         frame.onClose(() -> {
             if (!GAME.equals(current) || gameController.confirmLeave()) System.exit(0);
         });
+    }
+
+    /** @return a game in which each of the four computer characters plays one color, to watch (CR-52) */
+    static Game charactersGame(QuestionBank bank, java.util.Random random) {
+        java.util.List<Model.Player> players = new java.util.ArrayList<>();
+        for (Model.ComputerLevel level : Model.ComputerLevel.values())
+            players.add(new Model.Player(level.getTitle(), Model.PlayerColor.values()[players.size()], level));
+        Game game = new Game(Model.Difficulty.MEDIUM, players, bank, random);
+        game.drawStarter();
+        return game;
     }
 
     /** Shows the window with the main menu. */

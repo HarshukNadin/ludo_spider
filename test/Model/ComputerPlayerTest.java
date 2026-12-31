@@ -81,7 +81,7 @@ class ComputerPlayerTest {
         for (Difficulty d : Difficulty.values()) {
             Question q = new Question(1, d, "Topic", "Text?", List.of("a", "b", "c", "d"), 3);
             for (int i = 0; i < 2000; i++) {
-                int a = computer.answer(q);
+                int a = computer.answer(q, new Player("C", PlayerColor.RED, ComputerLevel.WEAVER));
                 assertTrue(a >= 1 && a <= 4, "a real answer");
                 if (q.isCorrect(a)) right[d.ordinal()]++;
             }
