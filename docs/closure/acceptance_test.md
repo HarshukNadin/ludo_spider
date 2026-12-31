@@ -184,6 +184,7 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR46-1 | The mother spider comes up to the screen, then the menu appears | EI-UI-15 | Played in the real window: 7 seconds and a short fade; the film stays with its sound, a slow computer leaves pictures out | Pass |
 | CR46-2 | Any key ends the film | EI-UI-15 | Key after 3.5 seconds, menu after 4.4 seconds | Pass |
 | CR46-3 | Without the pictures the game still starts | EI-UI-15 | Started a build without them: the menu came up at once | Pass |
+| CR46-4 | The film is sharp on a big screen (1920 x 1080) and no picture is left out | EI-UI-15 | Failed first: loading took 76 ms for a picture, there are 41. Corrected in T-24.20; 168 of 168 pictures shown. `OpeningTest` | Pass |
 
 ## CR-47 to CR-52: modes, characters and helpers (T-24.13)
 

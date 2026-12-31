@@ -1,6 +1,7 @@
 package View;
 
 import java.awt.image.BufferedImage;
+import java.awt.image.DataBufferByte;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.concurrent.ArrayBlockingQueue;
@@ -35,8 +36,8 @@ final class Opening {
     static final int PICTURES = 168, RATE = 24;
     /** The film goes over into the menu in this many seconds. */
     private static final double FADE = 0.9;
-    /** So many pictures wait to be shown; each takes under 4 MB. */
-    private static final int READY = 5;
+    /** So many pictures wait to be shown; each takes about 8 MB. */
+    private static final int READY = 3;
     private static final Logger LOG = Logger.getLogger(Opening.class.getName());
 
     /** A picture and its place in the film. */
@@ -106,6 +107,7 @@ final class Opening {
 
     /** Reads the pictures one after the other, so only a few are in memory. */
     private void load() {
+        ImageIO.setUseCache(false);   // no files on the disk for them
         try {
             for (int i = 0; i < PICTURES && !over; i = Math.max(i + 1, due)) {
                 Ready next = new Ready(i, read(i));
@@ -129,7 +131,12 @@ final class Opening {
             int[] out = new int[w * h + 2];
             out[0] = w;
             out[1] = h;
-            im.getRGB(0, 0, w, h, out, 2, w);
+            if (im.getType() == BufferedImage.TYPE_3BYTE_BGR) {
+                // getRGB needs 76 ms for a picture, this 20; there are 41 ms until the next one.
+                byte[] b = ((DataBufferByte) im.getRaster().getDataBuffer()).getData();
+                for (int i = 0; i < w * h; i++)
+                    out[i + 2] = 0xff000000 | (b[3 * i + 2] & 255) << 16 | (b[3 * i + 1] & 255) << 8 | b[3 * i] & 255;
+            } else im.getRGB(0, 0, w, h, out, 2, w);
             return out;
         }
     }
