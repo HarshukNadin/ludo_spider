@@ -55,6 +55,10 @@ public class GameView extends JPanel {
     private final JLabel difficulty = Theme.label(" ", Theme.SMALL, Theme.MUTED);
 
     private final Card turnCard = new Card();
+    /** The room for a name in the turn card, and in the list of players. */
+    private static final int NAME_ROOM = 252, ROW_ROOM = 128;
+    /** A question that would be taller than this gets a wider window. */
+    private static final int TALLEST = 600;
     private final JLabel turnOf = Theme.label("Turn of", Theme.SMALL, Theme.TEXT);
     private final JLabel turnName = Theme.label(" ", Theme.TITLE.deriveFont(28f), Theme.TEXT);
     private final JLabel turnColor = Theme.label(" ", Theme.SMALL, Theme.TEXT);
@@ -301,6 +305,7 @@ public class GameView extends JPanel {
         boolean paused = phase == GamePhase.PAUSED;
         turnOf.setText(over ? "Game over" : paused ? "Game paused, turn of" : "Turn of");
         turnName.setText(over ? game.getFinishOrder().get(0).getName() + " won" : p.getName());
+        Theme.fit(turnName, NAME_ROOM);
         turnColor.setText(over ? " " : name(p.getColor().name()) + " pieces");
 
         boolean extraDie = d != Difficulty.EASY;
@@ -366,9 +371,7 @@ public class GameView extends JPanel {
             boolean active = pl == game.getCurrentPlayer() && game.getPhase() != GamePhase.GAME_OVER;
             PlayerRow row = new PlayerRow(Colors.of(pl.getColor()), active);
             row.add(new Dot(Colors.of(pl.getColor()), active), BorderLayout.WEST);
-            row.add(Theme.label("<html><b>" + escape(pl.getName()) + "</b>" + (pl.isComputer() && !pl.getName().startsWith("Computer") ? " <span style='font-size:9pt; color:#B3A994'>computer</span>" : "") + "<br><span style='font-size:9pt; color:#B3A994'>"
-                    + castle + " in castle, " + onBoard + " on board, " + home + " home</span></html>",
-                    Theme.SMALL, Theme.TEXT), BorderLayout.CENTER);
+            row.add(nameAndCounts(pl, castle + " in castle, " + onBoard + " on board, " + home + " home"), BorderLayout.CENTER);
             // The four pieces at a glance: faded in the castle, full color on the board, a gold ring when home.
             row.add(new PieceStrip(Colors.of(pl.getColor()), pl.getPieces().stream().map(Piece::getState).toList()), BorderLayout.EAST);
             row.setAlignmentX(LEFT_ALIGNMENT);
@@ -376,6 +379,23 @@ public class GameView extends JPanel {
         }
         playerRows.revalidate();
         playerRows.repaint();
+    }
+
+    /** Two labels, so that a name in Hebrew or Arabic changes neither the letters nor the order of the line under it. */
+    private static JComponent nameAndCounts(Player pl, String counts) {
+        boolean says = pl.isComputer() && !pl.getName().startsWith("Computer");
+        JLabel name = Theme.label(pl.getName(), Theme.SMALL.deriveFont(java.awt.Font.BOLD), Theme.TEXT);
+        Theme.fit(name, says ? ROW_ROOM - 52 : ROW_ROOM);
+        JPanel first = transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        first.add(name);
+        if (says) {
+            first.add(Box.createHorizontalStrut(6));
+            first.add(Theme.label("computer", Theme.SMALL.deriveFont(11f), Theme.MUTED));
+        }
+        JPanel both = transparent(new GridLayout(2, 1));
+        both.add(first);
+        both.add(Theme.label(counts, Theme.SMALL.deriveFont(11f), Theme.MUTED));
+        return both;
     }
 
     private static long count(Player p, PieceState state) {
@@ -464,9 +484,9 @@ public class GameView extends JPanel {
         JPanel panel = new JPanel(new BorderLayout(0, 16));
         panel.setBackground(Theme.INK);
         panel.setBorder(BorderFactory.createEmptyBorder(22, 24, 24, 24));
-        panel.add(Theme.label("<html><body style='width:360px'>" + escape(chooser.getName())
-                + ", choose an opponent. Their piece that is furthest along goes back half a Normal die roll, rounded up."
-                + "</body></html>", Theme.BODY_BOLD, Theme.TEXT), BorderLayout.NORTH);
+        panel.add(Theme.label(wrapped(Theme.english(chooser.getName()
+                + ", choose an opponent. Their piece that is furthest along goes back half a Normal die roll, rounded up."), Theme.BODY_BOLD, 360),
+                Theme.BODY_BOLD, Theme.TEXT), BorderLayout.NORTH);
         JPanel rows = transparent(new GridLayout(targets.size(), 1, 0, 8));
         int number = 1;
         for (Player pl : targets) {
@@ -505,6 +525,12 @@ public class GameView extends JPanel {
      * @return the panel
      */
     static JPanel questionPanel(Question q, IntConsumer given) {
+        JPanel normal = questionPanel(q, given, 440, 190);
+        return normal.getPreferredSize().height <= TALLEST ? normal : questionPanel(q, given, 660, 300);
+    }
+
+    /** The same window with this much room for the question and for one answer. */
+    private static JPanel questionPanel(Question q, IntConsumer given, int width, int half) {
         JLabel clock = Theme.label(countdownText(Game.QUESTION_SECONDS), Theme.BODY_BOLD, Theme.TEXT);
         int[] left = {Game.QUESTION_SECONDS};
         boolean[] done = {false};
@@ -529,9 +555,9 @@ public class GameView extends JPanel {
         panel.setBorder(BorderFactory.createEmptyBorder(22, 24, 24, 24));
         JPanel top = transparent(null);
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        top.add(Theme.label(q.getTopic() + ", " + name(q.getDifficulty().name()), Theme.SMALL, Theme.MUTED));
+        top.add(Theme.label(wrapped(q.getTopic() + ", " + name(q.getDifficulty().name()), Theme.SMALL, width), Theme.SMALL, Theme.MUTED));
         top.add(Box.createVerticalStrut(6));
-        top.add(Theme.label("<html><body style='width:440px'>" + escape(q.getText()) + "</body></html>", Theme.HEADING, Theme.TEXT));
+        top.add(Theme.label(wrapped(q.getText(), Theme.HEADING, width), Theme.HEADING, Theme.TEXT));
         panel.add(top, BorderLayout.NORTH);
 
         JPanel grid = transparent(new GridLayout(2, 2, 10, 10));
@@ -539,7 +565,7 @@ public class GameView extends JPanel {
         for (int i = 0; i < answers.size(); i++) {
             int n = i + 1;
             char letter = (char) ('A' + i);
-            JButton b = Theme.secondary("<html><body style='width:190px'><b>" + letter + "</b>&nbsp;&nbsp;" + escape(answers.get(i)) + "</body></html>");
+            JButton b = Theme.secondary("<html><body style='width:" + half + "px'><b>" + letter + "</b>&nbsp;&nbsp;" + escape(Theme.breakable(answers.get(i), Theme.BODY, half + 15)) + "</body></html>");
             b.setFont(Theme.BODY);
             b.setHorizontalAlignment(SwingConstants.LEFT);
             b.getAccessibleContext().setAccessibleName(letter + ": " + answers.get(i));
@@ -569,12 +595,17 @@ public class GameView extends JPanel {
      */
     static String countdownText(int seconds) {
         int s = Math.max(0, seconds);
-        return s / 60 + ":" + String.format("%02d", s % 60) + " left";
+        return s / 60 + ":" + String.format(Locale.ROOT, "%02d", s % 60) + " left";
     }
 
 
     private static String escape(String text) {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br>");
+    }
+
+    /** A label with a fixed width, which is a little more in the window than in HTML. */
+    private static String wrapped(String text, java.awt.Font font, int width) {
+        return "<html><body style='width:" + width + "px'>" + escape(Theme.breakable(text, font, width * 5 / 4)) + "</body></html>";
     }
 
     /** @param text a message to show in a dialog */

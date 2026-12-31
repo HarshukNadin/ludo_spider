@@ -51,6 +51,7 @@ public final class Theme {
 
     /** SansSerif maps to a clean system font on both Windows and macOS (EI-SW-1). */
     private static final String FAMILY = Font.SANS_SERIF;
+    private static final String LEFT_TO_RIGHT = "\u200E";
     public static final Font TITLE = new Font(FAMILY, Font.BOLD, 34);
     /** For the fixed English titles only: Cinzel (SIL Open Font License, see fonts/OFL.txt) has only Latin letters. */
     public static final Font DISPLAY = display();
@@ -89,8 +90,59 @@ public final class Theme {
     static Font styled(String text, Font font) {
         if (text == null || !FAMILY.equals(font.getFamily()) && !FAMILY.equals(font.getName())) return font;
         Font f = font.isBold() ? HUD : TEXT_FONT;
-        if (f == null || f.canDisplayUpTo(text) >= 0) return font;
+        if (f == null || f.canDisplayUpTo(text.replace(LEFT_TO_RIGHT, "")) >= 0) return font;
         return f.deriveFont(font.getSize2D() * (font.isBold() ? 1.17f : 1.06f));
+    }
+
+    /**
+     * @param text English text, maybe with several lines
+     * @return the same text; a line with Hebrew or Arabic in it gets an invisible sign, so it still goes from left to right
+     */
+    static String english(String text) {
+        StringBuilder out = new StringBuilder();
+        for (String line : text.split("(?<=\n)")) {
+            if (java.text.Bidi.requiresBidi(line.toCharArray(), 0, line.length())) out.append(LEFT_TO_RIGHT);
+            out.append(line);
+        }
+        return out.toString();
+    }
+
+    /**
+     * A label in HTML only starts a new line between words, so one very long word would make the window wider than the screen.
+     *
+     * @param text  the text
+     * @param font  the theme font it is written in
+     * @param width the room for one line
+     * @return the same text, with new lines inside the words that are longer than one line
+     */
+    static String breakable(String text, Font font, int width) {
+        Font f = styled(text, font);
+        java.awt.font.FontRenderContext exact = new java.awt.font.FontRenderContext(null, true, true);
+        StringBuilder out = new StringBuilder();
+        for (String word : text.split("(?<=\\s)|(?=\\s)")) {
+            String line = word;
+            while (f.getStringBounds(line, exact).getWidth() > width) {
+                int fits = line.length() - 1;
+                while (fits > 1 && f.getStringBounds(line.substring(0, fits), exact).getWidth() > width) fits--;
+                if (Character.isLowSurrogate(line.charAt(fits)) && fits > 1) fits--;
+                out.append(line, 0, fits).append('\n');
+                line = line.substring(fits);
+            }
+            out.append(line);
+        }
+        return out.toString();
+    }
+
+    /**
+     * Makes the letters of a label smaller until its text fits, so the widest name of 15 letters can be read to its end.
+     *
+     * @param label the label, after its text was set
+     * @param width the room it has
+     */
+    static void fit(JLabel label, int width) {
+        Font f = label.getFont();
+        double drawn = f.getStringBounds(label.getText(), new java.awt.font.FontRenderContext(null, true, true)).getWidth();
+        if (drawn > width) label.setFont(f.deriveFont((float) (f.getSize2D() * width / drawn)));
     }
 
     /** Letters are placed exactly and not on whole pixels, so the words keep their shape. */
