@@ -60,12 +60,13 @@ final class Drama {
 
     /** @param on true while the queen attacks: the bars come in and the edges get dark */
     void tension(boolean on) {
+        if (Settings.CALM.isOn()) return;
         toBars = on ? 1 : 0;
         if (on) paintEdges(INK);
     }
 
     /** The moment of the slam. One flash and not more: a flickering picture is bad for some people. */
-    void flash() { light = 0; }
+    void flash() { if (!Settings.CALM.isOn()) light = 0; }
 
     /**
      * @param what  the word
@@ -83,6 +84,9 @@ final class Drama {
         last = ms;
         if (toBars == 0) paintEdges(around);
     }
+
+    /** The word of the last roll must not hang over the next dice. */
+    void hush() { said = Math.max(said, last); }
 
     /** Everything is gone at once, for example when a new game begins. */
     void stop() {

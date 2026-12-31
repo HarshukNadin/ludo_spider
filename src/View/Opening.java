@@ -77,7 +77,7 @@ final class Opening {
      * @param after runs when the film is over, or at once if it is switched off with -Dspider.opening=false
      */
     static void play(Pane layer, Runnable after) {
-        if ("false".equals(System.getProperty("spider.opening"))) after.run();
+        if (!Settings.FILM.isOn() || "false".equals(System.getProperty("spider.opening"))) after.run();
         else new Opening(layer, after).begin();
     }
 

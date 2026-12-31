@@ -27,6 +27,8 @@ public class MainMenuView extends JPanel {
     private final JButton watch = option("Watch a game", "The four computer characters play each other", KeyEvent.VK_W);
     private final JButton history = option("Game history", "Winners, difficulty and time of past games", KeyEvent.VK_H);
     private final JButton stats = option("Player statistics", "Wins, top-3 places and fastest wins of each player", KeyEvent.VK_S);
+    private final JButton practice = option("Practice", "The questions you got wrong, your topics and trophies", KeyEvent.VK_T);
+    private final JButton settings = Theme.secondary("Settings");
     private final JButton rules = option("How to play", "The rules and the keyboard keys", KeyEvent.VK_P);
     private final JButton questions = option("Question management", "For the administrator: add, edit and delete questions", KeyEvent.VK_Q);
     private final JButton exit = option("Exit", "Close Spider Ludo", KeyEvent.VK_E);
@@ -62,6 +64,10 @@ public class MainMenuView extends JPanel {
         corner.setOpaque(false);
         JPanel top = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.RIGHT, 0, 0));
         top.setOpaque(false);
+        settings.setFont(Theme.SMALL);
+        settings.setBorder(BorderFactory.createEmptyBorder(6, 12, 6, 12));
+        top.add(settings);
+        top.add(Box.createHorizontalStrut(8));
         top.add(sound);
         corner.add(top, BorderLayout.NORTH);
         add(corner, BorderLayout.CENTER);
@@ -69,7 +75,7 @@ public class MainMenuView extends JPanel {
         else corner.add(new SpiderPicture(this), BorderLayout.CENTER);
     }
 
-    private JButton[] allOptions() { return new JButton[] {newGame, resume, watch, history, stats, rules, questions, exit}; }
+    private JButton[] allOptions() { return new JButton[] {newGame, resume, watch, history, stats, practice, rules, questions, exit}; }
 
     /** The options that are shown, in order; the arrow keys walk through them (CR-29). */
     private JButton[] options() {
@@ -140,6 +146,11 @@ public class MainMenuView extends JPanel {
 
     /** @return true while Resume game is shown */
     public boolean isResumeShown() { return resume.isVisible(); }
+
+    /** @param l runs when Practice is chosen (CR-54) */
+    public void onPractice(ActionListener l) { practice.addActionListener(l); }
+    /** @param l runs when Settings is clicked (CR-55) */
+    public void onSettings(ActionListener l) { settings.addActionListener(l); }
 
     /** @param l runs when Watch a game is chosen (CR-52) */
     public void onWatch(ActionListener l) { watch.addActionListener(l); }

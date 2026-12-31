@@ -206,6 +206,16 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR53-2 | Chart, awards and replay | FR-5.21 | Real window with a game of 898 moments, four players, one Hebrew name | Pass |
 | CR53-3 | Who would win? answers without stopping the screen | FR-5.21 | 200 games in 0.6 seconds, beside the screen; an answer for another moment is dropped | Pass |
 
+## CR-54 and CR-55: practice and settings (T-24.15)
+
+| ID | What was checked | Requirement | Result | Status |
+|---|---|---|---|---|
+| CR54-1 | A mistake comes back until it was answered right twice in a row | FR-1.14 | ProgressTest and PracticeControllerTest | Pass |
+| CR54-2 | Games that people only watched do not count for trophies | FR-1.14 | ProgressTest | Pass |
+| CR54-3 | A broken progress file does not stop the game | FR-1.14 | ProgressTest with four broken files | Pass |
+| CR55-1 | The choices are still there after a restart | FR-1.15 | SettingsTest | Pass |
+| CR55-2 | Color letters stand beside the numbers | FR-1.15 | Seen in the real window: R1 to B4 | Pass |
+
 ## Unusual input (T-24.8)
 
 Every limit in the SRS was tried at its edge, one below and one above it, and with input nobody expects. The limits themselves held; these cases did not, and were fixed.
