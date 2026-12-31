@@ -63,7 +63,7 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR35-2 | The whole board, the queen and the side panel fit in a 1280 x 720 window on all three levels | EI-UI-2, EI-UI-9 | Figure 4; pictures of all three levels | Pass |
 | CR35-3 | A click on a spider finds that spider, for all 16 spiders on every level | EI-UI-9 | Test program: the place of each spider on the screen is looked up in the 3D scene, 16 of 16 on each level | Pass |
 | CR35-4 | The die ends with the rolled number on top | EI-UI-9 | `Board3DTest` | Pass |
-| CR35-5 | The mother spider jumps to a captured piece, lifts it, throws it into its castle and goes back to her corner (changed by CR-40) | EI-UI-11 | Figure 5; `Board3DTest` checks that she is told which pieces are in their castles; the movement was also looked at picture by picture | Pass |
+| CR35-5 | The mother spider jumps to a captured piece, lifts it, throws it into its castle and goes back to her corner (changed by CR-40 and CR-44) | EI-UI-11 | Figure 5; `Board3DTest` checks that she is told which pieces are in their castles; the movement was also looked at picture by picture | Pass |
 | CR35-6 | While she sits, the queen covers no square, and she does not stop clicks | EI-UI-11 | Figure 4; CR35-3 | Pass |
 | CR35-7 | During play no thread uses more than 50% of a core on average | PERF-6 | 30 s of play on each level: the busiest thread used 20%, 22% and 24% | Pass |
 | CR35-8 | The application uses less than 1 GB, and the light version (`-Dspider.light=true`) less than 500 MB | PERF-6 | Measured on 29/12 with `footprint`, which also counts graphics memory, on Hard with four computer players in a maximized window, 45 s each. Normal version on a Retina display: 918 and 926 MB at most. A whole game to its end at the highest speed: 783 MB at most; the busiest thread used 24% of a core. An earlier run of the whole game with the display off and locked reached 1060 MB. Light version: 489, 491, 493 and 495 MB at most. The first figures of this test (413 and 448 MB) left graphics memory out and were wrong | Pass |
@@ -161,6 +161,13 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR43-1 | Both dice are solid models with carved dots and real light; every value ends on the side the player sees | EI-UI-9 | `Board3DTest`, `DepthRenderTest`, pictures of a throw | Pass |
 | CR43-2 | The dice fly past the player into a web over the board and show their values and the sum | EI-UI-9 | Filmed picture by picture, 6 x 4 on Hard and 5 on Easy | Pass |
 | CR43-3 | No piece moves by itself before the dice have stopped | FR-3.14 | Failed first: the move began after 0.7 s and the dice need 0.95 s; fixed | Pass |
+
+## CR-44: the mother spider catches with a web (T-24.10)
+
+| ID | What was checked | Requirement | Result | Status |
+|---|---|---|---|---|
+| CR44-1 | On a capture she stays in her corner, shoots a web, lifts the piece in it and throws it into its castle | EI-UI-11 | Two captures from different squares, filmed picture by picture | Pass |
+| CR44-2 | The sounds still fit the moment of the catch and of the landing | EI-UI-10 | `SoundTest` | Pass |
 
 ## Unusual input (T-24.8)
 
