@@ -1,0 +1,71 @@
+question,answer,why
+What is a sprint in Scrum?,"A short, fixed work period","A sprint has a fixed length, usually one to four weeks, and ends with a part of the product that can be shown."
+Who sets the order of the product backlog?,The Product Owner,"The Product Owner decides what is worth most to the client, so this role orders the backlog."
+"In MVC, which part shows data to the user?",View,The View only shows. It takes what the Model knows and puts it on the screen.
+"In MVC, which part holds the game data and rules?",Model,The Model holds data and rules and does not know how they are shown.
+What does a unit test check?,One small part of the code,"A unit test checks one small part, such as a method, alone. A fault is then easy to find."
+What is a bug?,A wrong behaviour of the software,A bug is a difference between what the software does and what it should do.
+Which pattern makes sure a class has only one object?,Singleton,A Singleton keeps its constructor private and always gives out the same one object.
+What is a user story?,A short need written from the user's view,"A user story says who wants something, what they want and why, in the words of the user."
+What does QA stand for?,Quality Assurance,"Quality Assurance is all the work that makes sure the product is good, not only the testing at the end."
+What happens in a daily stand-up?,Each member shares progress and blockers,The meeting is short: everyone says what moved forward and what stands in the way.
+"In MVC, what does the Controller do?",Handles user input and updates the Model,The Controller stands between the two: it hears what the user does and tells the Model.
+Which pattern lets the View update when the Model changes?,Observer,"The View signs up as an observer, and the Model tells all its observers when something changes."
+Which pattern creates objects without naming their exact class?,Factory Method,A Factory Method leaves it to subclasses which class of object is made.
+What is regression testing?,Testing old features again after a change,"A change can break something that worked before, so the old tests run again."
+What is the goal of a sprint retrospective?,To improve how the team works,The review looks at the product. The retrospective looks at how the team worked.
+What is the difference between verification and validation?,Verification: built right; Validation: right product,Verification compares the product with its specification. Validation asks if it is what the user needs.
+What is velocity in Scrum?,Work the team finishes in a sprint,"Velocity is the work finished in a sprint, often in story points. It helps to plan the next sprint."
+Which pattern gives a simple interface to a complex subsystem?,Facade,"A Facade is one simple entrance, so the caller does not need to know the parts behind it."
+Why do we separate Model and View?,So we can change the UI without changing logic,"When they are apart, a new screen does not touch the rules, and the rules can be tested without a screen."
+What is an acceptance test?,A test that checks the product meets user needs,"An acceptance test asks if the client can accept the product, so it follows the needs of the user."
+"Which pattern fits changing a piece's behaviour by its state (castle, board, home)?",State,"With State, every state is an object of its own, and the piece behaves as its present state says."
+Which pattern lets you add features to an object without changing its class?,Decorator,A Decorator wraps the object and adds something before or after the call. The class itself stays as it is.
+"In black-box testing, what do testers use to design tests?",The requirements and inputs/outputs,"In a black box the code cannot be seen, so only the requirements and what goes in and out can guide the tests."
+Boundary value analysis for names of 1–15 characters tests which lengths?,"0, 1, 15, 16",Faults hide at the edges: just outside (0 and 16) and just inside (1 and 15).
+What is the Definition of Done?,A list of rules a task must meet to be finished,"The whole team agrees on one list, so ""done"" means the same for everyone."
+Where should the rule 'a piece enters only on a 6' live in MVC?,Model,"It is a rule of the game, and rules belong to the Model. It then holds for every screen."
+"Which pattern lets the dice type (Normal, Boost, UltraBoost) be swapped at runtime?",Strategy,"With Strategy every die is an object with the same method, so one can take the place of another while the game runs."
+What does code coverage measure?,How much code is run by tests,Coverage says which part of the code the tests ran. It does not say that this code is right.
+What is technical debt?,"Extra future work caused by quick, poor solutions","A quick solution saves time now and costs more later, like a loan with interest."
+"Which pattern saves and restores an object's state (for example, undo)?",Memento,"A Memento keeps a copy of the state, and the object can go back to it later."
+"According to the Eclipse chapter, what was one of the keys to the growth of the Eclipse ecosystem?",Its extensible plug-in architecture,"Eclipse is a small core, and nearly everything else is a plug-in, so others could add to it."
+What is an advantage of the Pipeline pattern?,New stages can be added without changing others,"Every stage only takes input and gives output, so a new one can be put in between."
+"In an event-driven architecture, what makes the system act?",Events from producers to consumers,"Producers send events, and the consumers that wait for them react."
+What is another name for Hexagonal Architecture?,Ports and Adapters,"The core has ports, and adapters connect them to the outside, such as a screen or a database."
+Why is the core of a Hexagonal Architecture easy to test?,It can be tested without the outside parts,"The core knows only its ports, so a test can stand in for the database or the screen."
+Which disadvantage of the Pipeline pattern does its description mention?,Debugging is harder across many stages,"A wrong result at the end may come from any stage before it, so finding the place takes longer."
+What is an advantage of Event Sourcing?,Every change is recorded and can be audited,"The events are kept and never overwritten, so everybody can see what changed and when."
+Which disadvantage of Event-Driven Architecture does its description mention?,It is hard to trace and debug,No single place shows the whole flow: one event can start many others in different parts.
+Why does a common code representation in the optimizer help the three-phase design?,Front ends and back ends can be mixed,"Every front end writes the same representation and every back end reads it, so any two fit together."
+Which cost of Event Sourcing does the pattern description warn about?,The event store can grow very large,"Every change is stored for good, so the store keeps growing."
+Which risk does an API Gateway add to a microservices system?,A single point of failure,"All calls go through the gateway. If it stops, nothing behind it can be reached."
+"According to the LLVM chapter, why can parts of GCC not really be reused in other tools?",GCC is built as one monolithic program,"Its parts depend on each other, so one of them cannot simply be taken out and used elsewhere."
+Which of these is a non-functional requirement?,Every screen opens within 2 seconds,"It says how well the system works, not what it does. The other three are functions."
+"In a user story, what does the ""so that"" part tell the team?",Why the user wants it,"""So that"" gives the reason, and with the reason the team can find a better solution."
+What does a Software Requirements Specification (SRS) describe?,What the system must do and under which limits,The SRS says what the system must do and within which limits. How it is built belongs to the design.
+What do the acceptance criteria of a user story say?,When the story is done from the user's side,"They are conditions that can be checked. When all of them hold, the story is done."
+"Why is ""the game should be fast"" a weak requirement?",It cannot be measured or tested,"Nobody can say if ""fast"" was reached. ""Every screen opens within 2 seconds"" can be measured."
+What does requirements traceability let the team do?,"Link each requirement to its design, code and tests",With the links the team sees which code and tests a changed requirement touches.
+Which technique describes a user's goal as steps between an actor and the system?,A use case,A use case lists the steps between an actor and the system until the goal is reached.
+What are black-box tests based on?,"The requirements, inputs and outputs","The tester does not see the code, only what should happen for each input."
+What is a regression test for?,Checking that old features still work after a change,It runs again after every change to see that nothing old was broken.
+A field accepts ages 18 to 65. Which values are boundary values?,"17, 18, 65 and 66",Test at both edges: the last value outside and the first one inside.
+What is an equivalence class in black-box testing?,Inputs the system should treat the same way,"If all values of a group are treated the same way, one of them is enough for a test."
+What does 100% statement coverage mean?,Every statement ran at least once,It only means that every line of code ran. A wrong result or a missing case can still be there.
+Why can branch coverage find faults that statement coverage misses?,"It also needs the false side of every decision, even with no else",An if without else has a false side that no statement shows. Branch coverage makes a test go there too.
+"In unit testing, what is a test double (stub or mock) for?",Replacing a part the unit depends on,"A test double stands in for the real part, so the unit is tested alone and always the same way."
+Fixing a bug that users reported is which kind of maintenance?,Corrective,"Corrective maintenance removes faults. Adaptive follows a new environment, perfective improves, preventive avoids trouble."
+"In MVC, which part holds the game's rules and data?",The Model,"The Model keeps the rules and data, so they are the same for every View."
+What is refactoring?,Changing the code's structure without changing what it does,The behaviour stays the same and the code becomes easier to read and change. The tests should still pass.
+Changing a program so it runs on a new operating system is which kind of maintenance?,Adaptive,The environment changed and the program is adapted to it.
+"In a strict layered architecture, which layer may a layer use?",Only the layer right below it,"Each layer knows only the one right below it, so a change does not spread through all of them."
+"By Lehman's law of increasing complexity, what happens to a program that keeps changing?",Its structure gets more complex unless work is done to simplify it,Every change adds a little disorder. Without clean-up work the structure gets worse.
+Which pair of properties should a good module design aim for?,Low coupling and high cohesion,"Modules should need little from each other (low coupling), and each should do one job (high cohesion)."
+"In the waterfall model, when does testing start?",After the code is written,"In the waterfall model the phases follow each other: requirements, design, code, and then testing."
+How long is the Daily Scrum?,15 minutes,"The Scrum Guide sets 15 minutes, whatever the length of the sprint."
+What does a code review look for?,"Mistakes and unclear code, found by people reading it","People see things that tests do not, such as a confusing name or a case nobody thought of."
+"In incremental development, what does the client get after each increment?",A working part of the system,"The system grows in parts that work, so the client can use it and answer early."
+"In a formal inspection, what does the moderator do?",Leads the meeting and follows up on the defects,The moderator plans and leads the inspection and checks afterwards that the defects were fixed.
+What is the main idea of the spiral model?,Each loop starts by finding and reducing the biggest risks,"Each loop looks at the biggest risks first, before more time and money go in."
+Why are reviews useful even before any code exists?,They find errors in requirements and design documents,A mistake in the requirements is cheapest to fix before anybody has built on it.
