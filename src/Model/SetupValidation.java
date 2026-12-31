@@ -12,8 +12,8 @@ import java.util.regex.Pattern;
  * it next to the right field (EI-UI-4).
  */
 public class SetupValidation {
-    /** Letters of any language, digits, space, "-" and "_" (CR-15). */
-    private static final Pattern NAME_CHARS = Pattern.compile("[\\p{L}\\p{N} _-]+");
+    /** Letters of any language with their vowel marks and accents, digits, space, "-" and "_" (CR-15). */
+    private static final Pattern NAME_CHARS = Pattern.compile("(?!\\p{M})[\\p{L}\\p{M}\\p{Nd} _-]+");
 
     private final String[] nameErrors = new String[Game.MAX_PLAYERS];
     private final String[] colorErrors = new String[Game.MAX_PLAYERS];
@@ -53,7 +53,7 @@ public class SetupValidation {
     private void checkNames(List<String> names) {
         List<String> seen = new ArrayList<>();
         for (int i = 0; i < names.size(); i++) {
-            String name = names.get(i) == null ? "" : names.get(i).trim();
+            String name = Player.cleanName(names.get(i));
             nameErrors[i] = nameError(name, seen);
             seen.add(name.toLowerCase(Locale.ROOT));
         }
@@ -67,8 +67,8 @@ public class SetupValidation {
      */
     static String nameError(String name, List<String> taken) {
         if (name.isEmpty()) return "Enter a name or nickname.";
-        if (name.length() > Player.MAX_NAME_LENGTH)
-            return "This name has " + name.length() + " characters. Use " + Player.MAX_NAME_LENGTH + " or fewer.";
+        if (Player.nameLength(name) > Player.MAX_NAME_LENGTH)
+            return "This name has " + Player.nameLength(name) + " characters. Use " + Player.MAX_NAME_LENGTH + " or fewer.";
         if (!NAME_CHARS.matcher(name).matches()) return "Use letters, digits, spaces, - or _ only.";
         if (taken.contains(name.toLowerCase(Locale.ROOT))) return "\"" + name + "\" is already playing. Pick another name.";
         return null;

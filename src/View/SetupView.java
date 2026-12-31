@@ -201,6 +201,11 @@ public class SetupView extends JPanel {
         name.getAccessibleContext().setAccessibleName("Name of player " + (i + 1));
         label.setLabelFor(name);
         names.add(name);
+        // Letters of another language must not move the row.
+        Dimension room = name.getPreferredSize();
+        name.setColumns(0);
+        name.setPreferredSize(room);
+        name.setMinimumSize(room);
         row.add(name, c);
 
         JLabel counter = Theme.label("", Theme.SMALL, Theme.MUTED);
@@ -440,7 +445,7 @@ public class SetupView extends JPanel {
      * The counter turns red once the name is too long, before Start game is clicked.
      */
     private void updateCounter(int player) {
-        int length = getName(player).trim().length();
+        int length = Player.nameLength(Player.cleanName(getName(player)));
         JLabel counter = counters.get(player);
         counter.setText(length + "/" + Player.MAX_NAME_LENGTH);
         counter.setForeground(length > Player.MAX_NAME_LENGTH ? Theme.ERROR : Theme.MUTED);

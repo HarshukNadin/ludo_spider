@@ -1,5 +1,6 @@
 package Model;
 
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -35,9 +36,9 @@ public class Player {
      * @throws IllegalArgumentException if the name is empty or too long
      */
     public Player(String name, PlayerColor color, boolean computer) {
-        if (name == null || name.isBlank()) throw new IllegalArgumentException("Name is required");
-        if (name.trim().length() > MAX_NAME_LENGTH) throw new IllegalArgumentException("Name is too long");
-        this.name = name.trim();
+        this.name = cleanName(name);
+        if (this.name.isEmpty()) throw new IllegalArgumentException("Name is required");
+        if (nameLength(this.name) > MAX_NAME_LENGTH) throw new IllegalArgumentException("Name is too long");
         this.color = color;
         this.computer = computer;
         for (int i = 1; i <= PIECES; i++) pieces.add(new Piece(this, i));
@@ -45,6 +46,18 @@ public class Player {
 
     /** @return the trimmed name */
     public String getName() { return name; }
+
+    /**
+     * @param typed a name as it was typed, or null
+     * @return the name without spaces around it, with every letter written in one way: "é" can be typed as one character or as two
+     */
+    public static String cleanName(String typed) { return typed == null ? "" : Normalizer.normalize(typed.trim(), Normalizer.Form.NFC); }
+
+    /**
+     * @param name a clean name
+     * @return how many characters it has; rare letters that Java keeps in two places count once
+     */
+    public static int nameLength(String name) { return name.codePointCount(0, name.length()); }
 
     /** @return the player's color */
     public PlayerColor getColor() { return color; }
