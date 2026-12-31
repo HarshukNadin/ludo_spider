@@ -52,6 +52,27 @@ class SetupViewTest {
     }
 
     @Test
+    void everyColorCircleIsWholeEvenInTheSmallestWindow() {
+        choosePlayers(4);
+        for (int[] size : new int[][] {{1180, 690}, {1470, 835}, {1920, 1080}}) {
+            view.setSize(size[0], size[1]);
+            for (int pass = 0; pass < 3; pass++) layOut(view);
+            for (int p = 0; p < 4; p++) for (PlayerColor c : PlayerColor.values()) {
+                ColorSwatch s = swatch(p, c);
+                String which = c + " of player " + (p + 1) + " at " + size[0];
+                assertTrue(s.getWidth() >= 40 && s.getHeight() >= 40, which + " is " + s.getSize());
+                assertTrue(s.getX() + s.getWidth() <= s.getParent().getWidth(), which + " hangs over the row");
+                assertTrue(s.getParent().getComponent(0).getX() >= 0, which + ": the row starts too far left");
+            }
+        }
+    }
+
+    private static void layOut(Container c) {
+        c.doLayout();
+        for (Component x : c.getComponents()) if (x instanceof Container k) layOut(k);
+    }
+
+    @Test
     void messageGoesAwayWhenItsFieldChangesAndOtherInputStays() {
         choosePlayers(2);
         nameField(0).setText("Nadin");

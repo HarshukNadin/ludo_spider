@@ -211,6 +211,7 @@ public class SetupView extends JPanel {
 
         JLabel label = Theme.label("Player " + (i + 1), Theme.BODY_BOLD, Theme.MUTED);
         label.setPreferredSize(new Dimension(66, 24));
+        label.setMinimumSize(label.getPreferredSize());
         c.insets = new Insets(0, 0, 0, 8);
         row.add(label, c);
         row.add(seat(i), c);
@@ -229,11 +230,16 @@ public class SetupView extends JPanel {
         Dimension room = name.getPreferredSize();
         name.setColumns(0);
         name.setPreferredSize(room);
-        name.setMinimumSize(room);
+        name.setMinimumSize(new Dimension(110, room.height));
+        c.weightx = 1;   // in a narrow window only the name gets shorter
+        c.fill = GridBagConstraints.HORIZONTAL;
         row.add(name, c);
+        c.weightx = 0;
+        c.fill = GridBagConstraints.NONE;
 
         JLabel counter = Theme.label("", Theme.SMALL, Theme.MUTED);
         counter.setPreferredSize(new Dimension(44, 20));
+        counter.setMinimumSize(counter.getPreferredSize());
         counters.add(counter);
         name.getDocument().addDocumentListener(onChange(() -> {
             updateCounter(i);
@@ -244,7 +250,7 @@ public class SetupView extends JPanel {
         c.gridx = 4;
         ButtonGroup group = new ButtonGroup();
         List<ColorSwatch> own = new ArrayList<>();
-        c.insets = new Insets(0, 0, 0, 4);
+        c.insets = new Insets(0, 0, 0, 2);
         for (PlayerColor pc : PlayerColor.values()) {
             ColorSwatch s = new ColorSwatch(pc);
             s.addActionListener(e -> {
@@ -256,12 +262,9 @@ public class SetupView extends JPanel {
             row.add(s, c);
             c.gridx++;
         }
-        c.weightx = 1;
-        row.add(Box.createHorizontalGlue(), c);
 
         // Second line: the message under the field it is about (EI-UI-4).
         // Each message spans the whole line, so a long one does not push the swatches aside.
-        c.weightx = 0;
         c.gridx = 2;
         c.gridwidth = GridBagConstraints.REMAINDER;
         c.insets = new Insets(0, 0, 0, 0);
