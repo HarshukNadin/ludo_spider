@@ -146,7 +146,7 @@ public class Chronicle implements GameListener {
     }
 
     /** @return how many spiders of others this player sent back to their castle in one moment */
-    private int caught(int moment, int player) {
+    int caught(int moment, int player) {
         Moment now = moments.get(moment), then = moments.get(moment - 1);
         if (now.by() != player) return 0;
         int n = 0;
