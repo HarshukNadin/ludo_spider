@@ -45,8 +45,8 @@ public class SetupController {
         }
         view.showError(" ");
         List<Player> players = new ArrayList<>();
-        for (int i = 0; i < count; i++) players.add(new Player(names.get(i), colors.get(i), view.isComputer(i)));
-        Game game = new Game(view.getDifficulty(), players, app.getQuestionBank(), new SecureRandom());
+        for (int i = 0; i < count; i++) players.add(new Player(names.get(i), colors.get(i), view.getLevel(i)));
+        Game game = new Game(view.getDifficulty(), view.getMode(), players, app.getQuestionBank(), new SecureRandom());
         game.drawStarter();
         app.startGame(game);
     }

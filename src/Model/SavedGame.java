@@ -58,12 +58,15 @@ public class SavedGame {
         p.setProperty("savedAt", LocalDateTime.now().format(SHOWN));
         p.setProperty("difficulty", game.getDifficulty().csvName());
         List<Player> players = game.getPlayers();
+        p.setProperty("mode", game.getMode().name());
+        p.setProperty("rounds", game.getRounds() + "," + game.getTurnsInRound());
         p.setProperty("players", String.valueOf(players.size()));
         for (int i = 0; i < players.size(); i++) {
             Player pl = players.get(i);
             p.setProperty("player." + i + ".name", pl.getName());
             p.setProperty("player." + i + ".color", pl.getColor().name());
-            p.setProperty("player." + i + ".computer", String.valueOf(pl.isComputer()));
+            p.setProperty("player." + i + ".computer", String.valueOf(pl.getLevel() != null));
+            if (pl.getLevel() != null) p.setProperty("player." + i + ".level", pl.getLevel().name());
             p.setProperty("player." + i + ".skip", String.valueOf(pl.isSkipNextTurn()));
             List<String> progress = new ArrayList<>();
             for (Piece piece : pl.getPieces()) progress.add(String.valueOf(piece.getProgress()));
@@ -77,6 +80,9 @@ public class SavedGame {
         List<String> finished = new ArrayList<>();
         for (Player pl : game.getFinishOrder()) finished.add(String.valueOf(players.indexOf(pl)));
         p.setProperty("finished", String.join(",", finished));
+        List<String> gone = new ArrayList<>();
+        for (Player pl : game.getKnockedOut()) gone.add(String.valueOf(players.indexOf(pl)));
+        p.setProperty("out", String.join(",", gone));
         p.setProperty("playedSeconds", String.valueOf(game.getDuration().getSeconds()));
         List<String> squares = new ArrayList<>();
         for (Route r : game.getBoard().getRoutes())
@@ -132,8 +138,10 @@ public class SavedGame {
             for (int i = 0; i < count; i++)
                 players.add(new Player(need(p, "player." + i + ".name"), PlayerColor.valueOf(need(p, "player." + i + ".color")),
                         // Games saved before CR-36 do not have this line; people played them.
-                        Boolean.parseBoolean(p.getProperty("player." + i + ".computer", "false"))));
-            Game game = new Game(level, players, bank, random);
+                        Boolean.parseBoolean(p.getProperty("player." + i + ".computer", "false"))
+                                ? ComputerLevel.valueOf(p.getProperty("player." + i + ".level", ComputerLevel.WEAVER.name())) : null));
+            // Games saved before CR-48 are classic games.
+            Game game = new Game(level, GameMode.valueOf(p.getProperty("mode", GameMode.CLASSIC.name())), players, bank, random);
 
             for (int i = 0; i < count; i++) {
                 Player pl = game.getPlayers().get(i);
@@ -153,10 +161,12 @@ public class SavedGame {
             if (new HashSet<>(finished).size() != finished.size()) throw bad("a player finished twice");
             for (Player pl : game.getPlayers())
                 if (pl.hasFinished() != finished.contains(pl)) throw bad("the finishing order does not match the pieces");
-            if (finished.size() >= count - 1) throw bad("the game had already ended");
+            List<Player> gone = new ArrayList<>();
+            for (String s : p.getProperty("out", "").split(",")) if (!s.isBlank()) gone.add(game.getPlayers().get(Integer.parseInt(s.trim())));
+            if (game.getMode().isDecided(game.getPlayers(), finished, gone)) throw bad("the game had already ended");
 
             int current = Integer.parseInt(need(p, "current"));
-            if (current < 0 || current >= count || finished.contains(game.getPlayers().get(current)))
+            if (current < 0 || current >= count || finished.contains(game.getPlayers().get(current)) || gone.contains(game.getPlayers().get(current)))
                 throw bad("it is not clear whose turn it is");
             int sixes = Integer.parseInt(need(p, "sixes"));
             if (sixes < 0 || sixes > 2) throw bad("the number of 6s in a row is " + sixes);
@@ -170,6 +180,8 @@ public class SavedGame {
                 for (String s : used.split(",")) ids.add(Integer.parseInt(s.trim()));
                 bank.restoreUsed(ids);
             }
+            String[] rounds = p.getProperty("rounds", "0,0").split(",");
+            game.restoreRounds(Integer.parseInt(rounds[0].trim()), Integer.parseInt(rounds[1].trim()), gone);
             game.restore(current, sixes, Boolean.parseBoolean(need(p, "ultraBoost")), finished, Duration.ofSeconds(seconds));
             return game;
         } catch (IllegalArgumentException | IndexOutOfBoundsException e) {

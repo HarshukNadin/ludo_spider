@@ -19,6 +19,7 @@ public class HistoryRecorder implements GameListener {
     @Override
     public void gameChanged(Game game, GameEvent event) {
         if (event.type() != GameEvent.Type.GAME_OVER || saved != null) return;
+        if (game.getMode() != GameMode.CLASSIC) return;   // the course file knows only the classic game (CR-48)
         List<String> places = game.getFinishOrder().stream().map(Player::getName).toList();
         try {
             saved = history.append(game.getDifficulty(), game.getEndedAt(), places, game.getDuration());

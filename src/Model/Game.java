@@ -24,6 +24,7 @@ public class Game {
     public static final int TIME_UP = 0;
 
     private final Difficulty difficulty;
+    private final GameMode mode;
     private final List<Player> players;
     private final Board board;
     private final Dice dice;
@@ -33,6 +34,10 @@ public class Game {
     private final Random random;
     private final List<GameListener> listeners = new ArrayList<>();
     private final List<Player> finishOrder = new ArrayList<>();
+    /** Who was knocked out, the first one first (CR-48). */
+    private final List<Player> out = new ArrayList<>();
+    /** Rounds that are over, and the turns in the present one. */
+    private int rounds, turnsInRound;
     /** Not final: a resumed game moves it back by the time already played (FR-5.15). */
     private LocalDateTime startedAt = LocalDateTime.now();
     private LocalDateTime endedAt;
@@ -65,12 +70,31 @@ public class Game {
      * @throws IllegalArgumentException if the players are not valid
      */
     public Game(Difficulty difficulty, List<Player> players, QuestionBank questionBank, Random random) {
+        this(difficulty, GameMode.CLASSIC, players, questionBank, random);
+    }
+
+    /**
+     * Starts a new game in one of the modes (CR-48).
+     *
+     * @param difficulty   Easy, Medium or Hard
+     * @param mode         when the game is won
+     * @param players      2 to 4 players with different names and colors, enough for the mode
+     * @param questionBank questions for Question squares, or null for no questions (tests)
+     * @param random       source of randomness for the board and the dice
+     * @throws IllegalArgumentException if the players are not valid
+     */
+    public Game(Difficulty difficulty, GameMode mode, List<Player> players, QuestionBank questionBank, Random random) {
         validatePlayers(players);
+        if (mode.problemWith(players.size()) != null) throw new IllegalArgumentException(mode.problemWith(players.size()));
         this.difficulty = difficulty;
+        this.mode = mode;
         this.players = List.copyOf(players);
         this.random = random;
         this.board = BoardFactory.createBoard(difficulty, random);
-        for (Player p : this.players) p.setBoard(board);
+        for (Player p : this.players) {
+            p.setBoard(board);
+            p.setPiecesNeeded(mode.getPiecesNeeded());
+        }
         this.dice = new Dice(random);
         this.pushDie = () -> 1 + random.nextInt(Dice.NORMAL_FACES);
         this.diceStrategy = Dice.strategyFor(difficulty);
@@ -125,6 +149,13 @@ public class Game {
     // ---------- Getters ----------
     /** @return the level chosen in setup */
     public Difficulty getDifficulty() { return difficulty; }
+    /** @return when this game is won (CR-48) */
+    public GameMode getMode() { return mode; }
+    /** @return who was knocked out, the first one first (CR-48) */
+    public List<Player> getKnockedOut() { return Collections.unmodifiableList(out); }
+    /** @return how many rounds are over; in a round everybody who still plays has one turn */
+    public int getRounds() { return rounds; }
+    int getTurnsInRound() { return turnsInRound; }
     /** @return the players in turn order */
     public List<Player> getPlayers() { return players; }
     /** @return how this game's level rolls the dice */
@@ -188,6 +219,44 @@ public class Game {
         finishOrder.addAll(finished);
         startedAt = LocalDateTime.now().minus(played);
         state = new WaitingForRollState();
+    }
+
+    /** Puts the part back that only some modes have (CR-48). */
+    void restoreRounds(int over, int turns, List<Player> knockedOut) {
+        rounds = over;
+        turnsInRound = turns;
+        out.clear();
+        out.addAll(knockedOut);
+    }
+
+    /**
+     * A second game in the same position, to try something out: it has no questions, no listeners and its own dice.
+     *
+     * @param dice the source of randomness of the copy
+     * @return the copy, waiting for a roll or for a piece like this one
+     */
+    Game copy(Random dice) {
+        List<Player> same = new ArrayList<>();
+        for (Player p : players) {
+            Player q = new Player(p.getName(), p.getColor(), p.getLevel() == null ? ComputerLevel.WEAVER : p.getLevel());
+            same.add(q);
+        }
+        Game g = new Game(difficulty, mode, same, null, dice);
+        for (int r = 0; r < board.getRoutes().size(); r++)
+            for (Square s : board.getRoutes().get(r).getSquares()) {
+                Square t = g.board.getRoutes().get(r).getSquare(s.getIndex());
+                t.setType(s.getType());
+                t.setQuestionLevel(s.getQuestionLevel());
+            }
+        for (int i = 0; i < same.size(); i++) {
+            for (Piece x : players.get(i).getPieces()) same.get(i).getPiece(x.getNumber()).setProgress(x.getProgress());
+            same.get(i).setSkipNextTurn(players.get(i).isSkipNextTurn());
+        }
+        g.restore(current, sixesInRow, ultraBoostNext, finishOrder.stream().map(p -> same.get(players.indexOf(p))).toList(), Duration.ZERO);
+        g.restoreRounds(rounds, turnsInRound, out.stream().map(p -> same.get(players.indexOf(p))).toList());
+        g.lastRoll = lastRoll;
+        if (getPhaseIgnoringPause() == GamePhase.CHOOSING_PIECE) g.state = new ChoosingPieceState();
+        return g;
     }
 
     // ---------- Pause ----------
@@ -326,12 +395,21 @@ public class Game {
      * @param piece one of the current player's pieces
      * @return the progress after the move, or null if this piece cannot move
      */
-    public Integer targetOf(Piece piece) {
+    public Integer targetOf(Piece piece) { return targetOf(piece, lastRoll); }
+
+    /**
+     * The same for any roll and any player's piece, for looking ahead.
+     *
+     * @param piece a piece of this game
+     * @param with  the roll
+     * @return the progress after the move, or null if this piece could not move
+     */
+    public Integer targetOf(Piece piece, DiceResult with) {
         switch (piece.getState()) {
             case FINISHED: return null;
-            case IN_CASTLE: return lastRoll.isSix() && !blockedByOpponent(piece.getOwner(), 0) ? 0 : null;
-            case IN_HOME_PATH: return walk(piece, lastRoll.normal()); // the home path uses the Normal die only
-            default: return walk(piece, lastRoll.total());
+            case IN_CASTLE: return with.isSix() && !blockedByOpponent(piece.getOwner(), 0) ? 0 : null;
+            case IN_HOME_PATH: return walk(piece, with.normal()); // the home path uses the Normal die only
+            default: return walk(piece, with.total());
         }
     }
 
@@ -473,7 +551,7 @@ public class Game {
      */
     public List<Player> pushTargets() {
         return players.stream()
-                .filter(o -> o != getCurrentPlayer() && !finishOrder.contains(o) && leadingPiece(o) != null)
+                .filter(o -> areOpponents(o, getCurrentPlayer()) && isPlaying(o) && leadingPiece(o) != null)
                 .toList();
     }
 
@@ -568,11 +646,19 @@ public class Game {
         Square square = board.squareAt(mover.getColor(), progress);
         if (square == null) return false;
         for (Player other : players) {
-            if (other == mover) continue;
-            if (piecesAt(other, square).size() >= 2) return true;
+            if (!areOpponents(other, mover)) continue;
+            int there = 0;
+            for (Piece x : other.getPieces()) if (x.getSquare() == square) there++;
+            if (there >= 2) return true;
         }
         return false;
     }
+
+    /** @return true if these two play against each other */
+    boolean areOpponents(Player a, Player b) { return a != b && !mode.arePartners(a, b); }
+
+    /** @return true while this player still has turns */
+    public boolean isPlaying(Player p) { return !finishOrder.contains(p) && !out.contains(p); }
 
     private List<Piece> piecesAt(Player player, Square square) {
         return player.getPieces().stream().filter(x -> x.getSquare() == square).toList();
@@ -582,7 +668,7 @@ public class Game {
         Square square = piece.getSquare();
         if (square == null) return;
         for (Player other : players) {
-            if (other == piece.getOwner()) continue;
+            if (!areOpponents(other, piece.getOwner())) continue;
             List<Piece> there = piecesAt(other, square);
             if (square.getType().isSafe()) {
                 // Two players on one square look like a mistake, so the players are told why (FR-4.02).
@@ -601,12 +687,11 @@ public class Game {
         if (p.hasFinished() && !finishOrder.contains(p)) {
             finishOrder.add(p);
             message += " " + p.getName() + " finished in place " + finishOrder.size() + "!";
+            // In a quick game some pieces are still out; they would only stand in the way.
+            for (Piece x : p.getPieces()) if (x.getState() != PieceState.FINISHED) x.sendToCastle();
         }
-        if (finishOrder.size() >= players.size() - 1) {
-            for (Player x : players) if (!finishOrder.contains(x)) finishOrder.add(x);
-            endedAt = LocalDateTime.now();
-            state = new GameOverState();
-            fire(GameEvent.Type.GAME_OVER, message + " Game over.");
+        if (mode.isDecided(players, finishOrder, out)) {
+            gameOver(message);
             return;
         }
         if (ultraBoostNext && !p.hasFinished()) {
@@ -624,18 +709,52 @@ public class Game {
         }
     }
 
-    private void nextTurn(String message) {
+    /** Everybody gets a place: the winners, then who is furthest, then who was knocked out, the last one first. */
+    private void gameOver(String message) {
+        if (mode == GameMode.TEAMS) {
+            List<Player> home = List.copyOf(finishOrder);
+            finishOrder.sort(java.util.Comparator.comparing(a -> home.stream().noneMatch(b -> mode.arePartners(a, b))));
+        }
+        players.stream().filter(this::isPlaying).sorted(java.util.Comparator.comparingInt(Player::getWay).reversed()).toList().forEach(finishOrder::add);
+        for (int i = out.size() - 1; i >= 0; i--) finishOrder.add(out.get(i));
+        endedAt = LocalDateTime.now();
+        state = new GameOverState();
+        fire(GameEvent.Type.GAME_OVER, message + " Game over.");
+    }
+
+    /** Counts the turns. @return what is said when somebody is knocked out now, or an empty text */
+    private String countTurn() {
+        long playing = players.stream().filter(this::isPlaying).count();
+        if (++turnsInRound < playing) return "";
+        turnsInRound = 0;
+        rounds++;
+        if (mode != GameMode.KNOCKOUT || rounds % GameMode.KNOCKOUT_ROUNDS != 0) return "";
+        int least = players.stream().filter(this::isPlaying).mapToInt(Player::getWay).min().orElse(0);
+        List<Player> last = players.stream().filter(p -> isPlaying(p) && p.getWay() == least).toList();
+        // Nobody is further behind than the others: the dice decide.
+        Player gone = last.get(random.nextInt(last.size()));
+        out.add(gone);
+        for (Piece x : gone.getPieces()) if (x.getState() != PieceState.FINISHED) x.sendToCastle();
+        return " Round " + rounds + ": " + gone.getName() + " is furthest behind and is out!";
+    }
+
+    private void nextTurn(String said) {
+        String message = said + countTurn();
+        if (mode.isDecided(players, finishOrder, out)) {
+            gameOver(message);
+            return;
+        }
         sixesInRow = 0;
         ultraBoostNext = false;
         do {
             current = (current + 1) % players.size();
             Player p = getCurrentPlayer();
-            if (p.isSkipNextTurn() && !finishOrder.contains(p)) {
+            if (p.isSkipNextTurn() && isPlaying(p)) {
                 p.setSkipNextTurn(false);
                 message += " " + p.getName() + " skips this turn.";
                 continue;
             }
-            if (!finishOrder.contains(p)) break;
+            if (isPlaying(p)) break;
         } while (true);
         state = new WaitingForRollState();
         fire(GameEvent.Type.TURN, message + " " + getCurrentPlayer().getName() + "'s turn.");

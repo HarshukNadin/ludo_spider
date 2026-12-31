@@ -10,8 +10,6 @@ import java.util.Random;
 public final class ComputerPlayer {
     /** An opponent this many squares behind or closer can capture the piece with one Normal die. */
     private static final int NEAR = 6;
-    /** How often the computer knows the answer, in percent, for an Easy, a Medium and a Hard question. */
-    private static final int[] KNOWS = {80, 60, 40};
 
     private final Random random;
 
@@ -26,8 +24,11 @@ public final class ComputerPlayer {
     public Piece choosePiece(Game game) {
         Piece best = null;
         int most = Integer.MIN_VALUE;
-        for (Piece p : game.legalMoves()) {
-            int worth = worth(game, p);
+        ComputerLevel level = levelOf(game.getCurrentPlayer());
+        List<Piece> moves = game.legalMoves();
+        if (level == ComputerLevel.SPIDERLING && !moves.isEmpty()) return moves.get(random.nextInt(moves.size()));
+        for (Piece p : moves) {
+            int worth = worth(game, p, level) - (level == ComputerLevel.WIDOW ? risk(game, p) : 0);
             if (worth > most) {
                 most = worth;
                 best = p;
@@ -37,14 +38,54 @@ public final class ComputerPlayer {
         return best;
     }
 
+    /** A person whose turn the computer plays for a while is played like the balanced character. */
+    private static ComputerLevel levelOf(Player p) { return p.getLevel() == null ? ComputerLevel.WEAVER : p.getLevel(); }
+
+    /**
+     * What this move puts at stake: for every own piece its way so far, times the chance that it is captured next.
+     * The pieces are put there to look, and back again before anybody can see it.
+     */
+    private static int risk(Game game, Piece piece) {
+        int from = piece.getProgress();
+        Piece victim = null;
+        int victimAt = 0;
+        try {
+            piece.setProgress(game.targetOf(piece));
+            victim = alone(game, piece);
+            if (victim != null) {
+                victimAt = victim.getProgress();
+                victim.sendToCastle();   // it is captured, so it is no danger any more
+            }
+            Vision vision = new Vision(game);
+            double sum = 0;
+            for (Piece x : piece.getOwner().getPieces()) if (x.getState() == PieceState.ON_TRACK) sum += vision.danger(x) * (30 + x.getProgress());
+            return (int) (25 * sum);
+        } finally {
+            piece.setProgress(from);
+            if (victim != null) victim.setProgress(victimAt);
+        }
+    }
+
+    /** @return the single opposing piece on the square of this one, or null */
+    private static Piece alone(Game game, Piece piece) {
+        Square goal = piece.getSquare();
+        if (goal == null || goal.getType().isSafe()) return null;
+        for (Player p : game.getPlayers())
+            if (game.areOpponents(p, piece.getOwner())) for (Piece x : p.getPieces()) if (x.getSquare() == goal) return x;
+        return null;
+    }
+
+    static int worth(Game game, Piece piece) { return worth(game, piece, ComputerLevel.WEAVER); }
+
     /**
      * How good a move is: reaching the Final Home and capturing come first, then leaving the castle and safety.
      *
      * @param game  the game after a roll
      * @param piece a piece that can move
+     * @param level the character that chooses
      * @return a number that is higher for a better move
      */
-    static int worth(Game game, Piece piece) {
+    static int worth(Game game, Piece piece, ComputerLevel level) {
         int from = piece.getProgress(), to = game.targetOf(piece);
         Player me = piece.getOwner();
         if (to == me.getFinalIndex()) return 1000;
@@ -54,11 +95,12 @@ public final class ComputerPlayer {
         int worth = to;
         if (from < me.getHomeStart() && to >= me.getHomeStart()) worth += 300;
         // In danger where it stands: a reason to go.
-        if (from < me.getHomeStart() && isInDanger(game, me, from)) worth += 150;
+        if (from < me.getHomeStart() && isInDanger(game, me, from)) worth += (int) (150 * level.getCare());
         if (goal == null || to >= me.getHomeStart()) return worth;
-        worth += victimProgress(game, me, goal) * 5 + (victimProgress(game, me, goal) > 0 ? 600 : 0);
-        if (goal.getType().isSafe()) worth += 120;
-        else if (isInDanger(game, me, to)) worth -= 180;
+        int victim = victimProgress(game, me, goal);
+        if (victim > 0) worth += (int) (level.getAttack() * (victim * 5 + 600));
+        if (goal.getType().isSafe()) worth += (int) (120 * level.getCare());
+        else if (isInDanger(game, me, to)) worth -= (int) (180 * level.getCare());
         // Two pieces on one square are a Double Block.
         for (Piece other : me.getPieces()) if (other != piece && other.getSquare() == goal) worth += 100;
         return worth;
@@ -68,7 +110,7 @@ public final class ComputerPlayer {
     private static int victimProgress(Game game, Player me, Square goal) {
         if (goal.getType().isSafe()) return 0;
         for (Player other : game.getPlayers()) {
-            if (other == me) continue;
+            if (!game.areOpponents(me, other)) continue;
             List<Piece> there = other.getPieces().stream().filter(x -> x.getSquare() == goal).toList();
             if (there.size() == 1) return 1 + there.get(0).getProgress();
         }
@@ -80,7 +122,7 @@ public final class ComputerPlayer {
         Square square = game.getBoard().squareAt(me.getColor(), progress);
         if (square == null || square.getType().isSafe()) return false;
         for (Player other : game.getPlayers()) {
-            if (other == me) continue;
+            if (!game.areOpponents(me, other)) continue;
             for (Piece x : other.getPieces()) {
                 if (x.getState() != PieceState.ON_TRACK) continue;
                 for (int d = 1; d <= NEAR && x.getProgress() + d < other.getHomeStart(); d++)
@@ -93,11 +135,12 @@ public final class ComputerPlayer {
     /**
      * The computer cannot read, so it is right as often as a player who learned: less often for harder questions.
      *
-     * @param q the question to answer
+     * @param q     the question to answer
+     * @param p the player who answers
      * @return an answer, 1 to 4
      */
-    public int answer(Question q) {
-        if (random.nextInt(100) < KNOWS[q.getDifficulty().ordinal()]) return q.getCorrectAnswer();
+    public int answer(Question q, Player p) {
+        if (random.nextInt(100) < levelOf(p).getKnows(q.getDifficulty())) return q.getCorrectAnswer();
         int other = 1 + random.nextInt(q.getAnswers().size() - 1);
         return other < q.getCorrectAnswer() ? other : other + 1;
     }

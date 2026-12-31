@@ -36,6 +36,7 @@ import javax.swing.SwingUtilities;
 
 import Model.Difficulty;
 import Model.Game;
+import Model.GameMode;
 import Model.GamePhase;
 import Model.Piece;
 import Model.PieceState;
@@ -96,6 +97,11 @@ public class GameView extends JPanel {
     private final JButton closer = Theme.secondary("+"), farther = Theme.secondary("\u2212");
     /** Changes how fast the game goes; also kept until the application closes (CR-37). */
     private final JButton speed = Theme.secondary(" ");
+    /** Spider Sense (CR-49), Step away (CR-50) and the turn clock (CR-51). */
+    private final JButton sense = Theme.secondary("Spider Sense"), away = Theme.secondary("Step away"), clock = Theme.secondary("Clock: off");
+    private static final int[] CLOCKS = {0, 30, 60};
+    private int clockAt;
+    private int sensesLeft;
     /** Stands where the buttons are while the computer plays, so nothing jumps. */
     private final JLabel computerPlays = Theme.label("•  •  •", Theme.HEADING, Theme.TEXT);
 
@@ -160,9 +166,22 @@ public class GameView extends JPanel {
             showSpeed();
         });
         computers.setVisible(false);
-        lines.add(computers, BorderLayout.SOUTH);
+        JPanel helpers = transparent(new GridLayout(1, 3, 6, 0));
+        for (JButton b : List.of(sense, away, clock)) {
+            b.setFont(Theme.SMALL);
+            b.setBorder(BorderFactory.createEmptyBorder(6, 4, 6, 4));
+            helpers.add(b);
+        }
+        sense.setToolTipText("The chances of your next roll, three times in a game (V)");
+        away.setToolTipText("The computer plays for you until you are back (A)");
+        clock.setToolTipText("How long an action may take: no limit, 30 or 60 seconds (T)");
+        clock.addActionListener(e -> clockAt = (clockAt + 1) % CLOCKS.length);
+        JPanel below = transparent(new BorderLayout(0, 6));
+        below.add(helpers, BorderLayout.NORTH);
+        below.add(computers, BorderLayout.SOUTH);
+        lines.add(below, BorderLayout.SOUTH);
         top.add(lines, BorderLayout.SOUTH);
-        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 112));
+        top.setMaximumSize(new Dimension(Integer.MAX_VALUE, 148));
         side.add(top);
         side.add(Box.createVerticalStrut(10));
         side.add(buildTurnCard());
@@ -191,6 +210,9 @@ public class GameView extends JPanel {
         key("M", mute);
         key("S", speed);
         key("C", computers);
+        key("V", sense);
+        key("A", away);
+        key("T", clock);
         for (String s : List.of("typed +", "typed =")) key(s, closer);
         key("typed -", farther);
         bindWholeBoard();
@@ -305,7 +327,7 @@ public class GameView extends JPanel {
         GamePhase phase = game.getPhase();
         boolean over = phase == GamePhase.GAME_OVER, robot = p.isComputer();
         Difficulty d = game.getDifficulty();
-        difficulty.setText(name(d.name()) + " board");
+        difficulty.setText(name(d.name()) + (game.getMode() == GameMode.CLASSIC ? " board" : modeText(game)));
 
         turnCard.accent = over ? null : Colors.of(p.getColor());
         boolean paused = phase == GamePhase.PAUSED;
@@ -350,6 +372,10 @@ public class GameView extends JPanel {
         for (JButton b : pauseButtons()) b.setEnabled(paused);
         diceRow.setVisible(!paused);
         computers.setVisible(game.getPlayers().stream().anyMatch(Player::isComputer));
+        boolean gone = game.getPlayers().stream().anyMatch(Player::isAway);
+        away.setText(gone ? "I'm back" : "Step away");
+        away.setEnabled(gone || !over && !paused && !robot && phase != GamePhase.ANSWERING_QUESTION);
+        sense.setEnabled(!paused && !robot && phase == GamePhase.WAITING_FOR_ROLL && sensesLeft > 0);
         computerPlays.setVisible(watching);
         roll.setVisible(!watching && !paused && phase != GamePhase.CHOOSING_PIECE && phase != GamePhase.NO_MOVE);
         next.setVisible(!watching && phase == GamePhase.NO_MOVE);
@@ -439,6 +465,15 @@ public class GameView extends JPanel {
         javax.swing.SwingUtilities.invokeLater(r);
     }
 
+    /** @return for example ", quick", or in how many rounds the last player is out */
+    static String modeText(Game game) {
+        return switch (game.getMode()) {
+            case CLASSIC -> "";
+            case KNOCKOUT -> ", knockout in " + (GameMode.KNOCKOUT_ROUNDS - game.getRounds() % GameMode.KNOCKOUT_ROUNDS);
+            default -> ", " + game.getMode().getTitle().toLowerCase(java.util.Locale.ROOT);
+        };
+    }
+
     private void showPlayers(Game game) {
         playerRows.removeAll();
         for (Player pl : game.getPlayers()) {
@@ -447,7 +482,9 @@ public class GameView extends JPanel {
             boolean active = pl == game.getCurrentPlayer() && game.getPhase() != GamePhase.GAME_OVER;
             PlayerRow row = new PlayerRow(Colors.of(pl.getColor()), active);
             row.add(new Dot(Colors.of(pl.getColor()), active), BorderLayout.WEST);
-            row.add(nameAndCounts(pl, castle + " in castle, " + onBoard + " on board, " + home + " home"), BorderLayout.CENTER);
+            String counts = game.getKnockedOut().contains(pl) ? "out of the game" : castle + " in castle, " + onBoard + " on board, " + home + " home";
+            row.add(nameAndCounts(pl, counts), BorderLayout.CENTER);
+            if (pl.getLevel() != null) row.setToolTipText(pl.getLevel().getTitle() + ": " + pl.getLevel().getAbout());
             // The four pieces at a glance: faded in the castle, full color on the board, a gold ring when home.
             row.add(new PieceStrip(Colors.of(pl.getColor()), pl.getPieces().stream().map(Piece::getState).toList()), BorderLayout.EAST);
             row.setAlignmentX(LEFT_ALIGNMENT);
@@ -466,13 +503,20 @@ public class GameView extends JPanel {
         first.add(name);
         if (says) {
             first.add(Box.createHorizontalStrut(6));
-            first.add(Theme.label("computer", Theme.SMALL.deriveFont(11f), Theme.MUTED));
+            first.add(Theme.label(pl.isAway() ? "away" : "computer", Theme.SMALL.deriveFont(11f), Theme.MUTED));
         }
         JPanel both = transparent(new GridLayout(2, 1));
         both.add(first);
         both.add(Theme.label(counts, Theme.SMALL.deriveFont(11f), Theme.MUTED));
         return both;
     }
+
+    /** @param l runs when Spider Sense is clicked */
+    public void onSense(ActionListener l) { sense.addActionListener(l); }
+    /** @param l runs when Step away or I'm back is clicked */
+    public void onAway(ActionListener l) { away.addActionListener(l); }
+    /** @param l runs when the turn clock was changed; Swing calls the last listener first, so it runs after the change */
+    public void onClock(ActionListener l) { clock.addActionListener(e -> javax.swing.SwingUtilities.invokeLater(() -> l.actionPerformed(e))); }
 
     private static long count(Player p, PieceState state) {
         return p.getPieces().stream().filter(x -> x.getState() == state).count();
@@ -486,6 +530,44 @@ public class GameView extends JPanel {
         JPanel p = layout == null ? new JPanel() : new JPanel(layout);
         p.setOpaque(false);
         return p;
+    }
+
+    /** @return the seconds for one action, or 0 without a limit (CR-51) */
+    public int getClockSeconds() { return CLOCKS[clockAt]; }
+
+    /** @param left the seconds that are left; it does nothing while the clock is off */
+    public void showClock(int left) {
+        clock.setText(getClockSeconds() == 0 ? "Clock: off" : "Clock: " + left);
+        clock.setForeground(getClockSeconds() > 0 && left <= 5 ? Theme.ERROR : Theme.TEXT);
+    }
+
+    /** @param left how often the current player can still use Spider Sense */
+    public void showSensesLeft(int left) {
+        sensesLeft = left;
+        sense.setText("Sense (" + left + ")");
+        if (left <= 0) sense.setEnabled(false);
+    }
+
+    /**
+     * Shows what Spider Sense found (CR-49).
+     *
+     * @param p     the player who asked
+     * @param lines the chances, one sentence each
+     * @param left  how often this player can still use it
+     */
+    public void showSense(Player p, List<String> lines, int left) {
+        showSensesLeft(left);
+        Dialogs.ask(this, "Spider Sense", p.getName() + ", your next roll:\n\n" + String.join("\n", lines) + "\n\nThe chances of your roll are exact, the danger is an estimate.", "Close");
+    }
+
+    /**
+     * Shows a person who is back what happened to them (CR-50).
+     *
+     * @param p     the person
+     * @param lines the last events that name them
+     */
+    public void showMeanwhile(Player p, List<String> lines) {
+        Dialogs.ask(this, "Welcome back, " + p.getName(), lines.isEmpty() ? "Nothing happened to you." : String.join("\n", lines), "Close");
     }
 
     /** Empties the log, for a new game. */

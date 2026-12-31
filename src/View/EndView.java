@@ -20,6 +20,7 @@ import javax.swing.JPanel;
 
 import Model.Game;
 import Model.GameHistory;
+import Model.GameMode;
 import Model.GameRecord;
 import Model.Player;
 
@@ -82,11 +83,12 @@ public class EndView extends JPanel {
      */
     public void show(Game game, GameRecord record, String error) {
         List<Player> order = game.getFinishOrder();
-        winner.setText(order.isEmpty() ? "No winner" : order.get(0).getName() + " wins!");
+        boolean two = game.getMode() == GameMode.TEAMS && order.size() > 1;
+        winner.setText(order.isEmpty() ? "No winner" : two ? order.get(0).getName() + " and " + order.get(1).getName() + " win!" : order.get(0).getName() + " wins!");
         Theme.fit(winner, 470);
         champion.show(order.isEmpty() ? null : Colors.of(order.get(0).getColor()));
         String level = game.getDifficulty().csvName();
-        details.setText(Character.toUpperCase(level.charAt(0)) + level.substring(1) + " board, game time "
+        details.setText(Character.toUpperCase(level.charAt(0)) + level.substring(1) + " board, " + (game.getMode() == GameMode.CLASSIC ? "" : game.getMode().getTitle().toLowerCase(java.util.Locale.ROOT) + " game, ") + "game time "
                 + GameHistory.formatDuration(game.getDuration()));
 
         ranking.removeAll();
@@ -105,6 +107,9 @@ public class EndView extends JPanel {
         } else if (record != null) {
             saved.setForeground(Theme.MUTED);
             saved.setText("Saved to the game history as game " + record.gameId() + ".");
+        } else if (game.getMode() != GameMode.CLASSIC) {
+            saved.setForeground(Theme.MUTED);
+            saved.setText("The game history keeps only classic games.");
         } else {
             saved.setText(" ");
         }
