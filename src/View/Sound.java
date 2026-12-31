@@ -25,7 +25,7 @@ import javax.sound.sampled.SourceDataLine;
  */
 public final class Sound {
     /** The moments that have a sound. */
-    public enum Effect { ROLL, CAPTURE, RIGHT, WRONG, WIN, STEP, HOME, QUESTION, CLICK, LEAP, SLAM }
+    public enum Effect { ROLL, CAPTURE, RIGHT, WRONG, WIN, STEP, HOME, QUESTION, CLICK, LEAP, SLAM, OPENING }
 
     private static final Logger LOG = Logger.getLogger(Sound.class.getName());
     private static final float RATE = 44_100f;
@@ -45,6 +45,8 @@ public final class Sound {
         return t;
     }, new ThreadPoolExecutor.DiscardPolicy());
     private static volatile boolean muted;
+    /** Set when the players skip the film, so its sound ends too. */
+    private static volatile boolean skipped;
     /** Set after the first failure, so a computer without sound does not try again and again. */
     private static volatile boolean unavailable;
     private static long lastStep = System.nanoTime() - STEP_GAP;
@@ -53,6 +55,9 @@ public final class Sound {
 
     /** @return true while the sound is off */
     public static boolean isMuted() { return muted; }
+
+    /** Ends the sound of the film. */
+    static void stopOpening() { skipped = true; }
 
     /** @param on true to turn the sound off, false to turn it on */
     public static void setMuted(boolean on) { muted = on; }
@@ -64,7 +69,7 @@ public final class Sound {
      */
     public static void play(Effect effect) {
         if (muted || unavailable) return;
-        PLAYER.execute(() -> write(samples(effect), 0));
+        PLAYER.execute(() -> write(samples(effect), 0, effect == Effect.OPENING));
     }
 
     /**
@@ -124,7 +129,9 @@ public final class Sound {
         return later;
     }
 
-    private static void write(byte[] all, int early) {
+    private static void write(byte[] all, int early) { write(all, early, false); }
+
+    private static void write(byte[] all, int early, boolean film) {
         byte[] samples = early == 0 ? all : shifted(all, early);
         AudioFormat format = new AudioFormat(RATE, 16, 2, true, false);
         try (SourceDataLine line = AudioSystem.getSourceDataLine(format)) {
@@ -132,7 +139,7 @@ public final class Sound {
             line.start();
             // In small pieces, so Mute also ends a sound that plays now.
             for (int at = 0; at < samples.length; at += PIECE) {
-                if (muted) {
+                if (muted || film && skipped) {
                     line.flush();
                     return;
                 }

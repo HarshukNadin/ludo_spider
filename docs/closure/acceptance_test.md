@@ -177,6 +177,14 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR45-2 | The others follow in their usual order, and nobody is drawn after the first roll | FR-1.10, FR-3.01 | `TurnOrderTest` | Pass |
 | CR45-3 | The draw is shown on the board, and a computer that starts waits until it is over | FR-1.10 | Hard game with 4 computers in the real window: "Computer 4 starts!", first roll after 4.2 seconds | Pass |
 
+## CR-46: the film when the game starts (T-24.12)
+
+| ID | What was checked | Requirement | Result | Status |
+|---|---|---|---|---|
+| CR46-1 | The mother spider comes up to the screen, then the menu appears | EI-UI-15 | Played in the real window: 7 seconds and a short fade; the film stays with its sound, a slow computer leaves pictures out | Pass |
+| CR46-2 | Any key ends the film | EI-UI-15 | Key after 3.5 seconds, menu after 4.4 seconds | Pass |
+| CR46-3 | Without the pictures the game still starts | EI-UI-15 | Started a build without them: the menu came up at once | Pass |
+
 ## Unusual input (T-24.8)
 
 Every limit in the SRS was tried at its edge, one below and one above it, and with input nobody expects. The limits themselves held; these cases did not, and were fixed.
