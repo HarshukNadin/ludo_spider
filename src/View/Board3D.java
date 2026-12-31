@@ -656,6 +656,18 @@ final class Board3D {
         wake();
     }
 
+    void lightCastle(java.awt.Color active) {
+        for (Node g : glows) g.setVisible(g.getUserData().equals(active));
+        wake();
+    }
+
+    void sayStarter(String name, java.awt.Color color) {
+        lightCastle(color);
+        drama.say(name + " starts!", fx(color), 1250);
+        view.shake(0.4);
+        wake();
+    }
+
     /** @param awake false while the game is paused: then nothing on the board moves by itself */
     void setWaiting(boolean waits) {
         dice.wait(waits);

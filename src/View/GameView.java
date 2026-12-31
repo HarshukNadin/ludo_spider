@@ -55,6 +55,11 @@ public class GameView extends JPanel {
     private final JLabel difficulty = Theme.label(" ", Theme.SMALL, Theme.MUTED);
 
     private final Card turnCard = new Card();
+    /** How long the name of the first player stays before the game goes on. */
+    private static final int STARTER_MS = 1300;
+    /** The draw of the first player while it runs, and what comes after it. */
+    private transient javax.swing.Timer draw;
+    private transient Runnable afterDraw;
     /** The room for a name in the turn card, and in the list of players. */
     private static final int NAME_ROOM = 252, ROW_ROOM = 128;
     /** A question that would be taller than this gets a wider window. */
@@ -294,6 +299,7 @@ public class GameView extends JPanel {
      * @param message what just happened, added to the top of the log; may be null
      */
     public void render(Game game, String message) {
+        endDraw();
         board.setGame(game);
         Player p = game.getCurrentPlayer();
         GamePhase phase = game.getPhase();
@@ -364,6 +370,73 @@ public class GameView extends JPanel {
         log.setCaretPosition(0);
         // Keep the focus on the screen itself, so Space rolls instead of pressing a focused button.
         requestFocusInWindow();
+    }
+
+    /**
+     * Shows the draw of the first player: the light runs from castle to castle, slower and slower, and stops at the player who starts.
+     *
+     * @param game a game in which nobody has rolled yet
+     * @param done runs when the draw is over, or now if the screen cannot be seen
+     */
+    public void showDraw(Game game, Runnable done) {
+        if (!isShowing() || Speed.current() == Speed.INSTANT) {
+            done.run();
+            return;
+        }
+        List<Player> all = game.getPlayers();
+        int starter = all.indexOf(game.getCurrentPlayer());
+        List<Integer> steps = drawSteps(all.size(), starter);
+        afterDraw = done;
+        turnOf.setText("Who starts first?");
+        instruction.setText("The spiders draw the first player.");
+        roll.setEnabled(false);
+        computerPlays.setVisible(false);
+        int[] at = {0};
+        draw = new javax.swing.Timer(1, null);
+        draw.addActionListener(e -> {
+            if (at[0] > steps.size()) {
+                render(game, null);
+                return;
+            }
+            if (at[0] == steps.size()) {
+                turnOf.setText("The first player is");
+                board.sayStarter(all.get(starter));
+                playSound(Sound.Effect.RIGHT);
+                draw.setInitialDelay(Speed.current().of(STARTER_MS));
+            } else {
+                Player p = all.get(steps.get(at[0]));
+                turnCard.accent = Colors.of(p.getColor());
+                turnName.setText(p.getName());
+                Theme.fit(turnName, NAME_ROOM);
+                turnColor.setText(name(p.getColor().name()) + " pieces");
+                turnCard.repaint();
+                board.light(p);
+                playSound(Sound.Effect.CLICK);
+                double k = (at[0] + 1.0) / steps.size();
+                draw.setInitialDelay(Speed.current().of((int) (70 + 330 * k * k * k)));
+            }
+            at[0]++;
+            draw.restart();
+        });
+        draw.setRepeats(false);
+        draw.start();
+    }
+
+    /** Whom the light passes: at least three times around, and it stops at the starter. */
+    static List<Integer> drawSteps(int players, int starter) {
+        int many = Math.max(12, 3 * players);
+        while ((many - 1) % players != starter) many++;
+        return java.util.stream.IntStream.range(0, many).mapToObj(i -> i % players).toList();
+    }
+
+    /** Ends the draw at once if it still runs, for example because the players pause or leave the game. */
+    public void endDraw() {
+        if (draw == null) return;
+        draw.stop();
+        draw = null;
+        Runnable r = afterDraw;
+        afterDraw = null;
+        javax.swing.SwingUtilities.invokeLater(r);
     }
 
     private void showPlayers(Game game) {

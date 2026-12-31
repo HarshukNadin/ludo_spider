@@ -129,7 +129,14 @@ public class GameController {
      * @param game the game to play
      */
     public void open(Game game) {
-        open(game, "Game started on " + game.getDifficulty().csvName() + ". " + game.getCurrentPlayer().getName() + " goes first.");
+        open(game, "Game started on " + game.getDifficulty().csvName() + ". The draw chose " + game.getCurrentPlayer().getName() + " to go first.");
+    }
+
+    /** Shows on the open game screen how the first player is drawn; a computer waits until it is over (FR-1.10). */
+    void showDraw() {
+        Game g = game;
+        computerTurn.stop();
+        view.showDraw(g, () -> { if (game == g) letComputerPlay(); });
     }
 
     /**
@@ -166,6 +173,7 @@ public class GameController {
     void close() {
         autoMove.stop();
         computerTurn.stop();
+        view.endDraw();
         game = null;
     }
 
