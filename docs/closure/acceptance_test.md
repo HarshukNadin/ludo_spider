@@ -169,6 +169,14 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR44-1 | On a capture she stays in her corner, shoots a web, lifts the piece in it and throws it into its castle | EI-UI-11 | Two captures from different squares, filmed picture by picture | Pass |
 | CR44-2 | The sounds still fit the moment of the catch and of the landing | EI-UI-10 | `SoundTest` | Pass |
 
+## CR-45: who starts first (T-24.11)
+
+| ID | What was checked | Requirement | Result | Status |
+|---|---|---|---|---|
+| CR45-1 | Every player has the same chance to start | FR-1.10 | `TurnOrderTest`: 600 draws with 3 players, each starts between 150 and 250 times | Pass |
+| CR45-2 | The others follow in their usual order, and nobody is drawn after the first roll | FR-1.10, FR-3.01 | `TurnOrderTest` | Pass |
+| CR45-3 | The draw is shown on the board, and a computer that starts waits until it is over | FR-1.10 | Hard game with 4 computers in the real window: "Computer 4 starts!", first roll after 4.2 seconds | Pass |
+
 ## Unusual input (T-24.8)
 
 Every limit in the SRS was tried at its edge, one below and one above it, and with input nobody expects. The limits themselves held; these cases did not, and were fixed.
