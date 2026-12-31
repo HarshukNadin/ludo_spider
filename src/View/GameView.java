@@ -314,7 +314,10 @@ public class GameView extends JPanel {
         boolean rolled = phase != GamePhase.WAITING_FOR_ROLL && game.getLastRoll() != null;
         normalDie.setValue(rolled ? game.getLastRoll().normal() : 0);
         boostDie.setValue(rolled ? game.getLastRoll().multiplier() : 0);
-        move.setText(rolled ? "Move " + game.getLastRoll().total() : " ");
+        // The sum is told when the dice lie still, not before.
+        String sum = rolled ? "Move " + game.getLastRoll().total() : " ";
+        if (rolled && normalDie.isRolling()) move.setText(" ");
+        normalDie.whenStill(() -> move.setText(sum));
 
         List<Piece> movable = phase == GamePhase.CHOOSING_PIECE ? game.legalMoves() : List.of();
         instruction.setText("<html><body style='width:225px'>" + switch (phase) {

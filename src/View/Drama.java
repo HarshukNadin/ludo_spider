@@ -72,13 +72,16 @@ final class Drama {
      * @param color its color
      * @param ms    how long it stays
      */
-    void say(String what, Color color, double ms) {
+    void say(String what, Color color, double ms) { say(what, color, color, ms); }
+
+    /** @param around the color of the edges of the picture meanwhile */
+    void say(String what, Color color, Color around, double ms) {
         if (Speed.current() == Speed.INSTANT) return;
         word.setText(what);
         word.setFill(color.interpolate(CREAM, 0.25));
         said = 0;
         last = ms;
-        if (toBars == 0) paintEdges(color);
+        if (toBars == 0) paintEdges(around);
     }
 
     /** Everything is gone at once, for example when a new game begins. */

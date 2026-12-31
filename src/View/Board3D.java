@@ -14,6 +14,8 @@ import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
 import javafx.geometry.Point3D;
 import javafx.scene.AmbientLight;
+import javafx.scene.LightBase;
+import javafx.scene.PointLight;
 import javafx.scene.Cursor;
 import javafx.scene.Group;
 import javafx.scene.Node;
@@ -148,7 +150,7 @@ final class Board3D {
     private final Hint hint;
     private final List<Node> glows = new ArrayList<>();
     private final List<Spider> spiders = new ArrayList<>();
-    private final Die die;
+    private final Dice dice;
     private final Queen queen;
     private final PerspectiveCamera camera = new PerspectiveCamera(true);
     private final Translate back = new Translate(0, 0, -30), look = new Translate(LOOK_X, 0, LOOK_Z);
@@ -192,7 +194,7 @@ final class Board3D {
                 drama.tick(ms);
                 return;
             }
-            boolean busy = drama.tick(ms) | puffs.tick(play) | die.tick(play) | queen.tick(play) | view.tick(ms) | burst.tick(play);
+            boolean busy = drama.tick(ms) | puffs.tick(play) | dice.tick(play) | queen.tick(play) | view.tick(ms) | burst.tick(play);
             for (Spider s : spiders) busy |= s.tick(play);
             busy |= life.tick(ms) | queen.settle(ms);
             for (Spider s : spiders) busy |= s.settle(ms);
@@ -212,17 +214,18 @@ final class Board3D {
      */
     Board3D() throws IOException {
         for (String m : List.of("small_body", "small_upper", "small_lower", "queen_body", "queen_upper", "queen_lower", "props", "webs",
-                "egg_sac", "egg_silk", "dewdrop", "web_small", "die_body", "die_pips"))
+                "egg_sac", "egg_silk", "dewdrop", "web_small",
+                "die_body", "die_inside", "boost_body", "boost_inside"))
             models.put(m, ObjModel.load(m));
         // A spider that stands still has all its legs in one mesh each, as every separate part costs time in every picture.
         for (String who : List.of("small", "queen")) {
             meshes.put(who + "_upper_still", models.get(who + "_upper").posed(hips(0, 0)).mesh());
             meshes.put(who + "_lower_still", models.get(who + "_lower").posed(hips(KNEE_X, KNEE_Y)).mesh());
         }
-        die = new Die();
+        dice = new Dice();
         queen = new Queen();
         // The light was worked out in Blender and is part of the pictures, so every color is drawn as it is.
-        Group all = new Group(new AmbientLight(Color.WHITE), board, die.node, queen.node, pieces, puffs.node, life.mist, life.embers, life.halos, burst.node);
+        Group all = new Group(dice.daylight(), board, dice.node, queen.node, pieces, puffs.node, life.mist, life.embers, life.halos, burst.node, dice.air);
         scene = new SubScene(all, 600, 600, true, GameWindow.isFine() ? SceneAntialiasing.DISABLED : SceneAntialiasing.BALANCED);
         scene.setFill(Color.TRANSPARENT);
         drama = new Drama(scene);
@@ -414,10 +417,10 @@ final class Board3D {
         yards.clear();
         yards.addAll(castles);
         things.clear();
-        things.add(new Thing(() -> new Point3D(die.at.getX(), -0.4, die.at.getZ()), 0.75, () -> { if (die.waits) onDie.run(); }));
+        dice.begin(rings);
+        for (Die d : dice.onTable()) things.add(new Thing(() -> new Point3D(d.at.getX(), -0.4, d.at.getZ()), 0.75, () -> { if (d.waits) onDie.run(); }));
         things.add(new Thing(() -> new Point3D(queen.at.getX(), -1.6, queen.at.getZ()), 2.1, () -> queen.threaten()));
         view.home();
-        die.hide();
         queen.sit();
 
         double size = 2 * half + 1.0;
@@ -614,6 +617,7 @@ final class Board3D {
      */
     void show(List<Spot> spots, java.awt.Color active, int stepMs, boolean now) {
         for (Node g : glows) g.setVisible(g.getUserData().equals(active));
+        if (spots.stream().anyMatch(Spot::walks)) dice.hurry();
         Map<Long, Integer> all = new HashMap<>(), here = new HashMap<>();
         for (Spot s : spots) if (s.shares()) all.merge(key((int) Math.floor(s.x), (int) Math.floor(s.y)), 1, Integer::sum);
         for (Spot s : spots) {
@@ -644,18 +648,19 @@ final class Board3D {
     }
 
     /**
-     * Rolls the die in front of the board.
+     * Throws the dice over the board; they show their values in the air and then lie down in front of it.
      *
      * @param value 1 to 6
+     * @param times the Boost or UltraBoost die, which only lies there on Medium and Hard
      */
-    void roll(int value) {
-        die.roll(value);
+    void roll(int value, int times) {
+        dice.roll(value, times);
         wake();
     }
 
     /** @param awake false while the game is paused: then nothing on the board moves by itself */
     void setWaiting(boolean waits) {
-        die.wait(waits);
+        dice.wait(waits);
         wake();
     }
 
@@ -1989,7 +1994,7 @@ final class Board3D {
             now += waited;
             rise(waited);
             notice();
-            die.live(now);
+            dice.live(now);
             for (int i = 0; i < Math.min(lit.length, halos.getChildren().size()); i++) {   // none before the first board is built
                 lit[i] *= Math.exp(-waited / 1100);
                 Node glow = halos.getChildren().get(i);
@@ -2041,93 +2046,317 @@ final class Board3D {
         };
     }
 
-    /** The Normal die: it is thrown over the middle of the board and ends on the table's front edge. */
+    /**
+     * The Normal die, and on Medium and Hard the Boost or UltraBoost die. They wait on the table. A roll throws them past the player into a web
+     * that hangs in the air close to the camera, whichever way it looks; there they show the values and then lie down on the table again.
+     */
+    private final class Dice {
+        private static final int BITS = 48;
+        private static final double BIT_MS = 560, HOLD_MS = 900, LEAVE_MS = 260, NEAR = 0.45;
+        /** What lies on the table, and what is in the air. One unit in the air is half the height of the picture. */
+        private final Group node = new Group(), air = new Group(), solid = new Group(), trail = new Group();
+        private final Translate away = new Translate();
+        private final Scale unit = new Scale(1, 1, 1);
+        private final PhongMaterial ivory = shiny(Color.web("#cdb489"), 26), black = shiny(Color.web("#1b1c30"), 70);
+        private final PhongMaterial pit = shiny(Color.web("#1c0507"), 10), shine = shiny(Color.web("#f2e8d2"), 10);
+        private final Die normal = new Die(), extra = new Die();
+        private final Flyer first = new Flyer(false), second = new Flyer(true);
+        private final Node wave = new Group(lying(light(GOLD), 1.5, 1.5, new Rotate(90, Rotate.X_AXIS)));
+        private final Group web = new Group();
+        private final double[] age = new double[BITS], wayX = new double[BITS], wayY = new double[BITS];
+        /** The time since the throw. */
+        private double done = Double.MAX_VALUE, since, hit = 1000, hold = HOLD_MS;
+        private int next, value, times, kind, touched;
+
+        Dice() {
+            WritableImage im = new WritableImage(4, 4);
+            for (int i = 0; i < 16; i++) im.getPixelWriter().setColor(i % 4, i / 4, Color.web("#a89f8c"));
+            shine.setSelfIlluminationMap(im);
+            for (int i = 0; i < BITS; i++) {
+                javafx.scene.shape.Box b = new javafx.scene.shape.Box(0.016, 0.016, 0.016);
+                b.setMaterial(paint(i % 3 == 0 ? Color.web("#ffe2a8") : i % 3 == 1 ? EMBER : Color.web("#ff5a1f")));
+                b.setVisible(false);
+                b.setTranslateZ(-0.05);
+                age[i] = BIT_MS;
+                trail.getChildren().add(b);
+            }
+            Node dark = new Group(lying(light(INK), 2.5, 1.7, new Rotate(90, Rotate.X_AXIS))), dark2 = new Group(lying(light(INK), 1.9, 1.3, new Rotate(90, Rotate.X_AXIS)));
+            MeshView threads = new Drawing().flat(models.get("web_small"), Color.web("#c0924c")).view();
+            threads.getTransforms().add(new Rotate(90, Rotate.X_AXIS));
+            web.getChildren().addAll(dark, dark2, wave, threads);
+            web.setTranslateZ(0.25);
+            node.getChildren().addAll(normal.node, extra.node);
+            solid.getChildren().addAll(normal.thrown, extra.thrown);
+            node.getChildren().add(solid);
+            Group flying = new Group(first.node, second.node);
+            // Everything else has its light in its pictures. The dice turn, so they get real lamps: a warm one from the lanterns and a cold one from behind.
+            node.getChildren().addAll(lamp(new AmbientLight(Color.web("#4a4450")), solid, 0, 0, 0), lamp(new AmbientLight(Color.web("#4a4450")), flying, 0, 0, 0),
+                    lamp(new PointLight(Color.web("#ffdcb0")), solid, -7, -13, -13));
+            air.getChildren().addAll(web, flying, trail, lamp(new PointLight(Color.web("#ffe2bc")), flying, -1.6, -2.2, -2.4), lamp(new PointLight(Color.web("#4f74c8")), flying, 2.4, 0.6, -0.4));
+            air.getTransforms().addAll(look, yaw, pitch, away, unit);
+            air.setVisible(false);
+            air.setMouseTransparent(true);
+            daylight.getExclusionScope().addAll(solid, flying);
+        }
+
+        /** The even light for everything whose light is part of its picture, so for all but the dice. */
+        private final AmbientLight daylight = new AmbientLight(Color.WHITE);
+
+        AmbientLight daylight() { return daylight; }
+
+        private Node lamp(LightBase l, Node lit, double x, double y, double z) {
+            l.getScope().add(lit);
+            l.getTransforms().add(new Translate(x, y, z));
+            return l;
+        }
+
+        private PhongMaterial shiny(Color c, double gloss) {
+            PhongMaterial m = new PhongMaterial(c);
+            m.setSpecularColor(Color.web("#fff0d8"));
+            m.setSpecularPower(gloss);
+            return m;
+        }
+
+        /** @param most 3 for the Boost die, 6 for the UltraBoost die, 0 for the Normal die */
+        private Group model(int most) {
+            String name = most == 3 ? "boost" : "die";
+            MeshView body = new MeshView(meshes.computeIfAbsent(name + "_body", n -> models.get(n).mesh()));
+            MeshView dots = new MeshView(meshes.computeIfAbsent(name + "_inside", n -> models.get(n).mesh()));
+            body.setMaterial(most == 0 ? ivory : black);
+            dots.setMaterial(most == 0 ? pit : shine);
+            return new Group(body, dots);
+        }
+
+        /** @param newKind 0 on Easy, 1 for the Boost die, 2 for the UltraBoost die */
+        void begin(int newKind) {
+            kind = newKind;
+            normal.hide();
+            extra.hide();
+            normal.dress(0, kind > 0 ? -0.95 : 0, 18);
+            first.dress(0);
+            if (kind > 0) {
+                extra.dress(kind == 1 ? 3 : 6, 0.95, -14);
+                second.dress(kind == 1 ? 3 : 6);
+            }
+            second.node.setVisible(kind > 0);
+            done = Double.MAX_VALUE;
+            air.setVisible(false);
+        }
+
+        List<Die> onTable() { return kind > 0 ? List.of(normal, extra) : List.of(normal); }
+
+        void wait(boolean waits) {
+            if (waits && air.isVisible()) leave();
+            onTable().forEach(d -> d.wait(waits));
+        }
+
+        void live(double now) { onTable().forEach(d -> d.live(now)); }
+
+        void roll(int v, int t) {
+            value = v;
+            times = t;
+            touched = 0;
+            hold = HOLD_MS;
+            since = 0;
+            hit = 1000;
+            first.cube.getTransforms().setAll(faceUp(v));
+            second.cube.getTransforms().setAll(faceUp(t));
+            normal.hide();
+            extra.hide();
+            if (Speed.current() == Speed.INSTANT) {
+                leave();
+                return;
+            }
+            done = 0;
+            air.setVisible(true);
+            place();
+        }
+
+        private void leave() {
+            done = Double.MAX_VALUE;
+            air.setVisible(false);
+            normal.show(value);
+            if (kind > 0) extra.show(times);
+        }
+
+        /** A spider begins to walk, so the dice make room; they still show their values for a moment. */
+        void hurry() { hold = Math.min(hold, Math.max(150, done - ROLL_MS)); }
+
+        /** Keeps the web in front of the camera, and as big as it is, wherever the camera goes. */
+        private void place() {
+            double far = -back.getZ() * NEAR;
+            away.setZ(back.getZ() + far);
+            double u = far * Math.tan(Math.toRadians(FIELD / 2));
+            unit.setX(u);
+            unit.setY(u);
+            unit.setZ(u);
+        }
+
+        /** Every roll is told; a six, the highest Boost, and both of them together more loudly. */
+        private void stopped() {
+            int most = kind == 2 ? 6 : 3;
+            boolean six = value == 6, high = kind > 0 && times == most;
+            String sum = kind > 0 ? value + " \u00d7 " + times : String.valueOf(value);
+            if (six || high) {
+                drama.say(six && high ? sum + "!" : kind == 0 ? "SIX!" : sum, Color.web(six ? "#ffd36b" : "#ff9a4a"), HOLD_MS);
+                view.shake(six && high ? 0.9 : 0.5);
+                for (int i = 0; i < 26; i++) spark(kind > 0 && !six ? second : first, 2.2);
+            } else drama.say(sum, Color.web("#f6e3b8"), INK, HOLD_MS);
+        }
+
+        boolean tick(double ms) {
+            if (!air.isVisible()) return false;
+            double was = done;
+            done += ms;
+            hit += ms;
+            place();
+            double k = Math.min(1, done / ROLL_MS), out = Motion.soft((done - ROLL_MS - hold) / LEAVE_MS);
+            Motion.Fall f = Motion.fall(k, DIE_TIMES, DIE_HEIGHTS, DIE_LEFT, false);
+            first.fly(f, k, out);
+            if (kind > 0) second.fly(f, k, out);
+            if (touched < 3 && k >= DIE_TIMES[touched]) {
+                hit = 0;
+                view.shake(touched == 0 ? 0.4 : 0.15);
+                for (int i = 0; i < (touched == 0 ? 18 : 6); i++) spark(i % 2 == 0 || kind == 0 ? first : second, touched == 0 ? 1.8 : 1);
+                touched++;
+            }
+            if (was < ROLL_MS && done >= ROLL_MS) {
+                hit = 0;
+                stopped();
+            }
+            if (k < DIE_TIMES[1]) for (since += ms; since > 16; since -= 16) {
+                spark(first, 0.25);
+                if (kind > 0) spark(second, 0.25);
+            }
+            for (int i = 0; i < BITS; i++) {
+                if (age[i] >= BIT_MS) continue;
+                age[i] += ms;
+                double old = Math.min(1, age[i] / BIT_MS);
+                Node b = trail.getChildren().get(i);
+                b.setTranslateX(b.getTranslateX() + wayX[i] * ms);
+                b.setTranslateY(b.getTranslateY() + (wayY[i] + 0.0009 * old) * ms);
+                b.setScaleX(1.5 * (1 - old));
+                b.setScaleY(1.5 * (1 - old));
+                b.setVisible(old < 1);
+            }
+            // The web opens when the dice come, gives way at every touch, and closes behind them.
+            double open = Motion.soft(done / 260) * (1 - out), give = Math.exp(-hit / 130) * Math.cos(hit * 0.035);
+            web.setScaleX(open * (1 + 0.09 * give));
+            web.setScaleY(open * (1 + 0.09 * give));
+            web.setTranslateZ(0.25 + 0.12 * give);
+            wave.setOpacity(0.25 + 0.75 * Math.exp(-hit / 220));
+            if (done >= ROLL_MS + hold + LEAVE_MS) leave();
+            return true;
+        }
+
+        private void spark(Flyer d, double wild) {
+            Node b = trail.getChildren().get(next);
+            double a = 2 * Math.PI * Math.random(), v = wild * 0.0006 * (0.4 + Math.random());
+            b.setTranslateX(d.at.getX() + 0.09 * Math.cos(a));
+            b.setTranslateY(d.at.getY() + 0.09 * Math.sin(a));
+            wayX[next] = v * Math.cos(a);
+            wayY[next] = v * Math.sin(a) - 0.0001;
+            age[next] = 0;
+            next = (next + 1) % BITS;
+        }
+
+        /** A die in the air. */
+        private final class Flyer {
+            /** How big it is when it lies still, and how far from the middle; one die alone lies in the middle. */
+            private static final double SIZE = 0.24, SIDE = 0.17;
+            private final Group node = new Group(), cube = new Group();
+            private final Translate at = new Translate();
+            private final Scale big = new Scale(SIZE, SIZE, SIZE);
+            private final Rotate tumble, spin = new Rotate(0, new Point3D(0.3, 1, 0.2));
+            private final boolean other;
+
+            Flyer(boolean other) {
+                this.other = other;
+                tumble = new Rotate(0, new Point3D(1, other ? -0.5 : 0.35, 0.6));
+                // The value is on top; this shows the top to the player, and a little of the side below it.
+                node.getTransforms().addAll(at, big, new Rotate(other ? 9 : -9, Rotate.Y_AXIS), new Rotate(68, Rotate.X_AXIS), tumble, spin);
+                node.getChildren().add(cube);
+            }
+
+            void dress(int most) { cube.getChildren().setAll(model(most)); }
+
+            /** @param f the bounce, k the time from 0 to 1, out how far it is gone again */
+            void fly(Motion.Fall f, double k, double out) {
+                double left = f.left(), end = kind == 0 ? 0 : other ? SIDE : -SIDE;
+                // It comes from beside the player, whirls around the other die, and slows down next to it.
+                double turn = 7.5 * left + (other ? 0 : Math.PI), wide = SIDE + 0.32 * Math.sin(Math.PI * Math.min(1, left * 1.25)), come = Math.max(0, (left - 0.55) / 0.45);
+                double x = kind == 0 ? 0.3 * left * Math.sin(turn) : wide * Math.cos(turn), y = 0.55 * wide * Math.sin(turn) * Math.min(1, left * 4);
+                double calm = Motion.soft(1 - left / 0.12);
+                at.setX(x + (end - x) * calm + (other ? 1.9 : 1.5) * come * come);
+                at.setY(y * (1 - calm) - 0.5 * come * come - 0.04 * f.height() + 0.04);
+                double s = SIZE * (1 + 0.3 * f.height()) * (1 - out);
+                big.setX(s);
+                big.setY(s);
+                big.setZ(s);
+                at.setZ(-0.16 * f.height());
+                tumble.setAngle((other ? -1150 : 1350) * left);
+                spin.setAngle((other ? 540 : -480) * left);
+            }
+        }
+    }
+
+    /** One die on the front edge of the table. */
     private final class Die {
-        private final Group node = new Group(), cube = new Group();
-        private final Translate at = new Translate();
-        private final Rotate tumble = new Rotate(0, new javafx.geometry.Point3D(1, 0.35, 0.6)), slant = new Rotate(18, Rotate.Y_AXIS);
-        private final Translate lift = new Translate();
-        private final Cylinder shade = new Cylinder(0.56, 0.004, 24);
-        private final Translate cast = new Translate(CAST_X, -0.015, CAST_Z);
-        private double done = ROLL_MS;
-        private int touched;
-        /** It can be clicked to roll; then it lies on the front edge and hops now and then. */
+        private static final double SIZE = 1.12, LOW = -SIZE / 2;
+        /** What lies on the table, and the die itself, which has its own light. */
+        private final Group node = new Group(), thrown = new Group(), cube = new Group();
+        private final Translate at = new Translate(), lift = new Translate(0, LOW, 0);
+        private final Rotate spin = new Rotate(0, Rotate.Y_AXIS), slant = new Rotate(0, Rotate.Y_AXIS);
+        /** The light on the table around a die that waits to be thrown. */
+        private final Node ring = new Group(lying(light(GOLD), 3.4, 3.4));
+        /** It can be clicked to roll; then it hops now and then. */
         private boolean waits;
-        private final Cylinder ring = new Cylinder(0.74, 0.02, 32);
-
-        void wait(boolean w) {
-            waits = w;
-            ring.setVisible(w);
-            if (!w || node.isVisible()) return;
-            cube.getTransforms().setAll(faceUp(6));
-            at.setX(0);
-            at.setZ(-half - 0.95);
-            tumble.setAngle(0);
-            lift.setY(-0.36);
-            node.setVisible(true);
-        }
-
-        void live(double now) {
-            if (done < ROLL_MS || !node.isVisible()) return;
-            double t = waits ? Motion.cycle(now / 2200) / 0.2 : 1, up = t < 1 ? 4 * t * (1 - t) : 0;
-            lift.setY(-0.36 - 0.3 * up);
-            slant.setAngle(18 + (t < 1 ? 90 * Motion.soft(t) : 0));
-        }
 
         Die() {
-            ring.setMaterial(paint(GOLD));
-            ring.setTranslateY(-0.008);
+            ring.setTranslateY(-0.02);
             ring.setVisible(false);
-            // Only the pips turn to the value: the light is part of the body's colors, and its top has to stay bright.
-            cube.getChildren().add(new Drawing().flat(models.get("die_pips"), Color.web("#ffc56a")).view());
-            Group thrown = new Group(new Drawing().cel(models.get("die_body"), Color.web("#2a262b")).view(), cube);
-            thrown.getTransforms().addAll(lift, tumble, slant, new Scale(0.95, 0.95, 0.95));
+            thrown.getChildren().add(cube);
+            thrown.getTransforms().addAll(at, lift, spin, slant, new Scale(SIZE, SIZE, SIZE));
+            Cylinder shade = new Cylinder(0.62, 0.004, 24);
             shade.setMaterial(paint(SHADE));
             shade.setTranslateY(-0.012);
-            node.getChildren().addAll(ring, shade, lying(dieShadow, 1.9, 1.9, cast), thrown);
+            node.getChildren().addAll(ring, shade, lying(dieShadow, 2.2, 2.2, new Translate(CAST_X, -0.015, CAST_Z)));
             node.getTransforms().add(at);
-            node.setVisible(false);
+            hide();
+        }
+
+        void dress(int most, double x, double turned) {
+            cube.getChildren().setAll(dice.model(most));
+            at.setX(x);
+            at.setZ(-half - 0.95);
+            slant.setAngle(turned);
         }
 
         void hide() {
             node.setVisible(false);
-            done = ROLL_MS;
+            thrown.setVisible(false);
         }
 
-        private boolean six;
-
-        void roll(int value) {
+        void show(int value) {
             cube.getTransforms().setAll(faceUp(value));
-            six = value == 6;
+            lift.setY(LOW);
+            spin.setAngle(0);
             node.setVisible(true);
-            slant.setAngle(18);
-            ring.setVisible(false);
-            done = 0;
-            touched = 0;
+            thrown.setVisible(true);
         }
 
-        boolean tick(double ms) {
-            if (done >= ROLL_MS) return false;
-            done = Math.min(ROLL_MS, done + ms);
-            if (done >= ROLL_MS && six) {
-                drama.say("SIX!", Color.web("#ffd36b"), 620);
-                burst.glow(at.getX(), at.getZ());
-            }
-            double k = done / ROLL_MS;
-            Motion.Fall f = Motion.fall(k, DIE_TIMES, DIE_HEIGHTS, DIE_LEFT, false);
-            at.setX(4.6 * f.left());
-            at.setZ(-half - 0.95 + 8.5 * f.left());
-            // It turns as fast as it rolls, and stands higher while it is on an edge.
-            double turn = 1000 * f.left();
-            tumble.setAngle(turn);
-            lift.setY(-0.36 - f.height() - 0.2 * Math.abs(Math.sin(Math.toRadians(2 * turn))) * Math.min(1, turn / 30));
-            double size = 1 / (1 + 0.3 * f.height());
-            cast.setX(CAST_X * (1 + 2 * f.height()));
-            cast.setZ(CAST_Z * (1 + 2 * f.height()));
-            shade.setScaleX(size);
-            shade.setScaleZ(size);
-            if (touched < 2 && k >= DIE_TIMES[touched]) puffs.at(at.getX(), at.getZ(), touched++ == 0 ? 0.9 : 0.5);
-            return true;
+        void wait(boolean w) {
+            waits = w;
+            ring.setVisible(w);
+            if (w && !node.isVisible()) show(6);
+        }
+
+        void live(double now) {
+            if (!node.isVisible()) return;
+            double t = waits ? Motion.cycle(now / 2200 + (at.getX() > 0 ? 0.9 : 0)) / 0.2 : 1, up = t < 1 ? 4 * t * (1 - t) : 0;
+            lift.setY(LOW - 0.3 * up);
+            spin.setAngle(t < 1 ? 90 * Motion.soft(t) : 0);
+            if (waits) ring.setOpacity(0.7 + 0.3 * Math.sin(now / 420));
         }
     }
 
