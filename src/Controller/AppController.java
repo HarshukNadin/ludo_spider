@@ -55,6 +55,7 @@ public class AppController {
     public AppController(Path dataDir) {
         View.Settings.load(dataDir.resolve("settings.txt"));
         Model.Progress progress = new Model.Progress(dataDir.resolve("progress.txt"));
+        Model.Explanations explanations = new Model.Explanations(dataDir.resolve("explanations.csv"));
         history = new GameHistory(dataDir.resolve("game_history.csv"));
         saved = new SavedGame(dataDir.resolve("saved_game.txt"));
         QuestionBank bank;
@@ -117,8 +118,9 @@ public class AppController {
         View.SettingsView settingsView = new View.SettingsView();
         frame.addScreen(PRACTICE, practiceView);
         frame.addScreen(SETTINGS, settingsView);
-        PracticeController practice = new PracticeController(practiceView, questionBank, progress, new java.security.SecureRandom());
+        PracticeController practice = new PracticeController(practiceView, questionBank, progress, explanations, new java.security.SecureRandom());
         gameController.setProgress(progress);
+        gameController.setExplanations(explanations);
         menu.onPractice(e -> { practice.open(); show(PRACTICE); });
         practiceView.onBack(e -> showMenu());
         menu.onSettings(e -> { settingsView.update(); show(SETTINGS); });

@@ -364,6 +364,27 @@ final class Board3D {
         return new double[] {(i % across - (inRow - 1) / 2.0) / across, ((rows - 1) / 2.0 - row) / across, 1.16 / across};
     }
 
+    /** The queen turns to one spider and threatens it, so everybody sees which one she means. */
+    void pointAt(Model.PlayerColor color, int number) {
+        later(() -> {
+            for (Spider s : spiders)
+                if (s.number == number && s.color.equals(Colors.of(color))) {
+                    queen.watch(s);
+                    s.greet();
+                }
+            wake();
+        });
+    }
+
+    /** @param mood 0 for calm, up to 3 */
+    void setMood(int mood) {
+        later(() -> {
+            if (mood > queen.mood) queen.threaten();
+            queen.mood = mood;
+            wake();
+        });
+    }
+
     /** @param t what each square does, by {@link #key}; shown when the mouse stays on it */
     void setTips(Map<Long, String> t) { tips = t; }
 
@@ -1320,6 +1341,10 @@ final class Board3D {
         private static final double WATCH = 225;
 
         private final Node shade = new Group(lying(light(Color.BLACK), 1.3, 1.3));
+        /** The red light under her that grows with her anger (CR-58). */
+        private final Node glow = new Group(lying(light(Color.web("#ff2a12")), 3, 3), lying(light(Color.web("#ff2a12")), 2, 2), lying(light(Color.web("#ff5a22")), 1.3, 1.3));
+        private int mood;
+        private double anger, breathing;
         private final Group node = new Group();
         private final Translate at = new Translate();
         private final Rotate heading = new Rotate(WATCH, Rotate.Y_AXIS), rear = new Rotate(0, Rotate.X_AXIS);
@@ -1355,7 +1380,9 @@ final class Board3D {
             stillLegs.getChildren().addAll(view("queen_upper_still", up), view("queen_lower_still", low));
             legs(legs, "queen", up, low, swing, raise, knees, blend);
             body.getTransforms().addAll(lift, drawn(shape, blend), new Translate(0, 0, -0.2), drawn(rear, blend), new Translate(0, 0, 0.2));
-            node.getChildren().addAll(shade, lying(spiderShadow, 1.25, 1.4, new Translate(0.6 * CAST_X, -0.005, 0.6 * CAST_Z)), body);
+            glow.setTranslateY(-0.003);
+            glow.setOpacity(0);
+            node.getChildren().addAll(glow, shade, lying(spiderShadow, 1.25, 1.4, new Translate(0.6 * CAST_X, -0.005, 0.6 * CAST_Z)), body);
             node.getTransforms().addAll(at, heading, new Scale(SIZE, SIZE, SIZE));
             node.setMouseTransparent(true);   // she never gets in the way of choosing a spider
             thread.setMaterial(paint(SILK));
@@ -1413,7 +1440,11 @@ final class Board3D {
 
         /** The small movements while she sits: breathing, turning to the spider that moves, a threat. */
         void live(double ms, double now) {
-            double b = Math.sin(now * 0.0021);
+            breathing += ms * 0.0021 * (1 + 0.5 * anger);
+            anger += (mood - anger) * Math.min(1, ms / 900);
+            glow.setOpacity(Math.min(1, 0.3 * anger * (1 + 0.15 * Math.sin(2 * breathing))));
+            glow.setVisible(anger > 0.02);
+            double b = Math.sin(breathing);
             breath.setX(1 + 0.022 * b);
             breath.setY(1 + 0.035 * b);
             breath.setZ(1 + 0.012 * b);

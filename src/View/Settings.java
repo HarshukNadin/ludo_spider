@@ -17,7 +17,9 @@ public enum Settings {
     /** Fewer moving pictures, for people who get dizzy. */
     CALM("Calm pictures", "The camera stands still: no shaking, no flash, no dark bars", false),
     /** Letters beside the numbers of the spiders. */
-    MARKS("Color letters", "R, G, Y and B beside the number of every spider, for people who do not see all colors", false);
+    MARKS("Color letters", "R, G, Y and B beside the number of every spider, for people who do not see all colors", false),
+    /** The right answer and the reason after every question. */
+    WHY("Explain answers", "After a question the game shows the right answer and why it is right", true);
 
     private static final Set<Settings> ON = EnumSet.noneOf(Settings.class);
     private static Path file;

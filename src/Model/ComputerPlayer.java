@@ -21,10 +21,17 @@ public final class ComputerPlayer {
      * @return the best piece to move
      * @throws IllegalStateException if no piece can move
      */
-    public Piece choosePiece(Game game) {
+    public Piece choosePiece(Game game) { return choosePiece(game, levelOf(game.getCurrentPlayer())); }
+
+    /**
+     * @param game  a game that waits for the current player to choose a piece
+     * @param level the character that chooses
+     * @return the piece this character would move
+     * @throws IllegalStateException if no piece can move
+     */
+    Piece choosePiece(Game game, ComputerLevel level) {
         Piece best = null;
         int most = Integer.MIN_VALUE;
-        ComputerLevel level = levelOf(game.getCurrentPlayer());
         List<Piece> moves = game.legalMoves();
         if (level == ComputerLevel.SPIDERLING && !moves.isEmpty()) return moves.get(random.nextInt(moves.size()));
         for (Piece p : moves) {
