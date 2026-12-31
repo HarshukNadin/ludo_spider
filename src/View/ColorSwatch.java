@@ -18,7 +18,7 @@ import Model.PlayerColor;
  */
 public class ColorSwatch extends JToggleButton {
     private static final long serialVersionUID = 1L;
-    private static final int SIZE = 34;
+    private static final int SIZE = 32, ROOM = 4;   // the room is for the ring around it
 
     private final PlayerColor color;
 
@@ -30,7 +30,9 @@ public class ColorSwatch extends JToggleButton {
         String name = color.name().charAt(0) + color.name().substring(1).toLowerCase(Locale.ROOT);
         getAccessibleContext().setAccessibleName(name);
         setToolTipText(name);
-        setPreferredSize(new Dimension(SIZE + 6, SIZE + 6));
+        Dimension d = new Dimension(SIZE + 2 * ROOM, SIZE + 2 * ROOM);
+        setPreferredSize(d);
+        setMinimumSize(d);   // a narrow row must not cut the circle
         setContentAreaFilled(false);
         setBorderPainted(false);
         setFocusPainted(false);
@@ -56,6 +58,7 @@ public class ColorSwatch extends JToggleButton {
     protected void paintComponent(Graphics g0) {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
         int x = (getWidth() - SIZE) / 2, y = (getHeight() - SIZE) / 2;
         Color fill = Colors.of(color);
         if (!isEnabled()) fill = Theme.mix(fill, Theme.INK, 0.65f);
@@ -65,8 +68,8 @@ public class ColorSwatch extends JToggleButton {
         if (isSelected()) {
             g.setColor(Theme.PAPER);
             g.drawOval(x - 2, y - 2, SIZE + 4, SIZE + 4);
-            g.drawLine(x + 10, y + 18, x + 15, y + 23);
-            g.drawLine(x + 15, y + 23, x + 25, y + 12);
+            g.drawLine(x + 9, y + 17, x + 14, y + 22);
+            g.drawLine(x + 14, y + 22, x + 23, y + 11);
         } else if (!isEnabled()) {
             g.setColor(Theme.MUTED);
             g.drawLine(x + 9, y + 9, x + SIZE - 9, y + SIZE - 9);
