@@ -235,6 +235,8 @@ public class BoardPanel extends JPanel {
         for (Runnable r : now) SwingUtilities.invokeLater(r);
     }
 
+    private transient Map<Square, Integer> web = Map.of();
+
     /** @param r runs when a captured piece goes back to its castle on the screen */
     public void onCapture(Runnable r) { onCapture = r; }
 
@@ -479,8 +481,31 @@ public class BoardPanel extends JPanel {
             castle(g, pc, c);
         }
         center(g, c);
-        drawPieces(g, c);
+        if (web.isEmpty()) drawPieces(g, c);
+        else webMap(g, c);
         g.dispose();
+    }
+
+    /** @param visits how often each square was visited, to show it in place of the pieces; empty for the pieces */
+    void setWeb(Map<Square, Integer> visits) {
+        web = visits;
+        repaint();
+    }
+
+    /** The more visits, the bigger and redder the web (CR-61). */
+    private void webMap(Graphics2D g, int c) {
+        int most = java.util.Collections.max(web.values());
+        web.forEach((sq, n) -> {
+            Point p = cellOf(sq);
+            double share = (double) n / most, x = (p.x + 0.5) * c, y = (p.y + 0.5) * c, r = c * (0.22 + 0.26 * share);
+            g.setColor(Theme.mix(new Color(0xD8324A), new Color(0x3A2A20), (float) share));
+            g.fill(new java.awt.geom.Ellipse2D.Double(x - r, y - r, 2 * r, 2 * r));
+            if (c < 14) return;
+            String s = String.valueOf(n);
+            g.setFont(Theme.BODY_BOLD.deriveFont((float) (c * 0.42)));
+            g.setColor(Theme.PAPER);
+            g.drawString(s, (float) (x - g.getFontMetrics().stringWidth(s) / 2.0), (float) (y + c * 0.15));
+        });
     }
 
     private void square(Graphics2D g, Square sq, Point p, int c) {

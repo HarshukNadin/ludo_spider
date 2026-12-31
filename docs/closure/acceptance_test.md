@@ -235,6 +235,17 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR58-1 | Captures make her angry step by step, and 30 quiet events calm her | FR-5.23 | AdviceTest | Pass |
 | CR58-2 | The red light under her grows with her anger | FR-5.23 | Seen in the real window | Pass |
 
+## Titles, tale and web map (T-24.18)
+
+| ID | What was checked | Requirement | Result | Status |
+|---|---|---|---|---|
+| CR59-1 | The spider that captured most is the Fang; no title and no spider is named twice | FR-5.24 | TaleTest, 6 whole games | Pass |
+| CR59-2 | A Hebrew name stands in front of its title | FR-5.24 | Failed first: the name went behind the title. Corrected | Pass |
+| CR60-1 | The tale names the right winner and the right number of captures | FR-5.25 | TaleTest, 6 whole games | Pass |
+| CR61-1 | The map counts every arrival; standing still, the castle and the home path do not count | FR-5.26 | TaleTest | Pass |
+| CR61-2 | Choosing a moment brings the spiders back | FR-5.26 | ReportViewTest | Pass |
+| R-9 | The Rules screen explains the ways to win, the helpers, the queen and the new keys | EI-UI-5 | Seen on the screen | Pass |
+
 ## Unusual input (T-24.8)
 
 Every limit in the SRS was tried at its edge, one below and one above it, and with input nobody expects. The limits themselves held; these cases did not, and were fixed.

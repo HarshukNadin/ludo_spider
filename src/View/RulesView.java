@@ -38,11 +38,18 @@ public class RulesView extends JPanel {
         {"Surprise squares", "Something random happens: a jump to the Final Home, a push for an opponent, back to the castle, "
                 + "3 steps back, a lost turn, or an extra turn with the UltraBoost die."},
         {"Computer players", "On the New game screen choose Person or Computer for each player. The computer rolls, moves and answers by itself; "
-                + "a game can also have only computers."},
+                + "click Computer again for another character, from Spiderling to Black Widow. A game can also have only computers."},
         {"Speed", "The Speed button on the game screen makes everything slow, normal, fast or very fast. The 30 seconds for a question stay the same. Computer players have their own speed, up to instant."},
         {"Pause", "The game and its clock stop. Continue, save and stay, save and leave, or leave without saving."},
         {"The 3D board", "Keep the mouse on a square to read what it does. Drag to look around. Zoom in and out with the wheel, the + and - buttons or the keys + and -; 0 or a double click shows the whole board again. "
                 + "Click the die to roll and a glowing spider to move it. Try the lanterns and the mother spider."},
+        {"Ways to win", "Classic: all four spiders home. Quick: two spiders home. Knockout: every 10 rounds the last player is out. "
+                + "2 against 2: partners sit in opposite corners and do not capture each other."},
+        {"Help in a game", "Spider Sense tells the chances of your next roll. Ask the queen which spider she would move and why. You have each of them three times. "
+                + "Step away lets the computer play for you, and the clock limits every action."},
+        {"The queen's mood", "Every capture makes the mother spider angrier: a red light grows under her. Quiet turns calm her. She does not change the rules."},
+        {"After the game", "The race shows the whole game again, with awards, spider titles, the queen's tale and a web map of the squares. "
+                + "In the menu you can practice the questions you got wrong and collect trophies."},
     };
 
     /** The keys, separated by spaces, and what they do. */
@@ -51,6 +58,7 @@ public class RulesView extends JPanel {
         {"Enter N", "Pass the turn"}, {"A B C D", "Answer a question"},
         {"1 2 3", "Pick who to push"}, {"P", "Pause the game"},
         {"M", "Sound on or off"}, {"S", "Change the speed"}, {"C", "Speed of the computers"},
+        {"V", "Spider Sense"}, {"Q", "Ask the queen"}, {"A", "Step away and come back"}, {"T", "Turn clock"},
         {"+ \u2212", "Zoom in and out"}, {"0", "See the whole board"},
         {"\u2191 \u2193 Enter", "Choose in the menu"}, {"Esc", "Go back; a game asks first"},
     };

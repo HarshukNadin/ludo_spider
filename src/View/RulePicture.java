@@ -19,7 +19,7 @@ final class RulePicture extends JComponent {
             PURPLE = new Color(0x8E4BD0), BONE = Theme.PAPER;
 
     /** What can be on a card. */
-    enum Kind { GOAL, OUT, ROUTES, MOVING, SIX, CAPTURE, BLOCK, HOME, QUESTION, SURPRISE, COMPUTER, SPEED, PAUSE, BOARD }
+    enum Kind { GOAL, OUT, ROUTES, MOVING, SIX, CAPTURE, BLOCK, HOME, QUESTION, SURPRISE, COMPUTER, SPEED, PAUSE, BOARD, MODES, HELPERS, QUEEN, REPORT }
 
     private final Kind kind;
 
@@ -67,6 +67,30 @@ final class RulePicture extends JComponent {
                 stone(g, 6, 14, 72, 56);
                 Depth.spider(g, 27, 42, 40, BLUE, 0, false);
                 Depth.spider(g, 57, 42, 40, BLUE, 0, false);
+            }
+            case MODES -> {
+                Color[] all = {RED, GREEN, YELLOW, BLUE};
+                for (int i = 0; i < 4; i++) Depth.spider(g, 22 + 40 * (i % 2), 22 + 40 * (i / 2), i == 3 ? 24 : 36, i == 3 ? Theme.mix(BLUE, Theme.INK, 0.5f) : all[i], 0, false);
+            }
+            case HELPERS -> {
+                Frame.web(g, 42, 42, 38, Frame.GOLD, 3);
+                g.setFont(Theme.HEADING.deriveFont(40f));
+                g.setColor(BONE);
+                g.drawString("?", 42 - g.getFontMetrics().stringWidth("?") / 2, 56);
+            }
+            case QUEEN -> {
+                g.setPaint(new java.awt.RadialGradientPaint(42, 46, 40, new float[] {0, 1}, new Color[] {new Color(255, 42, 18, 190), new Color(255, 42, 18, 0)}));
+                g.fillRect(0, 0, SIZE, SIZE);
+                Depth.spider(g, 42, 42, 74, new Color(0x3A2420), 0, false);
+            }
+            case REPORT -> {
+                Color[] lines = {BLUE, RED};
+                int[][] ends = {{70, 52, 46, 30}, {72, 60, 28, 12}};
+                g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                for (int i = 0; i < 2; i++) {
+                    g.setColor(lines[i]);
+                    for (int k = 0; k < 3; k++) g.drawLine(10 + 22 * k, ends[i][k], 32 + 22 * k, ends[i][k + 1]);
+                }
             }
             case HOME -> {
                 for (int i = 0; i < 3; i++) stone(g, 4 + 20 * i, 32, 18, 20);

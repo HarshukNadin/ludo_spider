@@ -72,4 +72,38 @@ class ReportViewTest {
         view.doLayout();
         assertEquals(2400, view.toPicture().getWidth());
     }
+
+    @Test
+    void theWebMapGoesAwayWhenAMomentIsChosen() {
+        button(view, "Web map").doClick(0);
+        assertTrue(view.isMapped());
+        view.setSize(1200, 700);
+        view.doLayout();
+        assertEquals(2400, view.toPicture().getWidth());
+        button(view, "Step back").doClick(0);
+        assertFalse(view.isMapped());
+        assertNotNull(button(view, "Web map"));
+    }
+
+    @Test
+    void aHebrewNameStaysInFrontOfItsTitle() {
+        Game game = new Game(Difficulty.EASY, List.of(new Player("עומר", PlayerColor.RED), new Player("Dana", PlayerColor.BLUE)), null, new Random(3));
+        Chronicle c = new Chronicle(game);
+        game.addListener(c);
+        while (game.getPhase() != GamePhase.GAME_OVER) {
+            if (game.getPhase() == GamePhase.WAITING_FOR_ROLL) game.roll();
+            else if (game.getPhase() == GamePhase.NO_MOVE) game.passTurn();
+            else game.move(game.legalMoves().get(0));
+        }
+        view.show(c);
+        List<Model.SpiderTitle> titles = Model.SpiderTitle.of(c);
+        assertFalse(titles.isEmpty());
+        for (Model.SpiderTitle t : titles) assertTrue(has(view, Theme.english(t.who() + ", " + t.title())), t.who());
+    }
+
+    private static boolean has(java.awt.Container in, String text) {
+        for (java.awt.Component c : in.getComponents())
+            if (c instanceof javax.swing.JLabel l && text.equals(l.getText()) || c instanceof java.awt.Container x && has(x, text)) return true;
+        return false;
+    }
 }
