@@ -138,7 +138,8 @@ public class GameController {
                 && (game.getPhase() == GamePhase.WAITING_FOR_ROLL || game.getPhase() == GamePhase.CHOOSING_PIECE || game.getPhase() == GamePhase.NO_MOVE);
     }
 
-    private void restartClock() {
+    /** The time for an action starts again, if the clock is on. */
+    void restartClock() {
         left = view.getClockSeconds();
         view.showClock(left);
         if (left > 0) clock.restart();
