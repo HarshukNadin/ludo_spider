@@ -2,6 +2,7 @@
 
 Run from the project folder (Blender 5):
     blender -b --factory-startup -P tools/blender/opening.py -- OUT [width] [samples] [first] [last] [step]
+On a computer with 8 GB set CYCLES_CONCURRENT_STATES_FACTOR=0.2 first, and render some pictures at a time.
 It writes OUT/f000.jpg and so on, 24 pictures a second. The game plays them itself: View/Opening.java.
 """
 import math
@@ -17,7 +18,7 @@ import dark
 import queen as shapes
 
 A = [int(x) for x in dark.PARTS]
-WIDTH, SAMPLES, FIRST, LAST, STEP = (A + [1280, 40, 0, 167, 1][len(A):])[:5]
+WIDTH, SAMPLES, FIRST, LAST, STEP = (A + [1920, 32, 0, 167, 1][len(A):])[:5]
 FPS, STRIDE, STANCE = 24, 0.46, 0.62
 MOON = (420, 90)
 rnd = random.Random(4)
@@ -152,7 +153,8 @@ def main():
     front = bpy.data.objects.new("face", face)
     bpy.context.collection.objects.link(front)
     sc = dark.cycles(SAMPLES)
-    sc.render.use_persistent_data = True
+    sc.render.use_persistent_data = False   # kept between the pictures, everything grows to 11 GB
+    sc.cycles.tile_size = 512
     data = bpy.data.cameras.new("eye")
     data.lens_unit, data.clip_start = "FOV", 0.01
     data.dof.use_dof, data.dof.aperture_fstop = True, 5.6
@@ -161,7 +163,7 @@ def main():
     sc.camera = cam
     sc.render.resolution_x, sc.render.resolution_y = WIDTH, WIDTH * 9 // 16
     f = sc.render.image_settings
-    f.file_format, f.color_mode, f.quality = "JPEG", "RGB", 84
+    f.file_format, f.color_mode, f.quality = "JPEG", "RGB", 76
     for n in range(FIRST, LAST + 1, STEP):
         t = n / FPS
         mother.pose(t)
