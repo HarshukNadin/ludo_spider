@@ -260,6 +260,9 @@ public class QuestionManagementController {
         } catch (IllegalArgumentException e) {
             view.showError(e.getMessage());
             return;
+        } catch (java.nio.charset.CharacterCodingException e) {
+            view.showError("This file is not saved as UTF-8. In Excel, save it as \"CSV UTF-8\" and import it again.");
+            return;
         } catch (IOException e) {
             view.showError("The file could not be read: " + e.getMessage());
             return;
