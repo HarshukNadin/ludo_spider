@@ -38,7 +38,7 @@ class PracticeControllerTest {
         progress.answered(all.get(0), false);
         progress.answered(all.get(1), false);
         PracticeView view = new PracticeView();
-        PracticeController c = new PracticeController(view, bank, progress, new Random(1));
+        PracticeController c = new PracticeController(view, bank, progress, new Model.Explanations(dir.resolve("none.csv")), new Random(1));
         c.open();
         assertEquals(1, c.getQuestion().getId());
         button(view, "A.").doClick(0);
@@ -54,9 +54,23 @@ class PracticeControllerTest {
     }
 
     @Test
+    void theAnswerComesWithItsReason() throws Exception {
+        Path csv = dir.resolve("q.csv"), why = dir.resolve("why.csv");
+        Files.writeString(csv, QuestionBank.HEADER + "\n1,EASY,Agile,One?,a,b,c,d,1\n");
+        Files.writeString(why, "question,answer,why\nOne?,a,It comes first.\n");
+        QuestionBank bank = new QuestionBank(csv);
+        bank.load();
+        PracticeView view = new PracticeView();
+        new PracticeController(view, bank, new Progress(dir.resolve("p.txt")), new Model.Explanations(why), new Random(1)).open();
+        assertFalse(view.getVerdict().contains("It comes first."));
+        button(view, "B.").doClick(0);
+        assertTrue(view.getVerdict().contains("The right answer is A. It comes first."), view.getVerdict());
+    }
+
+    @Test
     void anEmptyBankAsksNothing() {
         PracticeView view = new PracticeView();
-        PracticeController c = new PracticeController(view, new QuestionBank(dir.resolve("none.csv")), new Progress(dir.resolve("p.txt")), new Random(1));
+        PracticeController c = new PracticeController(view, new QuestionBank(dir.resolve("none.csv")), new Progress(dir.resolve("p.txt")), new Model.Explanations(dir.resolve("none.csv")), new Random(1));
         c.open();
         assertNull(c.getQuestion());
         button(view, "Next").doClick(0);

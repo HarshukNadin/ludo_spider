@@ -8,7 +8,9 @@ import java.util.List;
 import java.util.Map;
 import javax.swing.Timer;
 
+import Model.Advice;
 import Model.Chronicle;
+import Model.Explanations;
 import Model.ComputerPlayer;
 import Model.Game;
 import Model.GameEvent;
@@ -19,9 +21,11 @@ import Model.Piece;
 import Model.Progress;
 import Model.Player;
 import Model.Question;
+import Model.QueenMood;
 import Model.SavedGame;
 import Model.Vision;
 import View.GameView;
+import View.Settings;
 import View.Sound;
 import View.Speed;
 
@@ -43,6 +47,9 @@ public class GameController {
     private Progress progress;
     /** Writes the game down for the report at the end (CR-53). */
     private Chronicle chronicle;
+    private Explanations explanations;
+    private QueenMood mood = QueenMood.CALM;
+    private final Map<Player, Integer> advices = new HashMap<>();
     /** Spider Sense: how often each player may use it in a game, and how often it was used (CR-49). */
     static final int SENSES = 3;
     private final Map<Player, Integer> senses = new HashMap<>();
@@ -99,6 +106,7 @@ public class GameController {
         });
         view.onLeave(e -> leave());
         view.onSense(e -> sense());
+        view.onQueen(e -> askQueen());
         view.onAway(e -> stepAway());
         view.onClock(e -> restartClock());
     }
@@ -113,6 +121,22 @@ public class GameController {
         clock.stop();
         view.showSense(p, new Vision(game).tell(), SENSES - used - 1);
         restartClock();
+    }
+
+    /** The queen says which piece she would move (CR-57). */
+    private void askQueen() {
+        if (game == null || game.getPhase() != GamePhase.CHOOSING_PIECE || game.getCurrentPlayer().isComputer()) return;
+        Game g = game;
+        Player p = g.getCurrentPlayer();
+        int used = advices.getOrDefault(p, 0);
+        if (used >= SENSES) return;
+        advices.put(p, used + 1);
+        view.showAdvicesLeft(SENSES - used - 1);
+        Advice a = Advice.of(g);
+        clock.stop();
+        boolean move = view.showAdvice(p, a);
+        restartClock();
+        if (move && g == game && g.getPhase() == GamePhase.CHOOSING_PIECE && g.getCurrentPlayer() == p) byPerson(() -> g.move(a.piece()));
     }
 
     /** The computer plays for the current person until somebody clicks again; then they read what happened (CR-50). */
@@ -231,6 +255,9 @@ public class GameController {
         this.game = game;
         savedBefore = false;
         senses.clear();
+        advices.clear();
+        mood = QueenMood.CALM;
+        view.showMood(mood);
         meanwhile.clear();
         Speed.actionBy(false);
         // Two observers of the same game: the recorder saves it when it ends, the screen shows every event.
@@ -241,6 +268,7 @@ public class GameController {
         game.addListener(this::onGameChanged);
         view.clearLog();
         view.showSensesLeft(SENSES);
+        view.showAdvicesLeft(SENSES);
         view.render(game, firstMessage);
         restartClock();
         letComputerPlay();
@@ -335,7 +363,7 @@ public class GameController {
             case WAITING_FOR_ROLL -> g.roll();
             case NO_MOVE -> g.passTurn();
             case CHOOSING_PIECE -> g.move(computer.choosePiece(g));
-            case ANSWERING_QUESTION -> answer(g, computer.answer(g.getPendingQuestion(), g.getCurrentPlayer()));
+            case ANSWERING_QUESTION -> answer(g, computer.answer(g.getPendingQuestion(), g.getCurrentPlayer()), true);
             case CHOOSING_OPPONENT -> g.chooseOpponent(computer.chooseOpponent(g));
             default -> { }   // paused or over
         }
@@ -351,8 +379,16 @@ public class GameController {
 
     @SuppressWarnings("PMD.UnusedPrivateMethod") // used as this::onGameChanged, which PMD 7.7 does not see
     private void onGameChanged(Game g, GameEvent event) {
-        if (together == null) view.render(g, event.message());
-        else if (event.message() != null && !event.message().isBlank()) together.insert(0, event.message() + (together.isEmpty() ? "" : "\n\n"));
+        String text = event.message();
+        QueenMood now = g == game ? QueenMood.of(chronicle) : mood;
+        if (now != mood) {
+            if (text != null && (now == QueenMood.CALM || now.compareTo(mood) > 0)) text += " " + now.getSaid();
+            mood = now;
+            view.showMood(now);
+        }
+        if (g == game) view.showAdvicesLeft(SENSES - advices.getOrDefault(g.getCurrentPlayer(), 0));
+        if (together == null) view.render(g, text);
+        else if (text != null && !text.isBlank()) together.insert(0, text + (together.isEmpty() ? "" : "\n\n"));
         // Every change cancels a waiting automatic move, so it never moves for a later turn.
         autoMove.stop();
         if (g == game) {
@@ -389,20 +425,28 @@ public class GameController {
     private void ask(Game g) {
         Question q = g.getPendingQuestion();
         if (q == null) return;
-        answer(g, view.askQuestion(q));
+        int given = view.askQuestion(q);
+        if (explanations != null && Settings.WHY.isOn()) {
+            view.playSound(q.isCorrect(given) ? Sound.Effect.RIGHT : Sound.Effect.WRONG);
+            view.explain(q, given, explanations.of(q));
+            answer(g, given, false);
+        } else answer(g, given, true);
     }
+
+    /** @param explanations why the answers are right; without them nothing is explained */
+    void setExplanations(Explanations explanations) { this.explanations = explanations; }
 
     /** @param progress counts the answers and games of the people */
     void setProgress(Progress progress) { this.progress = progress; }
 
-    private void answer(Game g, int answer) {
+    private void answer(Game g, int answer, boolean sound) {
         if (progress != null && !g.getCurrentPlayer().isComputer())
             try {
                 progress.answered(g.getPendingQuestion(), g.getPendingQuestion().isCorrect(answer));
             } catch (IOException e) {
                 view.showMessage("Your progress could not be saved: " + e.getMessage());
             }
-        view.playSound(g.getPendingQuestion().isCorrect(answer) ? Sound.Effect.RIGHT : Sound.Effect.WRONG);
+        if (sound) view.playSound(g.getPendingQuestion().isCorrect(answer) ? Sound.Effect.RIGHT : Sound.Effect.WRONG);
         g.answerQuestion(answer);
     }
 

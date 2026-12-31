@@ -255,6 +255,12 @@ public class BoardPanel extends JPanel {
 
     // ---------- What the 3D board draws (CR-35) ----------
 
+    /** @param p the queen looks at this piece */
+    void pointAt(Piece p) { if (board3d != null) board3d.pointAt(p.getOwner().getColor(), p.getNumber()); }
+
+    /** @param m how the queen feels now */
+    void setMood(Model.QueenMood m) { if (board3d != null) board3d.setMood(m.ordinal()); }
+
     /** @return true if the board is the 3D one, where the camera can come closer */
     public boolean canZoom() { return board3d != null; }
 

@@ -216,6 +216,25 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR55-1 | The choices are still there after a restart | FR-1.15 | SettingsTest | Pass |
 | CR55-2 | Color letters stand beside the numbers | FR-1.15 | Seen in the real window: R1 to B4 | Pass |
 
+## Explanations (T-24.17)
+
+| ID | What was checked | Requirement | Result | Status |
+|---|---|---|---|---|
+| CR56-1 | All 70 questions of the game have an explanation that fits the window | FR-4.11 | Automatic test | Pass |
+| CR56-2 | A changed question or another right answer hides the old explanation | FR-4.11 | Automatic test | Pass |
+| CR56-3 | Without the file, or with a broken one, the game goes on and only names the right answer | FR-4.11 | Automatic test | Pass |
+| CR56-4 | The practice shows the reason only after the answer | FR-4.11, FR-6.09 | Automatic test | Pass |
+
+## The queen's advice and mood (T-24.17)
+
+| ID | What was checked | Requirement | Result | Status |
+|---|---|---|---|---|
+| CR57-1 | The advice names a capture, the way out of the castle and the way home | FR-5.22 | AdviceTest | Pass |
+| CR57-2 | The advice is always a legal move, and asking changes nothing in the game | FR-5.22 | AdviceTest, 6 games on Hard | Pass |
+| CR57-3 | The button is there only while a person has a choice of pieces | FR-5.22 | Seen in the real window | Pass |
+| CR58-1 | Captures make her angry step by step, and 30 quiet events calm her | FR-5.23 | AdviceTest | Pass |
+| CR58-2 | The red light under her grows with her anger | FR-5.23 | Seen in the real window | Pass |
+
 ## Unusual input (T-24.8)
 
 Every limit in the SRS was tried at its edge, one below and one above it, and with input nobody expects. The limits themselves held; these cases did not, and were fixed.

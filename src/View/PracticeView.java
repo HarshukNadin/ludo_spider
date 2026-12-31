@@ -128,10 +128,12 @@ public class PracticeView extends JPanel {
     /**
      * @param q      the question
      * @param chosen the answer, 1 to 4
+     * @param why    why the right answer is right, or an empty text
      */
-    public void showAnswer(Question q, int chosen) {
+    public void showAnswer(Question q, int chosen, String why) {
         boolean right = q.isCorrect(chosen);
-        verdict.setText(right ? "Right!" : "Not this one. The right answer is " + (char) ('A' + q.getCorrectAnswer() - 1) + ".");
+        String said = right ? "Right!" : "Not this one. The right answer is " + (char) ('A' + q.getCorrectAnswer() - 1) + ".";
+        verdict.setText(why.isEmpty() ? said : wide(said + " " + why, 330));
         verdict.setForeground(right ? Frame.GOLD_LIGHT : Theme.ERROR);
         for (int i = 0; i < 4; i++) {
             if (i + 1 == q.getCorrectAnswer()) answers[i].setForeground(Frame.GOLD_LIGHT);
@@ -164,8 +166,8 @@ public class PracticeView extends JPanel {
     /** @param why what could not be saved */
     public void showError(String why) { left.setText(why); }
 
-    /** @return the sentence after an answer, for tests */
-    String getVerdict() { return verdict.getText(); }
+    /** @return the sentence after an answer */
+    public String getVerdict() { return verdict.getText(); }
 
     /** @param l gets the answer, 1 to 4 */
     public void onAnswer(IntConsumer l) { onAnswer = l; }

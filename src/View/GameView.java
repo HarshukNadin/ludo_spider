@@ -99,6 +99,11 @@ public class GameView extends JPanel {
     private final JButton speed = Theme.secondary(" ");
     /** Spider Sense (CR-49), Step away (CR-50) and the turn clock (CR-51). */
     private final JButton sense = Theme.secondary("Spider Sense"), away = Theme.secondary("Step away"), clock = Theme.secondary("Clock: off");
+    /** Ask the queen (CR-57); it takes the place of Spider Sense while a piece is chosen. */
+    private final JButton queen = Theme.secondary("Ask queen");
+    private final java.awt.CardLayout helps = new java.awt.CardLayout();
+    private final JPanel help = new JPanel(helps);
+    private int advicesLeft;
     private static final int[] CLOCKS = {0, 30, 60};
     private int clockAt;
     private int sensesLeft;
@@ -167,12 +172,18 @@ public class GameView extends JPanel {
         });
         computers.setVisible(false);
         JPanel helpers = transparent(new GridLayout(1, 3, 6, 0));
-        for (JButton b : List.of(sense, away, clock)) {
+        help.setOpaque(false);
+        help.add(sense, "sense");
+        help.add(queen, "queen");
+        helpers.add(help);
+        for (JButton b : List.of(sense, queen, away, clock)) {
             b.setFont(Theme.SMALL);
             b.setBorder(BorderFactory.createEmptyBorder(6, 4, 6, 4));
-            helpers.add(b);
         }
+        helpers.add(away);
+        helpers.add(clock);
         sense.setToolTipText("The chances of your next roll, three times in a game (V)");
+        queen.setToolTipText("Which piece the queen would move and why, three times in a game (Q)");
         away.setToolTipText("The computer plays for you until you are back (A)");
         clock.setToolTipText("How long an action may take: no limit, 30 or 60 seconds (T)");
         clock.addActionListener(e -> clockAt = (clockAt + 1) % CLOCKS.length);
@@ -211,6 +222,7 @@ public class GameView extends JPanel {
         key("S", speed);
         key("C", computers);
         key("V", sense);
+        key("Q", queen);
         key("A", away);
         key("T", clock);
         for (String s : List.of("typed +", "typed =")) key(s, closer);
@@ -376,6 +388,8 @@ public class GameView extends JPanel {
         away.setText(gone ? "I'm back" : "Step away");
         away.setEnabled(gone || !over && !paused && !robot && phase != GamePhase.ANSWERING_QUESTION);
         sense.setEnabled(!paused && !robot && phase == GamePhase.WAITING_FOR_ROLL && sensesLeft > 0);
+        helps.show(help, phase == GamePhase.CHOOSING_PIECE && !robot ? "queen" : "sense");
+        queen.setEnabled(!paused && !robot && movable.size() > 1 && advicesLeft > 0);
         computerPlays.setVisible(watching);
         roll.setVisible(!watching && !paused && phase != GamePhase.CHOOSING_PIECE && phase != GamePhase.NO_MOVE);
         next.setVisible(!watching && phase == GamePhase.NO_MOVE);
@@ -513,6 +527,8 @@ public class GameView extends JPanel {
 
     /** @param l runs when Spider Sense is clicked */
     public void onSense(ActionListener l) { sense.addActionListener(l); }
+    /** @param l runs when Ask the queen is clicked */
+    public void onQueen(ActionListener l) { queen.addActionListener(l); }
     /** @param l runs when Step away or I'm back is clicked */
     public void onAway(ActionListener l) { away.addActionListener(l); }
     /** @param l runs when the turn clock was changed; Swing calls the last listener first, so it runs after the change */
@@ -547,6 +563,28 @@ public class GameView extends JPanel {
         sense.setText("Sense (" + left + ")");
         if (left <= 0) sense.setEnabled(false);
     }
+
+    /** @param left how often the current player can still ask the queen */
+    public void showAdvicesLeft(int left) {
+        advicesLeft = left;
+        queen.setText("Queen (" + left + ")");
+        if (left <= 0) queen.setEnabled(false);
+    }
+
+    /**
+     * Shows what the queen would do (CR-57).
+     *
+     * @param p the player who asked
+     * @param a her advice
+     * @return true if the player wants to do it at once
+     */
+    public boolean showAdvice(Player p, Model.Advice a) {
+        board.pointAt(a.piece());
+        return Dialogs.ask(this, "The queen says", p.getName() + ", move piece " + a.piece().getNumber() + ": " + a.why() + ".", "Move it", "I decide myself") == 0;
+    }
+
+    /** @param m the mood of the mother spider (CR-58) */
+    public void showMood(Model.QueenMood m) { board.setMood(m); }
 
     /**
      * Shows what Spider Sense found (CR-49).
@@ -601,6 +639,23 @@ public class GameView extends JPanel {
         ((javax.swing.Timer) panel.getClientProperty(COUNTDOWN)).start();
         dialog.setVisible(true);
         return chosen[0];
+    }
+
+    /**
+     * Shows the right answer and the reason for it (CR-56).
+     *
+     * @param q      the question that was answered
+     * @param answer the given answer, or {@link Game#TIME_UP}
+     * @param why    the reason, or an empty text
+     */
+    public void explain(Question q, int answer, String why) {
+        String title = q.isCorrect(answer) ? "Right!" : answer == Game.TIME_UP ? "The time is up" : "Not this one";
+        Dialogs.ask(this, title, explanation(q, why), "Go on");
+    }
+
+    static String explanation(Question q, String why) {
+        int n = q.getCorrectAnswer();
+        return "The answer is " + (char) ('A' + n - 1) + ": " + q.getAnswers().get(n - 1) + (why.isEmpty() ? "" : "\n\n" + why);
     }
 
     /** Client property of the question panel that holds its countdown timer. */

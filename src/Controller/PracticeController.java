@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Random;
 
+import Model.Explanations;
 import Model.Progress;
 import Model.Question;
 import Model.QuestionBank;
@@ -14,6 +15,7 @@ public class PracticeController {
     private final PracticeView view;
     private final QuestionBank bank;
     private final Progress progress;
+    private final Explanations explanations;
     private final Random random;
     private Question now;
     private boolean answered;
@@ -22,12 +24,14 @@ public class PracticeController {
      * @param view     the practice screen
      * @param bank     all questions
      * @param progress what was learned until now
+     * @param explanations why the answers are right
      * @param random   chooses between equally good questions
      */
-    public PracticeController(PracticeView view, QuestionBank bank, Progress progress, Random random) {
+    public PracticeController(PracticeView view, QuestionBank bank, Progress progress, Explanations explanations, Random random) {
         this.view = view;
         this.bank = bank;
         this.progress = progress;
+        this.explanations = explanations;
         this.random = random;
         view.onAnswer(n -> answer(n));
         view.onNext(e -> next());
@@ -61,7 +65,7 @@ public class PracticeController {
     private void answer(int n) {
         if (now == null || answered) return;
         answered = true;
-        view.showAnswer(now, n);
+        view.showAnswer(now, n, explanations.of(now));
         try {
             progress.answered(now, now.isCorrect(n));
         } catch (IOException e) {
