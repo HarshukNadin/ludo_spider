@@ -108,8 +108,8 @@ final class Board3D {
     private static final long JUMP_MS = 460, ROLL_MS = 950, FLY_MS = 900;
     /** Everything stands still this long when the queen hits, so the eye can see the blow. */
     private static final double HIT_MS = 70;
-    /** The queen lands after LEAP_MS, has the spider after GRAB_MS and lifts it, holds it up, and lets go after THROW_MS. */
-    private static final long LEAP_MS = 480, LIFTED_MS = 1020, SWING_MS = 1380, THROW_MS = 1540;
+    /** The queen has turned to the spider after TURN_MS, shoots after SHOOT_MS and hits after GRAB_MS; it is up after LIFTED_MS, and she lets go after THROW_MS. */
+    private static final long TURN_MS = 260, SHOOT_MS = 380, LIFTED_MS = 1000, THROW_MS = 1540;
     /** The capture sound has its strike at this moment. */
     static final int GRAB_MS = 640;
     /** A thrown spider touches the ground at these times, after flying this high, with this part of its way left. */
@@ -118,8 +118,6 @@ final class Board3D {
     private static final double[] DIE_TIMES = {0.32, 0.69, 0.90, 1}, DIE_HEIGHTS = {3.4, 1.15, 0.32, 0.07}, DIE_LEFT = {0.44, 0.15, 0.035, 0};
     /** From the throw to the moment the spider hits the ground; the slam is heard then. */
     static final int SLAM_MS = (int) (FLY_MS * FLY_TIMES[0]);
-    /** How far from the captured spider she lands. */
-    private static final double REACH = 3.1;
     /** Where the stone lanterns stand, as in tools/blender/dark.py: x and z. */
     private static final double[][] LANTERNS = {{-12.2, 9.5}, {-12.6, -6}, {13, -5}};
     /** Black spiders that hang on their threads over the edge of the light: x, z, height and size. */
@@ -225,7 +223,7 @@ final class Board3D {
         dice = new Dice();
         queen = new Queen();
         // The light was worked out in Blender and is part of the pictures, so every color is drawn as it is.
-        Group all = new Group(dice.daylight(), board, dice.node, queen.node, pieces, puffs.node, life.mist, life.embers, life.halos, burst.node, dice.air);
+        Group all = new Group(dice.daylight(), board, dice.node, queen.node, pieces, queen.silk, puffs.node, life.mist, life.embers, life.halos, burst.node, dice.air);
         scene = new SubScene(all, 600, 600, true, GameWindow.isFine() ? SceneAntialiasing.DISABLED : SceneAntialiasing.BALANCED);
         scene.setFill(Color.TRANSPARENT);
         drama = new Drama(scene);
@@ -1316,17 +1314,24 @@ final class Board3D {
         private final Translate lift = new Translate();
         private final Scale shape = new Scale(1, 1, 1);
         private final Motion.Spring bounce = new Motion.Spring(2.7, 0.27);
-        private boolean landed, onLegs;
+        private boolean onLegs;
         private final Motion.Blend blend = new Motion.Blend();
         private final Group legs = new Group(), stillLegs = new Group();
         private final Deque<Spider> waiting = new ArrayDeque<>();
         private Spider victim;
-        private boolean away, struck;
+        private boolean struck;
+        /** The thread from her front legs to the net, and the net: flat while it flies, around the spider when it has it. */
+        private final Group silk = new Group(), net = new Group(), wrap = new Group();
+        private final Cylinder thread = new Cylinder(0.05, 1, 6);
+        private final Translate threadAt = new Translate(), netAt = new Translate();
+        private final Rotate threadTurn = new Rotate(), netTurn = new Rotate(0, Rotate.Y_AXIS), netSpin = new Rotate(0, Rotate.Y_AXIS);
+        private final Scale netSize = new Scale(1, 1, 1);
+        private double caughtX, caughtZ;
         /** She breathes around the place where her legs meet her body. */
         private final Scale breath = new Scale(1, 1, 1, 0, -0.22, 0.1);
         /** Where she looks between the captures, and how long she has lifted her front legs, or -1. */
         private double watch = WATCH, threat = -1, stride;
-        private double done, fromX, fromY, fromZ, toX, toY, toZ, fromTurn, toTurn, throwTurn;
+        private double done, fromTurn, toTurn;
 
         Queen() {
             PhongMaterial up = skin("queen_upper_skin"), low = skin("queen_lower_skin");
@@ -1340,6 +1345,21 @@ final class Board3D {
             node.getChildren().addAll(shade, lying(spiderShadow, 1.25, 1.4, new Translate(0.6 * CAST_X, -0.005, 0.6 * CAST_Z)), body);
             node.getTransforms().addAll(at, heading, new Scale(SIZE, SIZE, SIZE));
             node.setMouseTransparent(true);   // she never gets in the way of choosing a spider
+            thread.setMaterial(paint(SILK));
+            thread.getTransforms().addAll(threadAt, threadTurn);
+            for (int i = 0; i < 3; i++) {
+                MeshView v = new Drawing().flat(models.get("web_small"), SILK).view();
+                v.getTransforms().addAll(new Rotate(60 * i, Rotate.Y_AXIS), new Rotate(90, Rotate.X_AXIS));
+                wrap.getChildren().add(v);
+            }
+            MeshView open = new Drawing().flat(models.get("web_small"), SILK).view();
+            open.setCullFace(CullFace.NONE);
+            wrap.getChildren().forEach(n -> ((MeshView) n).setCullFace(CullFace.NONE));
+            net.getChildren().addAll(open, wrap);
+            net.getTransforms().addAll(netAt, netTurn, netSpin, netSize);
+            silk.getChildren().addAll(thread, net);
+            silk.setMouseTransparent(true);
+            silk.setVisible(false);
         }
 
         /** Puts her on her place behind the board at once. */
@@ -1347,7 +1367,7 @@ final class Board3D {
             waiting.clear();
             drama.stop();
             victim = null;
-            away = false;
+            silk.setVisible(false);
             at.setX(half + OUT_X);
             at.setY(FLOOR * half / 7.5);
             at.setZ(half + OUT_Z);
@@ -1384,7 +1404,7 @@ final class Board3D {
             breath.setX(1 + 0.022 * b);
             breath.setY(1 + 0.035 * b);
             breath.setZ(1 + 0.012 * b);
-            if (victim != null || away) {
+            if (victim != null) {
                 threat = -1;
                 return;
             }
@@ -1442,139 +1462,129 @@ final class Board3D {
         boolean tick(double ms) {
             boolean swings = bounce.tick(ms);
             if (swings) form(0);
-            if (victim == null && !away) {
+            if (victim == null) {
                 victim = waiting.poll();
                 if (victim == null) return swings;
-                if (victim.held) leapTo(victim);
+                if (victim.held) aim(victim);
                 else victim = null;
                 return true;
             }
             done += ms;
-            if (victim != null) {
-                attack();
-                return true;
-            }
-            double k = Math.min(1, done / LEAP_MS);
-            move(k);
-            if (k >= 1) {
-                away = false;
-                still();
-                land(0.5);
-            }
+            attack();
             return true;
         }
 
-        private void leapTo(Spider s) {
-            Hop home = s.way.peek();
-            double hx = home == null ? 0 : home.x, hz = home == null ? 0 : home.z;
-            double dx = hx - s.at.getX(), dz = hz - s.at.getZ(), far = Math.max(0.01, Math.hypot(dx, dz));
-            // She lands on the far side of the spider, so she throws it straight to its castle.
-            start(s.at.getX() - dx / far * REACH, 0, s.at.getZ() - dz / far * REACH);
-            throwTurn = Math.toDegrees(Math.atan2(dx, dz));
+        /** She stays in her corner and only turns to the spider. */
+        private void aim(Spider s) {
+            caughtX = s.at.getX();
+            caughtZ = s.at.getZ();
+            fromTurn = heading.getAngle();
+            toTurn = fromTurn + Math.IEEEremainder(Math.toDegrees(Math.atan2(caughtX - at.getX(), caughtZ - at.getZ())) - fromTurn, 360);
+            done = 0;
+            threat = -1;
             struck = false;
-            landed = false;
-            view.follow(s.at.getX(), s.at.getZ());
+            still();
+            move(true);
+            view.both(caughtX, caughtZ);
             drama.tension(true);
         }
 
-        private void start(double x, double y, double z) {
-            fromX = at.getX();
-            fromY = at.getY();
-            fromZ = at.getZ();
-            toX = x;
-            toY = y;
-            toZ = z;
-            fromTurn = heading.getAngle();
-            toTurn = fromTurn + Math.IEEEremainder(Math.toDegrees(Math.atan2(x - fromX, z - fromZ)) - fromTurn, 360);
-            done = 0;
-            away = true;
-            threat = -1;
-            still();
-            move(true);
-        }
-
-        /** She crouches, shoots off, folds her legs in the air and reaches for the ground before she lands. */
-        private void move(double k) {
-            double crouch = 0.27, t = Math.max(0, (k - crouch) / (1 - crouch)), up = 4 * t * (1 - t);
-            at.setX(fromX + (toX - fromX) * t);
-            at.setY(fromY + (toY - fromY) * t);
-            at.setZ(fromZ + (toZ - fromZ) * t);
-            lift.setY(-3.0 * up / SIZE);
-            shade.setScaleX(1 - 0.35 * up);
-            shade.setScaleZ(1 - 0.35 * up);
-            // She turns to where she leaps, and on the way to where she will look next.
-            double look = victim == null ? WATCH : throwTurn;
-            double end = toTurn + Math.IEEEremainder(look - toTurn, 360);
-            heading.setAngle(t == 0 ? fromTurn + (toTurn - fromTurn) * Motion.soft(k / crouch) : toTurn + (end - toTurn) * Motion.soft((t - 0.15) / 0.75));
-            double down = Motion.soft(k / crouch);
-            form(t == 0 ? 0.24 * down : 0.24 - 0.42 * Motion.soft(t * 5) + 0.16 * t);
-            rear.setAngle(t == 0 ? -5 * down : 17 * (1 - t) - 9 * t);
-            double fold = Math.sin(Math.PI * Math.min(1, t * 1.15)), forward = Motion.soft((t - 0.55) / 0.4) * (t < 1 ? 1 : 0);
-            for (int i = 0; i < raise.size(); i++) {
-                boolean front = i % 4 < 2;
-                raise.get(i).setAngle(-26 * fold);
-                knees.get(i).setAngle(30 * fold * (1 - forward));
-                swing.get(i).setAngle((i < 4 ? 1 : -1) * (front ? 26 : 10) * (forward - 0.8 * fold * (1 - forward)));
-            }
-        }
-
-        private void land(double hard) {
-            bounce.push(0.30 * hard);
-            view.shake(0.45 * hard);
-            for (int i = 0; i < 3; i++) puffs.at(at.getX() + 1.5 * Math.cos(2.1 * i + 0.5), at.getZ() + 1.5 * Math.sin(2.1 * i + 0.5), 1.7 * hard);
-        }
-
-        /** Leap, take it, lift it up, hiss, throw it, and leave. */
+        /** Turn, shoot the net, catch, lift the spider on the thread, swing it around and throw it. */
         private void attack() {
-            if (done < LEAP_MS) {
-                move(done / LEAP_MS);
+            double turned = part(0, TURN_MS), way = Math.toRadians(toTurn);
+            heading.setAngle(fromTurn + (toTurn - fromTurn) * Motion.soft(turned));
+            if (done < SHOOT_MS) {
+                // She rears up and takes aim.
+                if (turned < 1) {
+                    stride += 0.012 * Math.min(4, Math.abs(toTurn - fromTurn) / 12);
+                    step(0.6, Math.signum(toTurn - fromTurn));
+                }
+                pose(0.95 * Motion.soft(part(TURN_MS * 0.5, SHOOT_MS)), 0);
                 return;
             }
-            if (!landed) {
-                landed = true;
-                move(1);
-                raise.forEach(l -> l.setAngle(0));
-                swing.forEach(l -> l.setAngle(0));
-                knees.forEach(l -> l.setAngle(0));
-                blend.cut(90);
-                land(1);
-            }
-            heading.setAngle(throwTurn);
-            form(0);
+            double hx = at.getX() + 2.3 * Math.sin(way), hy = at.getY() - 3.1, hz = at.getZ() + 2.3 * Math.cos(way);
             if (done < GRAB_MS) {
-                double k = part(LEAP_MS, GRAB_MS);
-                pose(0.7 * Math.sin(Math.PI * Math.min(1, 1.2 * k)) - 0.62 * k * k * k, 0);
+                double k = part(SHOOT_MS, GRAB_MS), fly = k * (2 - k);
+                if (!silk.isVisible()) {
+                    silk.setVisible(true);
+                    wrap.setVisible(false);
+                    net.getChildren().get(0).setVisible(true);
+                    bounce.push(0.16);
+                }
+                pose(0.95 - 1.55 * Motion.soft(k * 2.5), 0);
+                net(hx + (caughtX - hx) * fly, hy + (-0.4 - hy) * fly - 1.6 * Math.sin(Math.PI * k), hz + (caughtZ - hz) * fly, 0.6 + 3 * k, 540 * k);
+                thread(hx, hy, hz, 1);
                 return;
             }
             if (!struck) {
                 struck = true;
-                view.shake(0.5);
-                puffs.at(victim.at.getX(), victim.at.getZ(), 1);
+                wrap.setVisible(true);
+                net.getChildren().get(0).setVisible(false);
+                view.shake(0.6);
+                puffs.at(caughtX, caughtZ, 1.2);
+                burst.glow(caughtX, caughtZ);
                 bounce.push(-0.10);
             }
             if (done < THROW_MS) {
-                double up = Motion.soft(part(GRAB_MS, LIFTED_MS)), out = Math.pow(part(SWING_MS, THROW_MS), 2), hiss = up * (1 - out) * Math.sin(done * 0.11);
-                pose(-0.62 + 1.62 * up - 1.7 * out + 0.03 * hiss, up);
-                double ahead = REACH - 0.75 * up + 1.0 * out, turn = Math.toRadians(throwTurn);
-                victim.carry(at.getX() + ahead * Math.sin(turn), 3.3 * up - 0.9 * out + 0.05 * hiss, at.getZ() + ahead * Math.cos(turn));
+                // Up on the thread, then around in a circle that gets wider and faster, and away.
+                double up = Motion.soft(part(GRAB_MS, LIFTED_MS)), k = part(LIFTED_MS - 120, THROW_MS), round = 2 * Math.PI * k * k, wide = 1.5 * Math.sin(Math.PI * k);
+                double x = caughtX + wide * Math.sin(round + way), high = 3.2 * up + 0.7 * k, z = caughtZ + wide * Math.cos(round + way), wriggle = up * (1 - k) * Math.sin(done * 0.09);
+                pose(-0.6 + 1.5 * up - 0.5 * Math.sin(round), up);
+                victim.carry(x + 0.06 * wriggle, high, z);
+                net(x + 0.06 * wriggle, -high - 0.35, z, 2.3 + 0.08 * wriggle, 14 * wriggle + 360 * k * k);
+                thread(hx, hy, hz, 1);
                 return;
             }
+            double after = part(THROW_MS, THROW_MS + 320);
             if (victim.carried) {
                 Hop home = victim.way.peek();
-                if (home != null) view.follow(home.x, home.z);
+                if (home != null) view.both(home.x, home.z);
                 victim.letGo();
+                wrap.setVisible(false);
+                net.getChildren().get(0).setVisible(true);
                 Sound.playFor(Sound.Effect.SLAM, SLAM_MS);
+                bounce.push(0.14);
             }
-            double after = part(THROW_MS, THROW_MS + 300);
-            pose(-0.7 * (1 - Motion.soft(after)), 1 - after);
+            // The net opens and she draws it in again.
+            pose(0.4 * (1 - Motion.soft(after)), 1 - after);
+            if (after < 1) {
+                double back = after * after, x0 = netAt.getX(), y0 = netAt.getY(), z0 = netAt.getZ();
+                net(x0 + (hx - x0) * back, y0 + (hy - y0) * back, z0 + (hz - z0) * back, 2.8 * (1 - after), 14);
+                thread(hx, hy, hz, 1 - after);
+            } else silk.setVisible(false);
             if (done >= THROW_MS + FLY_MS) {
                 victim = null;
+                still();
                 if (waiting.isEmpty()) {
                     view.release();
                     drama.tension(false);
-                    start(half + OUT_X, FLOOR * half / 7.5, half + OUT_Z);
-                } else away = false;
+                }
             }
+        }
+
+        private void net(double x, double y, double z, double size, double spin) {
+            netAt.setX(x);
+            netAt.setY(y);
+            netAt.setZ(z);
+            netTurn.setAngle(toTurn);
+            netSpin.setAngle(spin);
+            netSize.setX(size);
+            netSize.setY(size);
+            netSize.setZ(size);
+        }
+
+        /** Draws the thread from her front legs to the net. @param thick 1, or less while it goes away */
+        private void thread(double x, double y, double z, double thick) {
+            Point3D from = new Point3D(x, y, z), way = new Point3D(netAt.getX(), netAt.getY(), netAt.getZ()).subtract(from), up = new Point3D(0, 1, 0);
+            double far = Math.max(0.01, way.magnitude());
+            Point3D axis = up.crossProduct(way), middle = from.add(way.multiply(0.5));
+            thread.setHeight(far);
+            thread.setRadius(0.05 * Math.max(0.05, thick));
+            threadAt.setX(middle.getX());
+            threadAt.setY(middle.getY());
+            threadAt.setZ(middle.getZ());
+            threadTurn.setAxis(axis.magnitude() < 1e-6 ? Rotate.X_AXIS : axis);
+            threadTurn.setAngle(up.angle(way));
         }
 
         /** @return how much of the time between two moments of the capture is over, 0 to 1 */
@@ -1655,7 +1665,7 @@ final class Board3D {
 
         /** Comes closer for a moment, by itself. */
         void glance(double wx, double wz) {
-            if (preview || queen.victim != null || queen.away) return;
+            if (preview || queen.victim != null) return;
             follow(wx, wz);
             glance = GLANCE_MS;
         }
@@ -1682,6 +1692,14 @@ final class Board3D {
             toNear = 0.84;
             glance = 0;
             accompany(wx, wz);
+        }
+
+        /** Looks at a spider that is caught, but from so far that the queen in her corner can be seen too. */
+        void both(double wx, double wz) {
+            follow(wx, wz);
+            toX = 0.12 * wx + 0.5;
+            toZ = 0.12 * wz + 1.1;
+            toNear = 1;
         }
 
         void release() {
