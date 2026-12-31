@@ -154,6 +154,21 @@ programs played the game on all three levels, measured it and took pictures of t
 | QA-1 | On a computer set to Turkish, Medium games and questions load, and "ALI" and "Ali" count as the same name | `LocaleTest` (fails on the code before PR #94) | Pass |
 | QA-2 | Every pull request and every change on `main` builds the jar, runs all JUnit tests and runs PMD | `.github/workflows/ci.yml`; green on #94 to #99 | Pass |
 
+## Unusual input (T-24.8)
+
+Every limit in the SRS was tried at its edge, one below and one above it, and with input nobody expects. The limits themselves held; these cases did not, and were fixed.
+
+| ID | What was tried | Requirement | Result | Status |
+|---|---|---|---|---|
+| IN-1 | Names with vowel marks (Arabic shadda, Hebrew niqqud, Hindi) | FR-1.04 | Failed first: refused, although letters of any language are allowed; fixed. `SetupValidationTest` | Pass |
+| IN-2 | A fraction or an emoji in a name, and a mark without a letter | FR-1.04 | Failed first: the fraction counted as a digit; fixed. `SetupValidationTest` | Pass |
+| IN-3 | The same name with an accent typed in two ways | FR-1.04 | Failed first: two players could have the same name; fixed. `SetupValidationTest` | Pass |
+| IN-4 | 15 and 16 rare letters, which Java stores in two places each | FR-1.04 | Failed first: 8 letters were already too long; fixed. `SetupValidationTest` | Pass |
+| IN-5 | The widest names, 15 times W, Hebrew and Arabic, on the setup, game, end, history and statistics screens | FR-1.04 | Failed first: the end screen, the turn card and the list of players cut them; fixed. The history list still shortens them. `DialogsTest`, pictures | Pass |
+| IN-6 | A computer set to Arabic or Persian writes the game time | FR-5.04 | Failed first: Arabic digits in the CSV file; fixed. `HistoryFileTest` | Pass |
+| IN-7 | A question of 300 characters and answers of 100 without a single space | FR-6.06 | Failed first: a window up to 5829 pixels wide; fixed. `DialogsTest` | Pass |
+| IN-8 | Import of a question file that is not saved as UTF-8 | FR-6.13 | Failed first: a technical message; now it says how to save the file. `QuestionManagementControllerTest` | Pass |
+
 ## Regression
 
 The checks of Iterations 1 to 3 were run again through their JUnit tests: all 355 tests pass on `main`

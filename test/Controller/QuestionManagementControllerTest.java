@@ -256,4 +256,15 @@ class QuestionManagementControllerTest {
         assertEquals("Nothing was imported.", view.getStatus());
         assertEquals(30, view.getRowCount());
     }
+
+    @Test
+    void aFileThatIsNotUtf8IsExplained() throws Exception {
+        java.nio.file.Path file = java.nio.file.Files.createTempFile("questions", ".csv");
+        java.nio.file.Files.write(file, (Model.QuestionBank.HEADER + "\n1,easy,QA,\u05e9\u05dc\u05d5\u05dd,a,b,c,d,1\n").getBytes("windows-1255"));
+        view.setFileChooser(save -> file);
+        controller.importQuestions();
+        assertTrue(view.getError().contains("UTF-8"), view.getError());
+        assertEquals(30, view.getRowCount());
+        java.nio.file.Files.delete(file);
+    }
 }

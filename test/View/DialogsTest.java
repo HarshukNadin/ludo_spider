@@ -48,4 +48,39 @@ class DialogsTest {
             assertEquals(46f, title.getFont().getSize2D());
         }
     }
+
+    @Test
+    void theLongestQuestionFitsOnTheSmallestScreen() {
+        String text = "W".repeat(300), answer = "W".repeat(99);
+        for (Model.Question q : List.of(
+                new Model.Question(1, Model.Difficulty.HARD, "T".repeat(200), text, List.of(answer + 1, answer + 2, answer + 3, answer + 4), 1),
+                new Model.Question(1, Model.Difficulty.HARD, "QA", "Which way is best? ".repeat(15), List.of("a", "b", "c", "d"), 1))) {
+            java.awt.Dimension d = GameView.questionPanel(q, n -> { }).getPreferredSize();
+            assertTrue(d.width <= 1280 && d.height <= 690, d.toString());
+        }
+    }
+
+    @Test
+    void onlyWordsLongerThanALineAreCut() {
+        assertEquals("Which responsibilities does it have?", Theme.breakable("Which responsibilities does it have?", Theme.BODY, 200));
+        String cut = Theme.breakable("W".repeat(40), Theme.BODY, 200);
+        assertTrue(cut.contains("\n"));
+        assertEquals("W".repeat(40), cut.replace("\n", ""));
+    }
+
+    @Test
+    void anEnglishLineWithAHebrewNameStillGoesFromLeftToRight() {
+        assertEquals("Dana has 4", Theme.english("Dana has 4"));
+        assertTrue(new java.text.Bidi(Theme.english("\u05e0\u05d3\u05d9\u05df has 4"), java.text.Bidi.DIRECTION_DEFAULT_LEFT_TO_RIGHT).baseIsLeftToRight());
+    }
+
+    @Test
+    void theWidestNameIsMadeSmallerUntilItFits() {
+        javax.swing.JLabel wide = Theme.label("W".repeat(15), Theme.TITLE, Theme.TEXT), normal = Theme.label("Dana", Theme.TITLE, Theme.TEXT);
+        float size = normal.getFont().getSize2D();
+        Theme.fit(wide, 250);
+        Theme.fit(normal, 250);
+        assertTrue(wide.getFontMetrics(wide.getFont()).stringWidth(wide.getText()) <= 256);
+        assertEquals(size, normal.getFont().getSize2D());
+    }
 }

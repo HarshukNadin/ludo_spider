@@ -83,6 +83,7 @@ public class EndView extends JPanel {
     public void show(Game game, GameRecord record, String error) {
         List<Player> order = game.getFinishOrder();
         winner.setText(order.isEmpty() ? "No winner" : order.get(0).getName() + " wins!");
+        Theme.fit(winner, 470);
         champion.show(order.isEmpty() ? null : Colors.of(order.get(0).getColor()));
         String level = game.getDifficulty().csvName();
         details.setText(Character.toUpperCase(level.charAt(0)) + level.substring(1) + " board, game time "

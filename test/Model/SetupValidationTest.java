@@ -73,4 +73,32 @@ class SetupValidationTest {
                 Arrays.asList(PlayerColor.RED, PlayerColor.BLUE, PlayerColor.RED, null));
         assertTrue(v.isValid());
     }
+
+    @Test
+    void lettersWithVowelMarksAreLettersToo() {
+        for (String name : List.of("\u0645\u062d\u0645\u0651\u062f", "\u05e0\u05b8\u05d3\u05b4\u05d9\u05df", "\u092a\u094d\u0930\u093f\u092f\u093e"))
+            assertNull(check(name, "David").getNameError(0), name);
+        assertNotNull(check("\u0301", "David").getNameError(0), "a mark without a letter");
+    }
+
+    @Test
+    void aFractionIsNotADigitAndEmojiAreNotLetters() {
+        assertNotNull(check("\u00bd", "David").getNameError(0));
+        assertNotNull(check("Dana \ud83d\udd77", "David").getNameError(0));
+        assertNull(check("\u0661\u0662", "David").getNameError(0), "Arabic digits are digits");
+    }
+
+    @Test
+    void theSameLetterTypedInTwoWaysIsTheSameName() {
+        assertNotNull(check("Jos\u00e9", "Jose\u0301").getNameError(1));
+        assertEquals("Jos\u00e9", new Player("Jose\u0301", PlayerColor.RED).getName());
+    }
+
+    @Test
+    void aRareLetterCountsAsOneCharacter() {
+        String letter = "\ud801\udc00";
+        assertNull(check(letter.repeat(15), "David").getNameError(0));
+        assertNotNull(check(letter.repeat(16), "David").getNameError(0));
+        assertEquals(15, Player.nameLength(new Player(letter.repeat(15), PlayerColor.RED).getName()));
+    }
 }

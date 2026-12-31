@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /** Reads and appends finished games in the course CSV format (SRS Feature 5). */
 public class GameHistory {
@@ -105,7 +106,8 @@ public class GameHistory {
      * @return the time as HH:MM:SS
      */
     public static String formatDuration(Duration d) {
-        long s = d.getSeconds();
-        return String.format("%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60);
+        long s = Math.max(0, d.getSeconds());   // the clock of the computer can be set back during a game
+        // Always the digits 0 to 9, also on a computer that is set to Arabic.
+        return String.format(Locale.ROOT, "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60);
     }
 }

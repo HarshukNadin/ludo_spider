@@ -45,7 +45,7 @@ final class Dialogs {
         panel.setBackground(Theme.INK);
         panel.setBorder(BorderFactory.createEmptyBorder(22, 26, 22, 26));
         panel.add(Theme.label(title, Theme.HEADING, Theme.TEXT), BorderLayout.NORTH);
-        String safe = text.replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>");
+        String safe = Theme.breakable(Theme.english(text), Theme.BODY, 410).replace("&", "&amp;").replace("<", "&lt;").replace("\n", "<br>");
         panel.add(Theme.label("<html><body style='width:330px'>" + safe + "</body></html>", Theme.BODY, Theme.MUTED), BorderLayout.CENTER);
         JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         row.setOpaque(false);
