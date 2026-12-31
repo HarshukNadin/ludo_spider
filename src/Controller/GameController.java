@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import javax.swing.Timer;
 
+import Model.Chronicle;
 import Model.ComputerPlayer;
 import Model.Game;
 import Model.GameEvent;
@@ -37,6 +38,8 @@ public class GameController {
 
     private final AppController app;
     private final Timer autoMove = new Timer(AUTO_MOVE_DELAY, e -> autoMoveNow());
+    /** Writes the game down for the report at the end (CR-53). */
+    private Chronicle chronicle;
     /** Spider Sense: how often each player may use it in a game, and how often it was used (CR-49). */
     static final int SENSES = 3;
     private final Map<Player, Integer> senses = new HashMap<>();
@@ -229,7 +232,9 @@ public class GameController {
         Speed.actionBy(false);
         // Two observers of the same game: the recorder saves it when it ends, the screen shows every event.
         recorder = new HistoryRecorder(history);
+        chronicle = new Chronicle(game);
         game.addListener(recorder);
+        game.addListener(chronicle);
         game.addListener(this::onGameChanged);
         view.clearLog();
         view.showSensesLeft(SENSES);
@@ -424,6 +429,6 @@ public class GameController {
         }
         Game ended = game;
         close();
-        app.showEnd(ended, recorder.getSaved(), recorder.getError());
+        app.showEnd(ended, recorder.getSaved(), recorder.getError(), chronicle);
     }
 }
