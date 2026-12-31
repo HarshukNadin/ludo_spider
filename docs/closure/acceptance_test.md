@@ -233,7 +233,7 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR57-2 | The advice is always a legal move, and asking changes nothing in the game | FR-5.22 | AdviceTest, 6 games on Hard | Pass |
 | CR57-3 | The button is there only while a person has a choice of pieces | FR-5.22 | Seen in the real window | Pass |
 | CR58-1 | Captures make her angry step by step, and 30 quiet events calm her | FR-5.23 | AdviceTest | Pass |
-| CR58-2 | The red light under her grows with her anger | FR-5.23 | Seen in the real window | Pass |
+| CR58-2 | The red light under her grows with her anger | FR-5.23 | Failed first: the light could not be seen. Corrected in T-24.19 and seen in the real window | Pass |
 
 ## Titles, tale and web map (T-24.18)
 
