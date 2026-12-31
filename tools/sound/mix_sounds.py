@@ -1,7 +1,7 @@
 """Mixes the game sounds (CR-40) from single takes that were made with ElevenLabs.
 
 Run from the project folder on a Mac (afconvert reads the MP3 files; needs numpy and scipy):
-    python tools/sound/mix_sounds.py src/View/sounds
+    python tools/sound/mix_sounds.py src/View/sounds [opening]
 
 takes/ holds one plain sound per file; takes.json says how each was made. Here they are cut where the
 sound begins, layered, and placed on the moment of the animation: the die touches the stone, the queen kicks.
@@ -122,5 +122,34 @@ def main(out):
     wavfile.write(os.path.join(out, "music.wav"), RATE // 2, np.int16(loop * 32767))
 
 
+def opening(out):
+    """The film when the game starts; the times are those of tools/blender/opening.py."""
+    low = band(take("boom2"), "low", 170)
+    legs, step, boom = take("skitter"), take("stone2", 1.3), take("boom1")
+    night, dread = take("night", cut=False), take("dread", cut=False)
+    layers = [(np.concatenate([night] * 3), 0.0, 0.30), (fade(to_peak(dread, 1.1), 3.4, 2.0), 0.0, 0.55), (fade(take("bell", 0.5), 3.0, 2.4), 0.45, 0.30)]
+    for a, b, loud in ((1.35, 3.05, 0.22), (3.55, 5.15, 0.45), (5.4, 6.3, 0.25)):   # she walks and comes nearer
+        t = a
+        while t < b:
+            near = loud * (0.6 + 0.8 * (t - a) / (b - a))
+            layers += [(fade(legs, 0.16, 0.1), t, near), (fade(step, 0.25, 0.2), t + 0.02, 0.5 * near)]
+            t += 0.115
+    for t in (1.9, 2.6, 3.95, 4.5):                                                 # a lantern lights up
+        layers += [(fade(take("silk", 0.7), 0.5, 0.35), t, 0.30), (fade(low, 0.5, 0.45), t, 0.30)]
+    for i, t in enumerate((4.6, 5.3, 5.85, 6.25, 6.55)):                            # a heart, faster and faster
+        layers += [(fade(low, 0.3, 0.25), t, 0.45 + 0.08 * i), (fade(low, 0.3, 0.25), t + 0.16, 0.3 + 0.08 * i)]
+    layers += [(fade(to_peak(take("hiss"), 0.6), 1.3, 0.3), 5.6, 0.60),
+               (fade(to_peak(boom, 0.0), 1.6, 1.4), 6.72, 1.0), (fade(to_peak(take("crack", 0.7), 0.0), 0.9, 0.7), 6.72, 0.75)]
+    x = mix(8.4, *layers)
+    n = int(1.4 * RATE)
+    x[-n:] *= np.linspace(1, 0, n)[:, None]
+    x[:RATE // 2] *= np.linspace(0, 1, RATE // 2)[:, None]
+    save(out, "opening", x, 0.9, 1.3)
+
+
 if __name__ == "__main__":
-    main(sys.argv[1])
+    if "opening" in sys.argv[2:]:
+        opening(sys.argv[1])
+    else:
+        main(sys.argv[1])
+        opening(sys.argv[1])
