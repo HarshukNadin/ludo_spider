@@ -2,7 +2,9 @@ package Model;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 
 /**
@@ -164,6 +166,27 @@ public class Chronicle implements GameListener {
         int n = 0;
         for (int i = 1; i < moments.size(); i++) n += caught(i, player);
         return n;
+    }
+
+    /**
+     * The web map (CR-61).
+     *
+     * @return how often a spider came to each shared square, on the board of {@link #at}
+     */
+    public Map<Square, Integer> visits() {
+        Map<Square, Integer> out = new HashMap<>();
+        for (int i = 1; i < moments.size(); i++) {
+            int[][] then = moments.get(i - 1).pieces(), now = moments.get(i).pieces();
+            for (int p = 0; p < now.length; p++) {
+                Player owner = stage.getPlayers().get(p);
+                for (int k = 0; k < Player.PIECES; k++) {
+                    if (now[p][k] == then[p][k] || now[p][k] < 0 || now[p][k] >= owner.getHomeStart()) continue;
+                    Square s = stage.getBoard().squareAt(owner.getColor(), now[p][k]);
+                    if (s != null) out.merge(s, 1, Integer::sum);
+                }
+            }
+        }
+        return out;
     }
 
     /** @return the moments in which a spider was sent back or came home, for the marks in the race */
