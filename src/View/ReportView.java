@@ -14,6 +14,7 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -28,6 +29,7 @@ import javax.swing.Timer;
 
 import Model.Chronicle;
 import Model.Player;
+import Model.Square;
 
 /**
  * The report of a finished game (CR-53): the race as a chart, the awards, and the board at any
@@ -38,7 +40,8 @@ public class ReportView extends JPanel {
     private static final int STEP_MS = 700;
 
     private final JButton back = Theme.secondary("Back");
-    private final JButton picture = Theme.secondary("Save picture");
+    private final JButton picture = Theme.secondary("Save picture"), tale = Theme.secondary("The queen's tale"), map = Theme.secondary("Web map");
+    private boolean mapped;
     private final JButton first = Theme.secondary("Start"), previous = Theme.secondary("Step back"), play = Theme.primary("Play"), next = Theme.secondary("Step on"),
             chances = Theme.secondary("Who would win?");
     private final JLabel place = Theme.label(" ", Theme.SMALL, Theme.MUTED);
@@ -66,7 +69,16 @@ public class ReportView extends JPanel {
         left.add(Theme.title("The race"));
         top.add(left, BorderLayout.WEST);
         JPanel right = clear(new FlowLayout(FlowLayout.RIGHT, 0, 0));
-        right.add(small(picture));
+        for (JButton b : List.of(tale, map, picture)) {
+            if (right.getComponentCount() > 0) right.add(Box.createHorizontalStrut(8));
+            right.add(small(b));
+        }
+        tale.addActionListener(e -> {
+            stop();
+            Dialogs.ask(this, "The queen's tale", String.join("\n", Model.Tale.of(chronicle)), "Close");
+        });
+        map.setToolTipText("Where the spiders walked: the more often they came to a square, the redder it is");
+        map.addActionListener(e -> showMap(!mapped));
         top.add(right, BorderLayout.EAST);
         add(top, BorderLayout.NORTH);
 
@@ -128,9 +140,37 @@ public class ReportView extends JPanel {
             row.setAlignmentX(LEFT_ALIGNMENT);
             awards.add(row);
         }
+        List<Model.SpiderTitle> titles = Model.SpiderTitle.of(c);
+        if (!titles.isEmpty()) {
+            JPanel names = clear(new java.awt.GridLayout(0, 2, 14, 2));
+            for (Model.SpiderTitle t : titles) {
+                JLabel l = Theme.label(Theme.english(t.who() + ", " + t.title()), Theme.SMALL, Colors.of(t.owner().getColor()));
+                l.setFont(Theme.styled(l.getText(), Theme.SMALL));
+                l.setToolTipText(Theme.english(t.who() + " " + t.why()));
+                names.add(l);
+            }
+            names.setAlignmentX(LEFT_ALIGNMENT);
+            names.setBorder(BorderFactory.createEmptyBorder(8, 8, 0, 0));
+            awards.add(names);
+        }
         go(c.getMoments().size() - 1);
         revalidate();
     }
+
+    /** The web map covers the pieces until a moment is chosen again (CR-61). */
+    private void showMap(boolean on) {
+        stop();
+        mapped = on;
+        map.setText(on ? "Spiders" : "Web map");
+        Map<Square, Integer> visits = on ? chronicle.visits() : Map.of();
+        board.setWeb(visits);
+        if (!on) return;
+        int most = visits.values().stream().mapToInt(n -> n).max().orElse(0);
+        estimate.setText(most == 0 ? "No spider left its castle." : "The number is how often a spider came to the square, at most " + most + ".");
+    }
+
+    /** @return true while the web map is shown, for tests */
+    boolean isMapped() { return mapped; }
 
     private void go(int to) {
         stop();
@@ -138,6 +178,7 @@ public class ReportView extends JPanel {
     }
 
     private void showMoment(int to) {
+        if (mapped) showMap(false);
         moment = Math.max(0, Math.min(to, chronicle.getMoments().size() - 1));
         board.setGame(chronicle.at(moment));
         place.setText("Moment " + (moment + 1) + " of " + chronicle.getMoments().size());
