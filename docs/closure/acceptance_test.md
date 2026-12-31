@@ -198,6 +198,14 @@ programs played the game on all three levels, measured it and took pictures of t
 | CR51-1 | When the time is over the computer does one action | FR-5.20 | GameControllerTest: nothing after 29 seconds, a roll after 30 | Pass |
 | CR52-1 | Watch a game has all four characters | FR-1.13 | GameControllerTest | Pass |
 
+## CR-53: the report of a game (T-24.14)
+
+| ID | What was checked | Requirement | Result | Status |
+|---|---|---|---|---|
+| CR53-1 | Every moment is shown again exactly as it was, and the game itself does not change | FR-5.21 | ChronicleTest compares every piece over 60 actions | Pass |
+| CR53-2 | Chart, awards and replay | FR-5.21 | Real window with a game of 898 moments, four players, one Hebrew name | Pass |
+| CR53-3 | Who would win? answers without stopping the screen | FR-5.21 | 200 games in 0.6 seconds, beside the screen; an answer for another moment is dropped | Pass |
+
 ## Unusual input (T-24.8)
 
 Every limit in the SRS was tried at its edge, one below and one above it, and with input nobody expects. The limits themselves held; these cases did not, and were fixed.
