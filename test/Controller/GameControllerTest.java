@@ -178,9 +178,13 @@ class GameControllerTest {
         button(view, "Clock").doClick(0);
         javax.swing.SwingUtilities.invokeAndWait(() -> { });
         assertEquals(30, view.getClockSeconds());
-        for (int i = 0; i < 29; i++) controller.tick();
-        assertNull(game.getLastRoll());
-        controller.tick();
+        // On the thread of the real clock, so that it cannot tick in between.
+        javax.swing.SwingUtilities.invokeAndWait(() -> {
+            controller.restartClock();
+            for (int i = 0; i < 29; i++) controller.tick();
+            assertNull(game.getLastRoll());
+            controller.tick();
+        });
         assertNotNull(game.getLastRoll(), "it rolled for the person");
         assertFalse(red.isComputer(), "who still plays");
     }
