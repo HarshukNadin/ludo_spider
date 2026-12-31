@@ -1,5 +1,6 @@
 package Controller;
 
+import java.util.Locale;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.Arrays;
@@ -94,6 +95,6 @@ public class LoginController {
      */
     static String blockedMessage(Duration left) {
         long s = Math.max(1, left.toSeconds());
-        return String.format("Too many failed logins. Try again in %d:%02d.", s / 60, s % 60);
+        return String.format(Locale.ROOT, "Too many failed logins. Try again in %d:%02d.", s / 60, s % 60);
     }
 }

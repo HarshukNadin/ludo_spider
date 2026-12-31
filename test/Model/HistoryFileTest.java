@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -102,5 +103,24 @@ class HistoryFileTest {
         assertTrue(history().load().isEmpty());
         Files.writeString(dir.resolve("game_history.csv"), "");
         assertTrue(history().load().isEmpty());
+    }
+
+    @Test
+    void theTimeHasNormalDigitsOnEveryComputer() {
+        Locale before = Locale.getDefault();
+        try {
+            for (String l : List.of("ar", "ar-IL", "ar-EG", "fa-IR", "he-IL")) {
+                Locale.setDefault(Locale.forLanguageTag(l));
+                assertEquals("01:02:05", GameHistory.formatDuration(Duration.ofSeconds(3725)), l);
+            }
+        } finally {
+            Locale.setDefault(before);
+        }
+    }
+
+    @Test
+    void theTimeIsNeverBelowZero() {
+        assertEquals("00:00:00", GameHistory.formatDuration(Duration.ofSeconds(-5)));
+        assertEquals("100:00:00", GameHistory.formatDuration(Duration.ofHours(100)));
     }
 }
