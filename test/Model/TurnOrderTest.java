@@ -54,4 +54,29 @@ class TurnOrderTest {
         IllegalStateException e = assertThrows(IllegalStateException.class, () -> game.move(red.getPiece(1)));
         assertEquals("Nadin has to roll the dice first.", e.getMessage());
     }
+
+    @Test
+    void theDrawGivesEveryPlayerTheSameChanceToStart() {
+        int[] starts = new int[3];
+        Random random = new Random(5);
+        for (int i = 0; i < 600; i++) {
+            List<Player> players = List.of(new Player("A", PlayerColor.RED), new Player("B", PlayerColor.GREEN), new Player("C", PlayerColor.BLUE));
+            Game g = new Game(Difficulty.EASY, players, null, random);
+            Player first = g.drawStarter();
+            assertSame(first, g.getCurrentPlayer());
+            starts[players.indexOf(first)]++;
+        }
+        for (int s : starts) assertTrue(s > 150 && s < 250, java.util.Arrays.toString(starts));
+    }
+
+    @Test
+    void theOthersFollowInTheirOrderAndNobodyDrawsTwice() {
+        List<Player> players = List.of(new Player("A", PlayerColor.RED), new Player("B", PlayerColor.GREEN), new Player("C", PlayerColor.BLUE));
+        Game g = new Game(Difficulty.EASY, players, null, new Random(2));
+        int first = players.indexOf(g.drawStarter());
+        g.roll(new DiceResult(3, 1));
+        g.passTurn();
+        assertSame(players.get((first + 1) % 3), g.getCurrentPlayer());
+        assertThrows(IllegalStateException.class, g::drawStarter);
+    }
 }

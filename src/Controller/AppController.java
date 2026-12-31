@@ -182,7 +182,11 @@ public class AppController {
      *
      * @param game the new game
      */
-    public void startGame(Game game) { gameController.open(game); show(GAME); }
+    public void startGame(Game game) {
+        gameController.open(game);
+        show(GAME);
+        gameController.showDraw();
+    }
 
     /**
      * Shows the end screen of a finished game (FR-5.03).

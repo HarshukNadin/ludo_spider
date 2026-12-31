@@ -309,6 +309,19 @@ public class BoardPanel extends JPanel {
         }
     }
 
+    /** Lights the castle of one player during the draw of the first one. */
+    void light(Player p) {
+        Color c = Colors.of(p.getColor());
+        Board3D b = board3d;
+        if (b != null) Board3D.later(() -> b.lightCastle(c));
+    }
+
+    void sayStarter(Player p) {
+        Color c = Colors.of(p.getColor());
+        Board3D b = board3d;
+        if (b != null) Board3D.later(() -> b.sayStarter(p.getName(), c));
+    }
+
     /** Every square of the board with its color and mark. */
     List<Board3D.Cell> cells3D() {
         List<Board3D.Cell> cells = new ArrayList<>();

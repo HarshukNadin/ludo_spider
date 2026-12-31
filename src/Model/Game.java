@@ -94,6 +94,18 @@ public class Game {
             throw new IllegalArgumentException("Each player needs a different name");
     }
 
+    /**
+     * Draws who starts; every player has the same chance. The others follow in their usual order (FR-1.10).
+     *
+     * @return the player who rolls first
+     * @throws IllegalStateException if somebody has already rolled
+     */
+    public Player drawStarter() {
+        if (lastRoll != null) throw new IllegalStateException("The game has already begun");
+        current = random.nextInt(players.size());
+        return getCurrentPlayer();
+    }
+
     // ---------- Observer ----------
     /** @param l called after every change of the game state */
     public void addListener(GameListener l) { listeners.add(l); }
