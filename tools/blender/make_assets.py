@@ -120,18 +120,6 @@ def join(objs, name):
     return objs[0]
 
 
-def bevelled(size, width, segments, name):
-    bpy.ops.mesh.primitive_cube_add(size=1)
-    o = bpy.context.object
-    o.name = name
-    o.scale = size
-    bpy.ops.object.transform_apply(scale=True)
-    m = o.modifiers.new("round", "BEVEL")
-    m.width, m.segments = width, segments
-    bpy.ops.object.modifier_apply(modifier=m.name)
-    return shade(o)
-
-
 # ---------- the spider ----------
 
 
@@ -206,37 +194,11 @@ def web(radius, spokes, turns, thick, name, bends=4):
     return o
 
 
-# ---------- the die: 1 up (+Z), 2 front (+Y), 3 right (+X); opposite faces add up to 7 ----------
-
-Q = 0.24
-SPOTS = {1: [(0, 0)], 2: [(-Q, -Q), (Q, Q)], 3: [(-Q, -Q), (0, 0), (Q, Q)],
-         4: [(-Q, -Q), (-Q, Q), (Q, -Q), (Q, Q)], 5: [(-Q, -Q), (-Q, Q), (0, 0), (Q, -Q), (Q, Q)],
-         6: [(-Q, -Q), (-Q, 0), (-Q, Q), (Q, -Q), (Q, 0), (Q, Q)]}
-FACES = {1: (0, 0, 1), 6: (0, 0, -1), 2: (0, 1, 0), 5: (0, -1, 0), 3: (1, 0, 0), 4: (-1, 0, 0)}
-
-
-def die_body():
-    return bevelled((1, 1, 1), 0.13, 5, "die_body")
-
-
-def die_pips():
-    parts = []
-    for face, normal in FACES.items():
-        n = Vector(normal)
-        u = Vector((1, 0, 0)) if abs(n.x) < 0.5 else Vector((0, 1, 0))
-        w = n.cross(u)
-        flat = [0.022 if abs(c) > 0.5 else 0.085 for c in n]
-        for a, b in SPOTS[face]:
-            parts.append(ball(n * 0.5 + u * a + w * b, flat, 10, 4))
-    return join(parts, "die_pips")
-
-
 # ---------- export ----------
 
 MODELS = {
     "egg_sac": egg_sac, "egg_silk": egg_silk, "dewdrop": dewdrop,
     "web_small": lambda: web(0.40, 8, 3, 0.012, "web_small"),
-    "die_body": die_body, "die_pips": die_pips,
 }
 
 

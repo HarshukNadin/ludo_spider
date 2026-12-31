@@ -305,7 +305,7 @@ public class BoardPanel extends JPanel {
         DiceResult roll = game.getLastRoll();
         if (roll != null && roll != shownRoll) {
             shownRoll = roll;
-            Board3D.later(() -> b.roll(roll.normal()));
+            Board3D.later(() -> b.roll(roll.normal(), roll.multiplier()));
         }
     }
 

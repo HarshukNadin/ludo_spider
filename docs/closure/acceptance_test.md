@@ -154,6 +154,14 @@ programs played the game on all three levels, measured it and took pictures of t
 | QA-1 | On a computer set to Turkish, Medium games and questions load, and "ALI" and "Ali" count as the same name | `LocaleTest` (fails on the code before PR #94) | Pass |
 | QA-2 | Every pull request and every change on `main` builds the jar, runs all JUnit tests and runs PMD | `.github/workflows/ci.yml`; green on #94 to #99 | Pass |
 
+## CR-43: the dice (T-24.9)
+
+| ID | What was checked | Requirement | Result | Status |
+|---|---|---|---|---|
+| CR43-1 | Both dice are solid models with carved dots and real light; every value ends on the side the player sees | EI-UI-9 | `Board3DTest`, `DepthRenderTest`, pictures of a throw | Pass |
+| CR43-2 | The dice fly past the player into a web over the board and show their values and the sum | EI-UI-9 | Filmed picture by picture, 6 x 4 on Hard and 5 on Easy | Pass |
+| CR43-3 | No piece moves by itself before the dice have stopped | FR-3.14 | Failed first: the move began after 0.7 s and the dice need 0.95 s; fixed | Pass |
+
 ## Unusual input (T-24.8)
 
 Every limit in the SRS was tried at its edge, one below and one above it, and with input nobody expects. The limits themselves held; these cases did not, and were fixed.

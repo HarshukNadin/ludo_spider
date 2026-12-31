@@ -105,7 +105,7 @@ Files the game makes in `data/` while it runs (git ignores them): `questions.db`
   actions for one picture (`GameController.instantActions`).
 - **To change a model or a sound,** change its script and run it; do not edit the files in `models/` or `sounds/`:
   `blender -b --factory-startup -P tools/blender/dark.py -- src/View/models` makes the spiders, the boards and the hall,
-  `make_assets.py` the die and the small things on the squares, and `menu_picture.py` the picture of the menu (Blender 5.3.1).
+  `make_assets.py` the small things on the squares, `dice.py` the dice and their pictures, and `menu_picture.py` the picture of the menu (Blender 5.3.1).
   The light is part of the pictures. The places of the lanterns are also in `Board3D.LANTERNS`, and `boards.json` has the
   squares of each level. `python3 tools/sound/mix_sounds.py src/View/sounds` (needs numpy, scipy and a Mac) mixes the
   sounds from the ElevenLabs recordings in `tools/sound/takes`; `takes.json` has the text each one was made from.

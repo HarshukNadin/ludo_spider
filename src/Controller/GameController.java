@@ -20,11 +20,13 @@ import View.Speed;
 
 /** Turns button clicks into Model calls, and redraws the View when the Model changes. */
 public class GameController {
-    /** How long a single movable piece waits before it moves by itself, so the roll can be seen first (FR-3.14). */
-    static final int AUTO_MOVE_DELAY = 700;
+    /** How long a single movable piece waits before it moves by itself, so the dice have stopped and can be read first (FR-3.14). */
+    static final int AUTO_MOVE_DELAY = 1450;
 
     /** How long the computer seems to think before it rolls, picks or answers, so everybody can follow (CR-36). */
     static final int THINK_DELAY = 900;
+    /** The same after a roll: the dice fly for almost a second. */
+    static final int READ_DELAY = 1450;
     /** So many actions of instant computers are shown together, because drawing takes much longer than playing. */
     private static final int ACTIONS_AT_ONCE = 24;
 
@@ -186,10 +188,12 @@ public class GameController {
     // ---------- the computer's turns (CR-36) ----------
 
     /** Starts the computer's next action if it is its turn. A pause or the end of the game stops it. */
-    private void letComputerPlay() {
+    private void letComputerPlay() { letComputerPlay(false); }
+
+    private void letComputerPlay(boolean rolled) {
         computerTurn.stop();
         if (!isComputersTurn()) return;
-        computerTurn.setInitialDelay(Speed.computers().of(THINK_DELAY));
+        computerTurn.setInitialDelay(Speed.computers().of(rolled ? READ_DELAY : THINK_DELAY));
         computerTurn.start();
     }
 
@@ -256,7 +260,7 @@ public class GameController {
             autoMove.setInitialDelay(Speed.people().of(AUTO_MOVE_DELAY));
             autoMove.start();
         }
-        if (g == game) letComputerPlay();
+        if (g == game) letComputerPlay(event.type() == GameEvent.Type.ROLLED || event.type() == GameEvent.Type.NO_MOVE);
         switch (event.type()) {
             case ROLLED, NO_MOVE -> view.playSound(Sound.Effect.ROLL);
             // Ask once the piece has walked onto the Question square (EI-UI-10).

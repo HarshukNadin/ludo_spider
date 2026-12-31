@@ -64,4 +64,23 @@ class DepthRenderTest {
                 null, new Random(1));
         assertEquals(0, BoardPanel.movablePieceAt(game, 7.5, 7.5), "no piece can be picked before a roll");
     }
+
+    @Test
+    void aDieThatCannotBeSeenDoesNotRollFirst() {
+        DiceFace die = new DiceFace(true);
+        int[] told = {0};
+        die.setValue(4);
+        die.whenStill(() -> told[0]++);
+        assertEquals(1, told[0]);
+        assertFalse(die.isRolling());
+        assertTrue(die.getToolTipText().contains("4"));
+    }
+
+    @Test
+    void theCarvedDiceHaveTheirModels() throws java.io.IOException {
+        for (String m : new String[] {"die_body", "die_inside", "boost_body", "boost_inside"}) {
+            ObjModel model = ObjModel.load(m);
+            assertTrue(model.faces().length > 0 && model.normals().length > 0, m);
+        }
+    }
 }
