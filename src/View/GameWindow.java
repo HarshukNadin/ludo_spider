@@ -95,7 +95,6 @@ final class GameWindow {
             public void componentResized(ComponentEvent e) { freshen(); }
         });
         screens.setMinimumSize(new java.awt.Dimension(1, 1));   // the window decides, or the screens hang over its edge
-        Music.start();
         Platform.runLater(() -> {
             Platform.setImplicitExit(false);
             SwingNode swing = new SwingNode();
@@ -114,6 +113,7 @@ final class GameWindow {
             stage.maximizedProperty().addListener(o -> SwingUtilities.invokeLater(GameWindow::freshen));
             stage.iconifiedProperty().addListener(o -> SwingUtilities.invokeLater(GameWindow::freshen));
             stage.show();
+            Opening.play(layer, Music::start);
             // Where the window has normal resolution, everything is drawn finer and made smaller at the end:
             // smooth edges for one bigger picture, and not for all the copies of the window that JavaFX keeps.
             fine = stage.getOutputScaleX() < 1.5;

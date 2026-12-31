@@ -8,6 +8,7 @@ dir /s /b src\*.java > out\sources.txt
 javac --release 17 -encoding UTF-8 -cp "lib\*" -d out\classes @out\sources.txt || exit /b 1
 xcopy /e /i /q /y src\View\models out\classes\View\models >nul || exit /b 1
 xcopy /e /i /q /y src\View\sounds out\classes\View\sounds >nul || exit /b 1
+xcopy /e /i /q /y src\View\opening out\classes\View\opening >nul || exit /b 1
 xcopy /e /i /q /y src\View\fonts out\classes\View\fonts >nul || exit /b 1
 pushd out\classes
 for %%j in (..\..\lib\*.jar) do jar xf %%j
