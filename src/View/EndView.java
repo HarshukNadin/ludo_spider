@@ -36,6 +36,7 @@ public class EndView extends JPanel {
     private final JPanel ranking = new JPanel();
     private final JLabel saved = Theme.label(" ", Theme.SMALL, Theme.MUTED);
     private final JButton playAgain = Theme.primary("Play again");
+    private final JButton report = Theme.secondary("The race");
     private final JButton history = Theme.secondary("Game history");
     private final JButton menu = Theme.secondary("Main menu");
     /** Text of the ranking rows, kept for tests. */
@@ -56,6 +57,8 @@ public class EndView extends JPanel {
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         buttons.setOpaque(false);
         buttons.add(playAgain);
+        buttons.add(Box.createHorizontalStrut(10));
+        buttons.add(report);
         buttons.add(Box.createHorizontalStrut(10));
         buttons.add(history);
         buttons.add(Box.createHorizontalStrut(10));
@@ -151,6 +154,8 @@ public class EndView extends JPanel {
 
     /** @param l runs when Play again is clicked */
     public void onPlayAgain(ActionListener l) { playAgain.addActionListener(l); }
+    /** @param l runs when The race is clicked (CR-53) */
+    public void onReport(ActionListener l) { report.addActionListener(l); }
     /** @param l runs when Game history is clicked */
     public void onHistory(ActionListener l) { history.addActionListener(l); }
     /** @param l runs when Main menu is clicked */

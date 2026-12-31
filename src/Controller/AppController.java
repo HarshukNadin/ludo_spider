@@ -18,13 +18,14 @@ import View.LoginView;
 import View.MainFrame;
 import View.MainMenuView;
 import View.QuestionManagementView;
+import View.ReportView;
 import View.RulesView;
 import View.SetupView;
 import View.StatsView;
 
 /** Creates the screens and moves between them. Owns the shared data (question bank and history). */
 public class AppController {
-    public static final String MENU = "menu", SETUP = "setup", GAME = "game", HISTORY = "history", RULES = "rules", END = "end",
+    public static final String MENU = "menu", SETUP = "setup", GAME = "game", HISTORY = "history", RULES = "rules", END = "end", REPORT = "report",
             LOGIN = "login", QUESTIONS = "questions", STATS = "stats";
 
     private final MainFrame frame = new MainFrame();
@@ -38,6 +39,7 @@ public class AppController {
     private final HistoryController historyController;
     private final StatsController statsController;
     private final EndView endView;
+    private final ReportController reportController;
     private final AdminAuth auth;
     private final LoginController loginController;
     private final LoginView loginView;
@@ -87,6 +89,10 @@ public class AppController {
         frame.addScreen(RULES, rulesView);
         frame.addScreen(STATS, statsView);
         frame.addScreen(END, endView);
+        ReportView reportView = new ReportView();
+        frame.addScreen(REPORT, reportView);
+        reportController = new ReportController(reportView, () -> show(END));
+        endView.onReport(e -> { reportController.open(); show(REPORT); });
 
         setupController = new SetupController(this, setupView);
         gameController = new GameController(this, gameView, history, saved);
@@ -206,7 +212,11 @@ public class AppController {
      * @param record its history record, or null if it was not saved
      * @param error  why it was not saved, or null
      */
-    public void showEnd(Game game, GameRecord record, String error) { endView.show(game, record, error); show(END); }
+    public void showEnd(Game game, GameRecord record, String error, Model.Chronicle chronicle) {
+        endView.show(game, record, error);
+        reportController.setChronicle(chronicle);
+        show(END);
+    }
 
     /** Opens Question Management after a successful login (FR-6.04). */
     void showQuestionManagement() {
